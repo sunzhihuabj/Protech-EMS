@@ -123,10 +123,63 @@
 - 水印服务：CJK 字体降级链、try-with-resources 资源关闭、W3 原图即删
 - AI 链路：AI-009/AI-001/002 调用方对 DEGRADED data=null 全部空安全
 
-## 七、领域代理审查（供应链/库房/生产 + 成本/研发/标讯）
+## 七、领域代理审查结果（供应链/库房/生产 + 成本/研发工艺/标讯/Agent）
 
-（代理 B/D 逐行审查中，完成后并入本节；其独立发现按同样 P0/P1/P2 口径合并修复。）
+两域各 80+114 文件逐行审读完成（含 DDL/种子/job 交叉核验）。**B 域：P0×3 / P1×16 / P2×18；D 域：P0×1 / P1×9 / P2×18**。原始明细已归档（代理输出全文），此处收录 P0/P1 与修复状态。
+
+### B 域（inventory/scm/mes）P0 与修复
+
+| # | 发现 | 修复状态 |
+|---|---|---|
+| B-P0-1 | `sumQtyBy` SQL 引用不存在的 `deleted` 列（inv_transaction 只增不删无软删）→ 冷键可用量/出库回退必 500（实库 SHOW COLUMNS 复核） | ✅ 去除该条件 |
+| B-P0-2 | 齐套检查空壳：aps_material_check 全系统零写入 → enough 恒 true、发布阻断永不触发 | ✅ scheduleL1 实现快照（工单 BOM 行×全域可用量→快照行+缺料判定），publish/预检按 scheduleId 收敛 |
+| B-P0-3 | PO 生命周期断头：DRAFT→DISPATCHED 后到货/关闭全缺，received_qty 恒 0（E-34 七态字典空转） | ✅ 补 `/orders/{id}/receive`（行累收+超收拦截+PARTIAL/RECEIVED）与 `/orders/{id}/close`（原因留痕） |
+
+### B 域 P1 修复/记录
+
+| # | 发现 | 状态 |
+|---|---|---|
+| B-P1-1 | 冷键缓存建行初值=当前单笔 qty（应=台账合计）→ 永久背离 | ✅ 改 sumQtyBy 初始化 |
+| B-P1-2 | 扣减无 batch 维度 vs 缓存唯一键含 batch_no → 多批次双扣；NULL batch 绕唯一键 | ✅ 缓存行统一聚合哨兵 `batch_no='AGG'`（deduct/建行/查询全对齐） |
+| B-P1-4 | BR-05 超时锁定无 job 调度（仅手动入口） | ✅ BusinessScanTasks 补每小时任务 |
+| B-P1-8 | 已 MERGED/CLOSED 需求可再并 PO（重复采购） | ✅ 仅 OPEN 可并入 |
+| B-P1-11 | 报工分量可负（goodQty=-5 绕过） | ✅ signum 校验 |
+| B-P1-12 | Andon 编号 selectCount+1 并发同号 → UNIQUE 撞库 500 报警丢失 | ✅ 改编码引擎 |
+| B-P1-13 | Andon 无响应/解决端点（升级链有始无终） | ✅ 补 respond/resolve（OPEN→RESPONDED→RESOLVED 状态守卫） |
+| B-P1-10 | MO 主单状态机缺失（PENDING 永不变更，无下达/完工） | ✅ 补 release（PENDING→RUNNING 须有工序）/complete（全工序 DONE→COMPLETED，finishedQty=合格合计） |
+| B-P1-3 | 盘点差异金额恒 0 → 分级恒 L1，财务回填无入口 | 记录（A-31 分级需财务回填端点，随盘点深化切片） |
+| B-P1-5 | 每日对账不落库无 job | 记录（T+ 真实流水接入时一并实现） |
+| B-P1-6 | T+ 推送事务内同步外呼（回滚→凭证漂移），int_outbox 未用 | 记录（改 outbox 需架构批次） |
+| B-P1-7 | 分级审批金额客户端可控 | 记录（服务端按行×成本价计算，涉 R11 脱敏口径裁决） |
+| B-P1-9 | 供应商五阶 REJECTED 死锁 | 记录（补重新申请入口） |
+| B-P1-14 | 三模块 Mapper 无 @DataScopeRule | 记录（数据范围批量接入批次） |
+| B-P1-15 | 库存事务响应 costPrice/amount 无脱敏直出 | 记录（BR-06 库存侧，随 scm 同款遮蔽） |
+| B-P1-16 | 领料不出库（mes_material_issue 零调用） | 记录（出库统一走 InventoryService.submit 需跨模块编排批次） |
+
+### D 域（cost/plm/bid/agent）P0 与修复
+
+| # | 发现 | 修复状态 |
+|---|---|---|
+| D-P0-1 | Agent HMAC 仅在携带 X-AGT-Client 头时校验——不带头即整体跳过（FR-AGT-02 可无条件绕过，含 crm.opportunity.create 真实写） | ✅ 三头缺一即 401（requireSignatureHeaders），E2E postWithToken 同步补签 |
+
+### D 域 P1 修复/记录
+
+| # | 发现 | 状态 |
+|---|---|---|
+| D-P1-1 | KB.CARD.CLOSE.RATE 恒 0（SQL 用 CLOSED，实际状态 DONE） | ✅ 改 DONE 口径 |
+| D-P1-6 | 档案借阅/销毁漏 OVERDUE（逾期档案可被二次借出/销毁） | ✅ in("OUT","OVERDUE") 三处 |
+| D-P1-8 | job 系统账号默认 admin/种子弱口令入库 | ✅ 默认值清空（必须 env 注入） |
+| D-P1-4 | /api/internal/bid/** 白名单悬空（契约端点未实现=裸露公网前缀） | ✅ 移除白名单（crawler 批次实现时再放开） |
+| D-P1-2 | 毛利三口径字段/表全建但零计算零落库 | 记录（财务口径裁决后补） |
+| D-P1-3 | T-INT 五表其中三表（outbox/mapping/reconcile）零读写 | 记录（与 B-P1-6 outbox 同批次） |
+| D-P1-5 | Agent Idempotency-Key 只存不查（重试必重复建商机） | 记录（agent 深化批次） |
+| D-P1-7 | BOM 规则 9/10（一码多物/多规格）只收集不判定 | 记录（发布闸门增强） |
+| D-P1-9 | Agent quota/ipWhitelist/publicKey 四字段零执行 | 记录（agent 深化批次） |
+
+### D 域 P2 抽录（完整 18 条见代理归档）
+
+回款率整数除法截断（≤5% 红线漏报）/ 纪要 PDF 换行致 showText 异常 / bom_header 无乐观锁双"现行"竞态 / expand 脏输入 500 / robots 仅校验状态码不解析内容 / push 过滤未实现 owners 等。
 
 ---
 
-**修复批次**：本次 P1×9 已全部提交；回归=全反应堆 mvn test + verify-spec + uid-acceptance。
+**修复批次汇总**：R-A1（本人平台/合同域）P1×9 + R-A2（两代理域）P0×4 / P1×11 修复，P2×27 项记录在案待排期。回归：全反应堆 mvn test BUILD SUCCESS + verify-spec PASS + uid-acceptance PASS（修复后三轮验证）。

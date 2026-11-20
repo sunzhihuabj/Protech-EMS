@@ -195,8 +195,9 @@ public class KbMetricService {
             catalog.put("KB.CARD.RED.COUNT", single(jdbc,
                     "SELECT COUNT(*) FROM kb_card WHERE deleted=0 AND status IN ('RED','BLOCKED','ESCALATED')"));
             catalog.put("KB.CARD.CLOSE.RATE", ratio(jdbc,
-                    "SELECT COUNT(*) FROM kb_card WHERE deleted=0 AND status='CLOSED'",
-                    "SELECT COUNT(*) FROM kb_card WHERE deleted=0 AND status IN ('RED','BLOCKED','ESCALATED','CLOSED')"));
+                    // 审计 R-A2 D-P1-1：卡片闭环状态为 DONE（无 CLOSED），分母含 DONE
+                    "SELECT COUNT(*) FROM kb_card WHERE deleted=0 AND status='DONE'",
+                    "SELECT COUNT(*) FROM kb_card WHERE deleted=0 AND status IN ('DONE','BLOCKED','ESCALATED')"));
         } catch (Exception ex) {
             org.slf4j.LoggerFactory.getLogger(KbMetricService.class).warn("指标取数目录构建失败：{}", ex.getMessage());
         }

@@ -87,6 +87,13 @@ public class BusinessScanTasks {
         }
     }
 
+    /** 审计 R-A2 B-P1-4：BR-05 超时锁定（安全件先发后签 25h 未补签 → 锁定；原仅手动入口无调度） */
+    @Scheduled(cron = "0 10 * * * ?")
+    public void replenishLockOverdue() {
+        int n = invoker.post("/api/v1/inv/replenish/lock-overdue");
+        log.info("补货超时锁定完成：{} 笔", n);
+    }
+
     @Scheduled(cron = "0 0 4 * * ?")
     @SchedulerLock(name = "arc-appraisal-scan", lockAtMostFor = "PT10M", lockAtLeastFor = "PT1M")
     public void arcAppraisalScan() {

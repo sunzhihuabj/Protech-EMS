@@ -30,10 +30,10 @@ public class InternalJobInvoker {
     @Value("${projlife.job.gateway:http://localhost:8080}")
     private String gateway;
 
-    @Value("${projlife.job.system-username:admin@demo}")
+    @Value("${projlife.job.system-username:}")
     private String username;
 
-    @Value("${projlife.job.system-password:ProjLife@2026}")
+    @Value("${projlife.job.system-password:}")
     private String password;
 
     /** 登录换取 JWT 后 POST 指定 job 端点，返回业务数字结果；失败不抛出（任务日志留痕） */

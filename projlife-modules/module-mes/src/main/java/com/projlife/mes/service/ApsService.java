@@ -52,11 +52,15 @@ public class ApsService {
     private final MesProductionOrderMapper productionOrderMapper;
     private final MesProcessOrderMapper processOrderMapper;
     private final CodeSequenceService codeSequenceService;
+    private final com.projlife.inventory.service.InventoryService inventoryService;
+    private final com.projlife.plm.mapper.BomLineMapper bomLineMapper;
 
     public ApsService(ApsScheduleMapper scheduleMapper, ApsScheduleDetailMapper detailMapper,
                       ApsCapacityMapper capacityMapper, ApsMaterialCheckMapper materialCheckMapper,
                       MesProductionOrderMapper productionOrderMapper, MesProcessOrderMapper processOrderMapper,
-                      CodeSequenceService codeSequenceService) {
+                      CodeSequenceService codeSequenceService,
+                      com.projlife.inventory.service.InventoryService inventoryService,
+                      com.projlife.plm.mapper.BomLineMapper bomLineMapper) {
         this.scheduleMapper = scheduleMapper;
         this.detailMapper = detailMapper;
         this.capacityMapper = capacityMapper;
@@ -64,6 +68,8 @@ public class ApsService {
         this.productionOrderMapper = productionOrderMapper;
         this.processOrderMapper = processOrderMapper;
         this.codeSequenceService = codeSequenceService;
+        this.inventoryService = inventoryService;
+        this.bomLineMapper = bomLineMapper;
     }
 
     /** 产能登记（EQUIPMENT/PERSON/MOLD，日产能为工时） */
@@ -121,16 +127,12 @@ public class ApsService {
         });
 
         for (MesProductionOrder order : orders) {
-            // L2 齐套预检：缺料记冲突
-            Map<String, Object> material = materialCheck(order.getId());
+            // L2 齐套预检：先生成快照（审计 R-A2 B-P0-2：BOM 展开×全域可用量 → aps_material_check），再判缺料
+            snapshotMaterialCheck(order, schedule.getId());
+            Map<String, Object> material = materialCheck(order.getId(), schedule.getId());
             if (Boolean.FALSE.equals(material.get("enough"))) {
                 conflicts.add(conflict(order.getId(), null, "MATERIAL_SHORT",
                         "齐套缺料 " + material.get("shortLines") + " 行"));
-            }
-            if (!materialCheckMapper.selectList(new LambdaQueryWrapper<ApsMaterialCheck>()
-                    .eq(ApsMaterialCheck::getProductionOrderId, order.getId())
-                    .eq(ApsMaterialCheck::getScheduleId, schedule.getId())).isEmpty()) {
-                // 该订单本次排产已有齐套快照行，避免重复登记
             }
             List<MesProcessOrder> processes = processOrderMapper.selectList(
                     new LambdaQueryWrapper<MesProcessOrder>()
@@ -246,6 +248,7 @@ public class ApsService {
         }
         List<ApsMaterialCheck> shorts = materialCheckMapper.selectList(
                 new LambdaQueryWrapper<ApsMaterialCheck>()
+                        .eq(ApsMaterialCheck::getScheduleId, scheduleId) // 审计 R-A2 P2-7：收敛到本排产单，历史遗留行不再阻断全局
                         .eq(ApsMaterialCheck::getIsReady, 0)
                         .eq(ApsMaterialCheck::getDeleted, 0));
         if (!shorts.isEmpty()) {
@@ -257,16 +260,52 @@ public class ApsService {
         return schedule;
     }
 
-    /** 齐套校验（L2 输入）：aps_material_check 未就绪行数（is_ready=0） */
-    Map<String, Object> materialCheck(Long productionOrderId) {
+    /** 齐套校验（L2 输入）：aps_material_check 未就绪行数（is_ready=0；审计 R-A2 P2-7 收敛到本排产单） */
+    Map<String, Object> materialCheck(Long productionOrderId, Long scheduleId) {
         long shortLines = materialCheckMapper.selectCount(new LambdaQueryWrapper<ApsMaterialCheck>()
                 .eq(ApsMaterialCheck::getProductionOrderId, productionOrderId)
+                .eq(ApsMaterialCheck::getScheduleId, scheduleId)
                 .eq(ApsMaterialCheck::getIsReady, 0)
                 .eq(ApsMaterialCheck::getDeleted, 0));
         Map<String, Object> result = new HashMap<>();
         result.put("enough", shortLines == 0);
         result.put("shortLines", shortLines);
         return result;
+    }
+
+    /** 审计 R-A2 B-P0-2：齐套快照——工单 BOM 行展开 × 全域可用量 → aps_material_check（重排覆盖旧行） */
+    private int snapshotMaterialCheck(MesProductionOrder order, Long scheduleId) {
+        // 重排覆盖：清本排产单本工单旧快照
+        materialCheckMapper.delete(new LambdaQueryWrapper<ApsMaterialCheck>()
+                .eq(ApsMaterialCheck::getScheduleId, scheduleId)
+                .eq(ApsMaterialCheck::getProductionOrderId, order.getId()));
+        if (order.getBomHeaderId() == null || order.getPlanQty() == null) {
+            return 0;
+        }
+        List<com.projlife.plm.entity.BomLine> lines = bomLineMapper.selectList(
+                new LambdaQueryWrapper<com.projlife.plm.entity.BomLine>()
+                        .eq(com.projlife.plm.entity.BomLine::getBomHeaderId, order.getBomHeaderId()));
+        int shortLines = 0;
+        for (com.projlife.plm.entity.BomLine line : lines) {
+            ApsMaterialCheck check = new ApsMaterialCheck();
+            check.setScheduleId(scheduleId);
+            check.setProductionOrderId(order.getId());
+            check.setMaterialId(line.getMaterialId());
+            java.math.BigDecimal required = (line.getQtyPerUnit() == null ? java.math.BigDecimal.ZERO
+                    : line.getQtyPerUnit()).multiply(order.getPlanQty());
+            check.setRequiredQty(required);
+            java.math.BigDecimal available = inventoryService.availableQtyAnyWarehouse(line.getMaterialId());
+            check.setAvailableQty(available);
+            java.math.BigDecimal shortage = required.subtract(available);
+            check.setShortageQty(shortage.signum() > 0 ? shortage : java.math.BigDecimal.ZERO);
+            boolean ready = shortage.signum() <= 0;
+            check.setIsReady(ready ? 1 : 0);
+            materialCheckMapper.insert(check);
+            if (!ready) {
+                shortLines++;
+            }
+        }
+        return shortLines;
     }
 
     private Map<String, Object> conflict(Long productionOrderId, Long processOrderId,

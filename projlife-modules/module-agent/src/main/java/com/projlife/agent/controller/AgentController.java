@@ -77,9 +77,9 @@ public class AgentController {
         String capability = (String) body.get("capability");
         @SuppressWarnings("unchecked")
         Map<String, Object> params = (Map<String, Object>) body.get("params");
-        if (client != null) {
-            agentService.verifySignature(client, timestamp, signature, signaturePayload(capability, sessionRef));
-        }
+        // 审计 R-A2 D-P0-1：HMAC 头强制（FR-AGT-02；原缺头即整体跳过签名校验可被无条件绕过）
+        requireSignatureHeaders(client, timestamp, signature);
+        agentService.verifySignature(client, timestamp, signature, signaturePayload(capability, sessionRef));
         return ResponseEntity.status(HttpStatus.OK).body(
                 ApiResponse.ok(agentService.message(sessionRef, capability, params)));
     }
@@ -96,9 +96,8 @@ public class AgentController {
         String capability = (String) body.get("capability");
         @SuppressWarnings("unchecked")
         Map<String, Object> params = (Map<String, Object>) body.get("params");
-        if (client != null) {
-            agentService.verifySignature(client, timestamp, signature, signaturePayload(capability, sessionRef));
-        }
+        requireSignatureHeaders(client, timestamp, signature);
+        agentService.verifySignature(client, timestamp, signature, signaturePayload(capability, sessionRef));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(
                 ApiResponse.ok(agentService.createTask(sessionRef, capability, params, idempotencyKey)));
     }
@@ -117,6 +116,15 @@ public class AgentController {
     private String sessionRefOf(Map<String, Object> body) {
         String sessionRef = (String) body.get("sessionRef");
         return sessionRef != null ? sessionRef : AgentService.sessionRefOf((String) body.get("accessToken"));
+    }
+
+    /** 审计 R-A2 D-P0-1：HMAC 三头缺一即 401（防"不带头=免签名"绕过） */
+    private void requireSignatureHeaders(String client, String timestamp, String signature) {
+        if (client == null || client.isEmpty() || timestamp == null || timestamp.isEmpty()
+                || signature == null || signature.isEmpty()) {
+            throw com.projlife.common.exception.BizException.of(
+                    com.projlife.common.exception.ErrorCode.UNAUTHORIZED, "缺少 X-AGT-Client/X-AGT-Timestamp/X-AGT-Signature 签名头");
+        }
     }
 
     private String signaturePayload(String capability, String sessionRef) {
