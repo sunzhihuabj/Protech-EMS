@@ -33,15 +33,18 @@ public class ContractFinanceService {
     private final CtInvoiceMapper invoiceMapper;
     private final CtReceiptMapper receiptMapper;
     private final com.projlife.mdm.api.MdmApi mdmApi;
+    private final com.projlife.org.service.code.CodeSequenceService codeSequenceService;
 
     public ContractFinanceService(CtContractMapper contractMapper, CtContractPaymentPlanMapper planMapper,
                                   CtInvoiceMapper invoiceMapper, CtReceiptMapper receiptMapper,
-                                  com.projlife.mdm.api.MdmApi mdmApi) {
+                                  com.projlife.mdm.api.MdmApi mdmApi,
+                                  com.projlife.org.service.code.CodeSequenceService codeSequenceService) {
         this.contractMapper = contractMapper;
         this.planMapper = planMapper;
         this.invoiceMapper = invoiceMapper;
         this.receiptMapper = receiptMapper;
         this.mdmApi = mdmApi;
+        this.codeSequenceService = codeSequenceService;
     }
 
     /** FR-CT-25 + BR-02：惰性冻结判定（job-worker 每日批量标记，接口层再校验双保险） */
@@ -89,7 +92,7 @@ public class ContractFinanceService {
         return invoice.getId();
     }
 
-    /** 财务确认开票（contract:invoice:confirm，R15） */
+    /** 财务确认开票（contract:invoice:confirm，R15；仅 APPLIED 可确认） */
     @Audited(module = "contract", action = "confirm_invoice", targetType = "ct_invoice", targetId = "{0}")
     @Transactional
     public void confirmInvoice(Long invoiceId, String tPlusRef) {
@@ -97,13 +100,16 @@ public class ContractFinanceService {
         if (invoice == null) {
             throw BizException.notFound("发票不存在");
         }
+        if (!"APPLIED".equals(invoice.getStatus())) {
+            throw BizException.badRequest("仅已申请（APPLIED）的发票可确认（当前 " + invoice.getStatus() + "）");
+        }
         invoice.setStatus("CONFIRMED");
         invoice.setConfirmBy(UserContextHolder.currentUserId());
         invoice.setTPlusRef(tPlusRef);
         invoiceMapper.updateById(invoice);
     }
 
-    /** FR-CT-36：收款录入（商务） */
+    /** FR-CT-36：收款录入（商务；单号走编码引擎防并发重号——禁止绕过拼号铁律） */
     @Audited(module = "contract", action = "apply_receipt", targetType = "ct_receipt", targetId = "{0.receiptNo}")
     @Transactional
     public Long applyReceipt(CtReceipt receipt) {
@@ -111,10 +117,9 @@ public class ContractFinanceService {
         if (receipt.getAmount() == null || receipt.getAmount().signum() <= 0) {
             throw BizException.badRequest("回款金额必填且 >0");
         }
-        String receiptNo = "SK-" + LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd"))
-                + "-" + String.format("%04d", receiptMapper.selectCount(new LambdaQueryWrapper<CtReceipt>()
-                .likeRight(CtReceipt::getReceiptNo, "SK-" + LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd")))) + 1);
-        receipt.setReceiptNo(receiptNo);
+        String today = LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd"));
+        receipt.setReceiptNo(codeSequenceService.next(new com.projlife.org.service.code.CodeTypes.CodeRequest(
+                "SK:" + today, "SK-" + today + "-", 4)));
         receipt.setStatus("PENDING");
         receipt.setProjectId(resolveProjectId(contract));
         receiptMapper.insert(receipt);

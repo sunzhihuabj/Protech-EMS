@@ -27,6 +27,9 @@ spring:
     password: ${REDIS_PASSWORD:}
 
 projlife:
+  approval:
+    # 生产必须启用审批流（BR-01 走引擎两级评审；缺省 false 会静默走旧直达路径）
+    enabled: true
   security:
     jwt-secret: ${JWT_SECRET}          # ≥32 字符随机串，定期轮换
   notify:

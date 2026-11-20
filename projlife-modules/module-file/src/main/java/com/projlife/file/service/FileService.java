@@ -91,14 +91,16 @@ public class FileService {
         if (attachment == null) {
             throw BizException.of(ErrorCode.NOT_FOUND, "文件不存在");
         }
-        Path original = Paths.get(storageRoot, "original", attachment.getFilePath());
+        Path original = requireSafePath(Paths.get(storageRoot, "original", attachment.getFilePath()),
+                Paths.get(storageRoot, "original"));
         if (!Files.exists(original)) {
             throw BizException.of(ErrorCode.NOT_FOUND, "文件已缺失，请联系管理员");
         }
         if ("pdf".equals(attachment.getFileExt())) {
             try (InputStream in = Files.newInputStream(original)) {
                 byte[] watermarked = watermarkService.watermarkPdf(in, realName, userCode);
-                Path w2 = Paths.get(storageRoot, "watermarked", attachment.getFilePath());
+                Path w2 = requireSafePath(Paths.get(storageRoot, "watermarked", attachment.getFilePath()),
+                        Paths.get(storageRoot, "watermarked"));
                 Files.createDirectories(w2.getParent());
                 Files.write(w2, watermarked);
                 attachment.setIsWatermarked(1);
@@ -112,10 +114,8 @@ public class FileService {
             try (InputStream in = Files.newInputStream(original)) {
                 byte[] watermarked = watermarkService.watermarkImage(in, realName, userCode);
                 // W3：合成图落盘，原图删除（03 册 §4.1，验收 UC-SYS-09）
-                Path w3 = Paths.get(storageRoot, "watermarked", attachment.getFilePath()).normalize();
-                if (!w3.startsWith(Paths.get(storageRoot, "watermarked"))) {
-                    throw BizException.of(ErrorCode.PARAM_INVALID, "非法路径");
-                }
+                Path w3 = requireSafePath(Paths.get(storageRoot, "watermarked", attachment.getFilePath()),
+                        Paths.get(storageRoot, "watermarked"));
                 Files.createDirectories(w3.getParent());
                 Files.write(w3, watermarked);
                 Files.deleteIfExists(original);
@@ -135,6 +135,15 @@ public class FileService {
                 .eq(SysAttachment::getBizType, bizType)
                 .eq(SysAttachment::getBizId, bizId)
                 .orderByDesc(SysAttachment::getId));
+    }
+
+    /** 路径穿越防御（UC-SYS-11）：normalize 后必须仍在给定根目录内 */
+    private Path requireSafePath(Path target, Path root) {
+        Path normalized = target.normalize();
+        if (!normalized.startsWith(root.normalize())) {
+            throw BizException.of(ErrorCode.PARAM_INVALID, "非法路径");
+        }
+        return normalized;
     }
 
     private boolean realMimeMatchesExt(String ext, String mime) {

@@ -454,19 +454,44 @@ class S1FlowTest {
         return elements;
     }
 
-    /** R8：审批流两级通过（admin 代批所有 PENDING 节点） */
+    /** R8：审批流两级通过（按节点审批人分别登录后批准——引擎有审批人身份校验，禁止代批） */
     private void approveAll(String type, Long targetId) {
         var byTarget = get("/api/v1/approval/target/" + type + "/" + targetId, adminToken);
         if (byTarget.code() != 0 || byTarget.data() == null) return;
         var approvalId = String.valueOf(((java.util.Map<?, ?>) byTarget.data()).get("id"));
         var nodes = get("/api/v1/approval/" + approvalId + "/nodes", adminToken);
         if (nodes.code() != 0 || nodes.data() == null) return;
+        java.util.Map<Long, String> tokens = new java.util.HashMap<>();
         for (var node : (java.util.List<?>) nodes.data()) {
             var map = (java.util.Map<?, ?>) node;
-            if ("PENDING".equals(map.get("status"))) {
-                post("/api/v1/approval/nodes/" + map.get("id") + "/approve", adminToken,
-                        java.util.Map.of("comment", "E2E auto-approve"), null);
+            if (!"PENDING".equals(map.get("status"))) {
+                continue;
             }
+            Long approverId = Long.valueOf(String.valueOf(map.get("approverId")));
+            String token = tokens.computeIfAbsent(approverId, this::tokenForUserId);
+            if (token == null) {
+                continue;
+            }
+            post("/api/v1/approval/nodes/" + map.get("id") + "/approve", token,
+                    java.util.Map.of("comment", "E2E auto-approve"), null);
         }
+    }
+
+    /** 按种子 userId 登录取 token（审批人身份校验配套） */
+    private String tokenForUserId(Long userId) {
+        String username;
+        switch (userId.intValue()) {
+            case 1: username = "admin@demo"; break;
+            case 2: username = "biz@demo"; break;
+            case 3: username = "boss@demo"; break;
+            case 4: username = "eng@demo"; break;
+            case 5: username = "store@demo"; break;
+            case 6: username = "fin@demo"; break;
+            case 8: username = "tech@demo"; break;
+            default: return null;
+        }
+        var resp = post("/api/v1/auth/login", null,
+                java.util.Map.of("username", username, "password", "ProjLife@2026", "client", "web"), null);
+        return (String) ((java.util.Map<?, ?>) resp.body().get("data")).get("accessToken");
     }
 }

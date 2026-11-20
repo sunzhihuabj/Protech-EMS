@@ -84,12 +84,13 @@ public class ApprovalService {
                 .eq(SysApprovalNode::getDeleted, 0));
     }
 
-    /** 通过当前节点：末节点通过 → 整单 APPROVED；否则推进到下一节点 */
+    /** 通过当前节点：末节点通过 → 整单 APPROVED；否则推进到下一节点（仅节点审批人本人可操作） */
     @RequirePermission("sys:approval:act")
     @Transactional
     public SysApprovalNode approve(Long nodeId, String comment) {
         SysApprovalNode node = mustNode(nodeId);
         mustBeCurrentPending(node);
+        mustBeNodeApprover(node);
         node.setStatus("APPROVED");
         node.setComment(comment);
         node.setActedAt(LocalDateTime.now());
@@ -118,7 +119,7 @@ public class ApprovalService {
         return node;
     }
 
-    /** 驳回：理由 ≥10 字（FR-CT-14），整单回退 REJECTED */
+    /** 驳回：理由 ≥10 字（FR-CT-14），整单回退 REJECTED（仅节点审批人本人可操作） */
     @RequirePermission("sys:approval:act")
     @Transactional
     public SysApprovalNode reject(Long nodeId, String reason) {
@@ -127,6 +128,7 @@ public class ApprovalService {
         }
         SysApprovalNode node = mustNode(nodeId);
         mustBeCurrentPending(node);
+        mustBeNodeApprover(node);
         node.setStatus("REJECTED");
         node.setComment(reason);
         node.setActedAt(LocalDateTime.now());
@@ -141,7 +143,7 @@ public class ApprovalService {
         return node;
     }
 
-    /** 转办：当前节点 PENDING 改审批人 */
+    /** 转办：当前节点 PENDING 改审批人（仅当前审批人本人可转办） */
     @RequirePermission("sys:approval:act")
     @Transactional
     public SysApprovalNode delegate(Long nodeId, Long newApproverId) {
@@ -149,16 +151,26 @@ public class ApprovalService {
         if (!"PENDING".equals(node.getStatus())) {
             throw BizException.of(ErrorCode.PARAM_INVALID, "仅 PENDING 节点可转办");
         }
+        mustBeNodeApprover(node);
+        if (newApproverId == null) {
+            throw BizException.of(ErrorCode.PARAM_INVALID, "转办目标人必填");
+        }
         node.setApproverId(newApproverId);
         nodeMapper.updateById(node);
         return node;
     }
 
-    /** 加签：在当前节点后插入一个 PENDING 节点，后续节点序号 +1 */
+    /** 加签：在当前节点后插入一个 PENDING 节点，后续节点序号 +1（仅进行中的审批可加签） */
     @RequirePermission("sys:approval:act")
     @Transactional
     public SysApprovalNode addSign(Long approvalId, Long addSignUserId) {
         SysApproval approval = mustApproval(approvalId);
+        if (!"PENDING".equals(approval.getStatus())) {
+            throw BizException.of(ErrorCode.PARAM_INVALID, "仅进行中的审批可加签（当前 " + approval.getStatus() + "）");
+        }
+        if (addSignUserId == null) {
+            throw BizException.of(ErrorCode.PARAM_INVALID, "加签人必填");
+        }
         int insertSeq = approval.getCurrentNode() + 1;
         // 后续节点序号 +1
         List<SysApprovalNode> after = nodeMapper.selectList(new LambdaQueryWrapper<SysApprovalNode>()
@@ -214,6 +226,15 @@ public class ApprovalService {
         SysApproval approval = mustApproval(node.getApprovalId());
         if (approval.getCurrentNode() != node.getNodeSeq()) {
             throw BizException.conflict("非当前节点（当前 " + approval.getCurrentNode() + "，本节点 " + node.getNodeSeq() + "）");
+        }
+    }
+
+    /** 仅节点审批人本人可批/驳/转办（防越权代批；R20 等特权账号走查证通道时亦须记录代人审计） */
+    private void mustBeNodeApprover(SysApprovalNode node) {
+        Long uid = UserContextHolder.currentUserId();
+        if (uid == null || !uid.equals(node.getApproverId())) {
+            throw BizException.of(ErrorCode.FORBIDDEN, "仅该节点审批人本人可操作（节点审批人 id="
+                    + node.getApproverId() + "）");
         }
     }
 }

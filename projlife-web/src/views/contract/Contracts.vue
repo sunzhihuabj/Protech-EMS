@@ -215,12 +215,12 @@ export default {
         { prop: 'status', label: '状态', width: 120 },
         { prop: 'signDate', label: '签订日', width: 112 }
       ],
-      statusDict: 'DRAFT:编辑中,REVIEWED:已评审,SIGNED:已签署,PERFORMING:履行中,ACCEPTED:已验收,WARRANTY:质保期中,CLOSED:已关闭,CHANGED:已变更',
+      statusDict: 'DRAFT:编辑中,REVIEWING:评审中,REVIEWED:已评审,SIGNED:已签署,PERFORMING:履行中,ACCEPTED:已验收,WARRANTY:质保期中,CLOSED:已关闭,CHANGED:已变更',
       page: { pageNum: 1, pageSize: 20 },
       records: [], total: 0, loading: false,
       query: { pageNum: 1, pageSize: 20, keyword: '', status: '' },
       statuses: [
-        { value: 'DRAFT', label: '编辑中' }, { value: 'REVIEWED', label: '已评审' },
+        { value: 'DRAFT', label: '编辑中' }, { value: 'REVIEWING', label: '评审中' }, { value: 'REVIEWED', label: '已评审' },
         { value: 'SIGNED', label: '已签署' }, { value: 'PERFORMING', label: '履行中' },
         { value: 'ACCEPTED', label: '已验收' }, { value: 'WARRANTY', label: '质保期中' },
         { value: 'CLOSED', label: '已关闭' }, { value: 'CHANGED', label: '已变更' }
