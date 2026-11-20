@@ -330,7 +330,7 @@ export default {
     aiRisk(row) {
       this.riskTarget = row
       this.$http.post(`/contract/${row.id}/ai/risk`, { text: row.contractName }).then(body => {
-        this.$message.info(`分析完成（${body.data.isMock ? 'mock' : '真实模型'}，落库 ${body.data.savedRisks} 条）`)
+        this.$message.info(`分析完成（${body.data.engine || 'hermes'} 引擎${body.data.status === 'DEGRADED' ? '，已降级' : ''}，落库 ${body.data.savedRisks} 条）`)
         return this.$http.get(`/contract/${row.id}/ai/risks`)
       }).then(body => {
         this.risks = body.data || []

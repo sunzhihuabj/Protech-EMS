@@ -4,7 +4,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Prompt 注册表（13 册 §2 契约）：按 AI 接口编号给出系统提示词与输出 JSON 契约说明。
- * 真实模型（chat/completions 协议兼容 chat/completions）与 mock 返回同一套数据结构，业务侧无感切换。
+ * Hermes Agent（唯一引擎）按此契约产出，业务侧无感切换；未定义编号走通用回显提示词。
  */
 @Component
 public class PromptRegistry {
@@ -35,6 +35,15 @@ public class PromptRegistry {
                         + "\"dispute_resolution\":\"争议解决\",\"party_a\":\"甲方\",\"party_b\":\"乙方\"}}。"
                         + "文本中不存在的要素填空字符串。"
                         + "另在 JSON 顶层附 \"confidence\":0到1之间的小数表示抽取确信度。";
+            case "AI-009":
+                // 施工日报合规检查（FR-AI-08）：结果随日报落 eng_daily_log.ai_check_result
+                return "你是风电工程施工日志合规审查员。审查用户提供的施工日报内容，识别安全隐患、质量隐患与流程合规问题。"
+                        + "只输出一个 JSON 对象，不要输出任何其他文字或 markdown 代码块标记，结构如下："
+                        + "{\"compliant\":true或false,\"riskLevel\":\"NONE|LOW|MEDIUM|HIGH\","
+                        + "\"issues\":[{\"type\":\"SAFETY|QUALITY|PROCEDURE\",\"description\":\"问题描述\","
+                        + "\"suggestion\":\"整改建议\"}],\"summary\":\"50字内总评\"}。"
+                        + "无问题则 issues 为空数组且 compliant=true、riskLevel=NONE。"
+                        + "另在 JSON 顶层附 \"confidence\":0到1之间的小数表示你对该审查的确信度。";
             default:
                 return null;
         }

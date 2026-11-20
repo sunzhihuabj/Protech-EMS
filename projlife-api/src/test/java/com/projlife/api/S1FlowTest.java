@@ -54,12 +54,12 @@ class S1FlowTest {
                 String body = new String(request, java.nio.charset.StandardCharsets.UTF_8);
                 String response;
                 if (body.contains("AI-001")) {
-                    response = "{\"status\":\"SUCCESS\",\"isMock\":true,\"confidence\":0.86,\"data\":{\"summary\":\"mock\",\"risks\":["
+                    response = "{\"status\":\"SUCCESS\",\"isMock\":false,\"confidence\":0.86,\"data\":{\"summary\":\"mock\",\"risks\":["
                             + "{\"level\":\"RED\",\"clause\":\"付款条款\",\"description\":\"垫资风险\",\"suggestion\":\"提高验收后付款\"},"
                             + "{\"level\":\"YELLOW\",\"clause\":\"工期条款\",\"description\":\"顺延机制缺失\",\"suggestion\":null},"
                             + "{\"level\":\"GREEN\",\"clause\":\"违约责任\",\"description\":\"权责对等\",\"suggestion\":null}]}}";
                 } else {
-                    response = "{\"status\":\"SUCCESS\",\"isMock\":true,\"confidence\":0.92,\"data\":{\"fields\":{"
+                    response = "{\"status\":\"SUCCESS\",\"isMock\":false,\"confidence\":0.92,\"data\":{\"fields\":{"
                             + "\"contract_name\":\"mock\",\"customer\":\"mock\",\"amount\":\"1000000.00\",\"sign_date\":\"2026-10-30\","
                             + "\"duration\":\"12 个月\",\"payment_terms\":\"3-4-3\",\"quality_standard\":\"GB\",\"penalty\":\"日千分之一\","
                             + "\"warranty_months\":\"24\",\"dispute_resolution\":\"仲裁\",\"party_a\":\"mock\",\"party_b\":\"mock\"}}}";
@@ -293,7 +293,7 @@ class S1FlowTest {
     void aiExtractAndFeedback() {
         ResponseEntityMap extract = post("/api/v1/contract/" + contractId + "/ai/extract", bizToken, null, null);
         assertEquals(0, extract.code());
-        assertEquals(Boolean.TRUE, extract.data().get("isMock"), "S1 走网关 mock");
+        assertEquals(Boolean.FALSE, extract.data().get("isMock"), "S1 走网关桩（Hermes 迁移后 isMock 恒 false）");
 
         @SuppressWarnings("unchecked")
         Map<String, String> fields = (Map<String, String>) extract.data().get("fields");

@@ -77,7 +77,7 @@ public class EngRecordService {
         }
         log.setStatus("ACTIVE");
         log.setOfflineFlag(0);
-        // AI-009 日志合规检查：mock/降级恒可用，结果随日志保存，不阻塞记录（FR-AI-08）
+        // AI-009 日志合规检查：Hermes 不可用即 DEGRADED，结果随日志保存，不阻塞记录（FR-AI-08）
         try {
             Map<String, Object> payload = new HashMap<>();
             payload.put("content", log.getContent());
