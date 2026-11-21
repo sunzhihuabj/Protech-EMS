@@ -1,5 +1,7 @@
-表单布局内容化调优（52 个 el-form/33 页 + 主录入栅格重排）：
-①label-width 按最长静态标签重算（中文 14px/字+必填星号余量，5px 取整；三轮收敛剔除 :label 绑定值/el-option/el-radio 干扰）——33 文件 52 处表单逐块就地修正（如合同备案 120→90、成本中心 110→60、供应商 140→130、AgentConfig 150→140、字典 80→45 等）；
-②ContractFiling 26 要素栅格按字段语义重排（名称 24 通栏/性质+甲乙三方 8/金额+税率+质保 8/三日期条件 8/地址 16+联系人 8，一屏密度↑）；
-③抽查 Contracts/Opportunities 等 PtTable 列宽已与内容匹配（编号 190/名称 min 220/状态 120/日期 112）无需调整；
-vite build ✓ + dev HMR 已热更 33 页。
+AI 对话工作台上线（回答"AI 聊天界面在哪里"）：
+①V26 迁移 menu:ai「AI 助手」菜单（id=155，全 19 个启用角色授权，已直导 MySQL + 权限缓存驱逐）；
+②PromptRegistry 补 AI-CHAT 自然对话契约（中文直接回答不强制 JSON）；
+③AiChatController 代理端点 POST /api/v1/ai/chat（登录即可问，Ask 级只读，近 6 轮历史随载荷透传）；
+④前端 AiChat.vue（气泡对话/快捷问题/思考态/Hermes 元信息展示/降级提示/清空对话，Enter 发送 Shift+Enter 换行）+ 路由 /ai/chat + 侧栏 chat-dot-round 图标；
+实测：AI-CHAT 全链路（前端→主应用→网关→WSL Hermes→gemma-4-e2b）SUCCESS 14.6s conf=0.85 自然语言回答；
+vite build ✓；git-bash curl 中文载荷需文件体（GBK 化致 5001 假阳性坑再现）。

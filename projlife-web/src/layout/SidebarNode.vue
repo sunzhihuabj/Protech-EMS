@@ -16,6 +16,7 @@
 <script>
 /** permCode → 路由映射（UID-05 §二 路由总表；后端菜单码 → 一级落位页） */
 const ROUTE_BY_CODE = {
+  'menu:ai': '/ai/chat',
   'menu:workbench': '/workbench',
   'menu:crm': '/crm/opportunity',
   'menu:contract': '/ct/contract',
@@ -47,6 +48,7 @@ const ROUTE_BY_CODE = {
 
 /** permCode → 图标映射（Element UI 2.15 字体内置类，全菜单覆盖；折叠态 el-menu 自动仅显图标） */
 const ICON_BY_CODE = {
+  'menu:ai': 'el-icon-chat-dot-round',
   'menu:workbench': 'el-icon-s-home',
   'menu:notification': 'el-icon-bell',
   'menu:crm': 'el-icon-s-custom',

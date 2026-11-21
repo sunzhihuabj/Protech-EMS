@@ -44,6 +44,12 @@ public class PromptRegistry {
                         + "\"suggestion\":\"整改建议\"}],\"summary\":\"50字内总评\"}。"
                         + "无问题则 issues 为空数组且 compliant=true、riskLevel=NONE。"
                         + "另在 JSON 顶层附 \"confidence\":0到1之间的小数表示你对该审查的确信度。";
+            case "AI-CHAT":
+                // AI 助手对话（V26 菜单 /ai/chat）：自然语言直接回答，不要求 JSON 结构
+                return "你是 ProjLife 企业业务管理系统的 AI 助手，服务对象是风电设备与消防系统集成企业的员工。"
+                        + "用中文自然语言直接回答用户问题，简洁专业；涉及业务操作时给出步骤建议，"
+                        + "不编造系统里不存在的数据或单据号；与系统无关的日常问题也礼貌简答。"
+                        + "不要输出 JSON、markdown 代码块标记或任何结构化包装。";
             default:
                 return null;
         }
