@@ -32,6 +32,10 @@ import java.util.Map;
 @Service
 public class InventoryService {
 
+    /** 缓存行聚合粒度哨兵（审计 R-A2 P1-2：uniq 键含 batch_no，NULL 不去重且按批次分行会双扣） */
+    public static final String AGGREGATE_BATCH = "AGG";
+
+
     private static final Logger log = LoggerFactory.getLogger(InventoryService.class);
 
     private final InvTransactionMapper transactionMapper;
@@ -78,6 +82,13 @@ public class InventoryService {
         if (txn.getQty() == null || txn.getQty().signum() == 0) {
             throw BizException.badRequest("数量不能为 0");
         }
+        // 审计 R-A2 P2-10：方向与符号绑定（ISSUE 入库为负/RECEIPT 为正），防"预扣负数台账记正"背离
+        if ("ISSUE".equals(txn.getTxnType()) && txn.getQty().signum() > 0) {
+            throw BizException.badRequest("ISSUE 出库数量必须为负（符号即方向）");
+        }
+        if ("RECEIPT".equals(txn.getTxnType()) && txn.getQty().signum() < 0) {
+            throw BizException.badRequest("RECEIPT 入库数量必须为正（符号即方向）");
+        }
         if (txn.getWarehouseCode() == null || txn.getMaterialId() == null) {
             throw BizException.badRequest("仓库与物料必填");
         }
@@ -92,6 +103,7 @@ public class InventoryService {
         // 先 UPDATE ... WHERE qty_available >= ? 原子预扣（并发两笔出库不可能同时通过）；
         // 无行时回退台账推算校验（冷键首笔，refreshCache 将建行）。
         // SEC-R26：短事务①=预扣+落库+缓存联动（异常整体回滚）；T+ 推送在事务外；短事务②=同步状态定向回写
+        // SEC-R28 合并：dev R-A2 ⑤ 聚合哨兵——回退查询只认 batch_no=AGG 聚合行（消批次双扣+NULL 绕唯一键）
         Boolean preDeductedFlag = txTemplate.execute(tx -> {
             boolean preDeducted = false;
             if ("ISSUE".equals(txn.getTxnType()) || (txn.getQty().signum() < 0
@@ -106,6 +118,7 @@ public class InventoryService {
                             .eq(InvStockCache::getLegalEntityId, txn.getLegalEntityId())
                             .eq(InvStockCache::getWarehouseCode, txn.getWarehouseCode())
                             .eq(InvStockCache::getMaterialId, txn.getMaterialId())
+                            .eq(InvStockCache::getBatchNo, AGGREGATE_BATCH)
                             .last("LIMIT 1"));
                     if (row != null) {
                         throw BizException.badRequest("可用量不足：当前可用 " + row.getQtyAvailable()
@@ -202,6 +215,7 @@ public class InventoryService {
                 .eq(InvStockCache::getLegalEntityId, legalEntityId)
                 .eq(InvStockCache::getWarehouseCode, warehouseCode)
                 .eq(InvStockCache::getMaterialId, materialId)
+                .eq(InvStockCache::getBatchNo, AGGREGATE_BATCH)
                 .last("LIMIT 1"));
         if (cache == null) {
             // 缓存无记录：台账 DB 端 SUM 聚合（SPRINT-OPS1 F15：替代全量加载实体）
@@ -210,10 +224,25 @@ public class InventoryService {
         return cache.getQtyAvailable();
     }
 
+    /** 审计 R-A2 B-P0-2：物料全域可用量（跨仓库聚合；排产齐套口径——工单不绑定仓库） */
+    public BigDecimal availableQtyAnyWarehouse(Long materialId) {
+        List<InvStockCache> rows = stockCacheMapper.selectList(new LambdaQueryWrapper<InvStockCache>()
+                .eq(InvStockCache::getMaterialId, materialId)
+                .eq(InvStockCache::getBatchNo, AGGREGATE_BATCH));
+        BigDecimal total = BigDecimal.ZERO;
+        for (InvStockCache row : rows) {
+            if (row.getQtyAvailable() != null) {
+                total = total.add(row.getQtyAvailable());
+            }
+        }
+        return total;
+    }
+
     /**
      * 缓存刷新（事务驱动；TTL 5 分钟口径 00 册 C-04）。
      * SPRINT-SEC1 F4：有行时改原子增量（并发安全）；出库已预扣时跳过（避免双重扣减）。
-     * 冷键建行为 select-then-insert（首笔并发窗口极小，建行后即全原子）。
+     * 审计 R-A2 P1-1/P1-2：缓存行统一聚合粒度（batch_no=AGG 哨兵，规避 uniq 键 NULL 不去重与批次双扣）；
+     * 冷键建行初值=台账合计（原"当前单笔 qty"导致缓存与台账永久背离）。
      */
     private void refreshCache(InvTransaction txn, boolean preDeducted) {
         if (preDeducted) {
@@ -223,16 +252,19 @@ public class InventoryService {
                 .eq(InvStockCache::getLegalEntityId, txn.getLegalEntityId())
                 .eq(InvStockCache::getWarehouseCode, txn.getWarehouseCode())
                 .eq(InvStockCache::getMaterialId, txn.getMaterialId())
+                .eq(InvStockCache::getBatchNo, AGGREGATE_BATCH)
                 .last("LIMIT 1"));
         if (cache == null) {
             cache = new InvStockCache();
             cache.setLegalEntityId(txn.getLegalEntityId());
             cache.setWarehouseCode(txn.getWarehouseCode());
             cache.setMaterialId(txn.getMaterialId());
-            cache.setQtyOnHand(txn.getQty());
+            BigDecimal ledgerSum = transactionMapper.sumQtyBy(txn.getLegalEntityId(),
+                    txn.getWarehouseCode(), txn.getMaterialId()); // 含本事务刚插入的台账行
+            cache.setQtyOnHand(ledgerSum);
             cache.setQtyAllocated(BigDecimal.ZERO);
-            cache.setQtyAvailable(txn.getQty());
-            cache.setBatchNo(txn.getBatchNo());
+            cache.setQtyAvailable(ledgerSum);
+            cache.setBatchNo(AGGREGATE_BATCH);
             cache.setCachedAt(LocalDateTime.now());
             cache.setTtlSeconds(300);
             stockCacheMapper.insert(cache);

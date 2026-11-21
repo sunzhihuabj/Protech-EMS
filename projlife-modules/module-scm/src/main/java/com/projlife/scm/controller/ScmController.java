@@ -159,6 +159,32 @@ public class ScmController {
         return ApiResponse.ok(scmService.createOrder(order, items, requirementIds));
     }
 
+    /** 审计 R-A2 B-P0-3：PO 到货登记（body: {itemId: receivedQty,...}） */
+    @PostMapping("/orders/{id}/receive")
+    @RequirePermission("scm:order:dispatch")
+    @SuppressWarnings("unchecked")
+    public ApiResponse<java.util.Map<String, Object>> receive(@PathVariable Long id,
+                                                              @RequestBody Map<String, Object> body) {
+        Object raw = body.get("lines");
+        java.util.Map<Long, java.math.BigDecimal> lines = new java.util.LinkedHashMap<>();
+        if (raw instanceof Map) {
+            for (java.util.Map.Entry<String, Object> e : ((java.util.Map<String, Object>) raw).entrySet()) {
+                lines.put(Long.valueOf(e.getKey()),
+                        e.getValue() == null ? java.math.BigDecimal.ZERO
+                                : new java.math.BigDecimal(String.valueOf(e.getValue())));
+            }
+        }
+        return ApiResponse.ok(scmService.receive(id, lines));
+    }
+
+    /** 审计 R-A2 B-P0-3：PO 关闭（尾差/放弃，原因 ≥4 字） */
+    @PostMapping("/orders/{id}/close")
+    @RequirePermission("scm:order:dispatch")
+    public ApiResponse<Void> close(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+        scmService.close(id, (String) body.get("closeReason"));
+        return ApiResponse.ok();
+    }
+
     @PostMapping("/orders/{id}/dispatch")
     @RequirePermission("scm:order:dispatch")
     public ApiResponse<Void> dispatch(@PathVariable Long id) {

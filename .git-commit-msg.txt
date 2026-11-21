@@ -1,0 +1,6 @@
+第五批 L2-6 余点落地（按 HERMES-DEEP-RESEARCH-PLAN.md）：
+AGT-10 盘点差异归因——AI-010 契约（差异方向驱动假设：盘亏=出库未记账/盘盈=串码验收损耗，可执行处置建议）+ /ai/count-attrib 代理 + Inventory 盘点 tab"AI 差异归因"按钮 + 归因结果展示；实测：盘亏行 conf 0.8/盘盈行 conf 0.7 方向正确；
+AGT-06 物料模糊匹配 UI——MdmConsole 新建物料对话框"AI 相似候选"按钮（/ai/material-match，样本服务端自取 md_material 前 100 条）+ 相似候选警示区（疑似一物多码建议复用）；
+AGT-15/AGT-06 代理端点三件套补全（parse-minutes/explain-report/material-match/count-attrib 四端点）；
+AI-010 契约字符串修复（python 批量替换引入的未结束字符串——Edit 工具修复）；
+回归：全反应堆 BUILD SUCCESS + verify-spec PASS + uid-acceptance PASS。

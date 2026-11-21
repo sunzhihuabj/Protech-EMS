@@ -29,7 +29,7 @@
 
     <!-- 新建 8D 弹窗 -->
     <el-dialog title="新建 8D 报告（D1-D3 填写，D6 关闭校验）" :visible.sync="dialog" width="480px">
-      <el-form label-width="110px" size="small">
+      <el-form label-width="90px" size="small">
         <el-form-item label="问题描述" required>
           <el-input v-model="form.problemDesc" type="textarea" :rows="3" placeholder="5W2H 描述问题" />
         </el-form-item>

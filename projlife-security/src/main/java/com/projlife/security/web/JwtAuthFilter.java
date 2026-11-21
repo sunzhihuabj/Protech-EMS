@@ -84,6 +84,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         } finally {
             UserContextHolder.clear();
             SecurityContextHolder.clearContext();
+            MDC.clear(); // 线程池复用：清 userId/username/traceId/approvalType，防日志上下文跨请求污染
         }
     }
 

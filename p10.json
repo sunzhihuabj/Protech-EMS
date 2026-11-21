@@ -1,0 +1,1 @@
+{"aiCode": "AI-010", "bizType": "inv_count", "payload": {"lines": [{"materialId": 2, "bookQty": 100, "actualQty": 92, "diff": -8}, {"materialId": 4, "bookQty": 50, "actualQty": 53, "diff": 3}]}}

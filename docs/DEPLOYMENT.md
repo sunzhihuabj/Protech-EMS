@@ -8,7 +8,7 @@
 | 组件 | 端口 | 说明 |
 |---|---|---|
 | projlife-api（主应用） | 8080 | 模块化单体，全部业务接口 |
-| projlife-ai-gateway | 8090 | AI 统一入口（mock/真实模型切换） |
+| projlife-ai-gateway | 8090 | AI 统一入口（Hermes Agent 单引擎，V25 迁移） |
 | projlife-file-service | 8091 | 文件/水印（BR-07） |
 | projlife-job | 8081 | 定时任务（ShedLock JDBC 行锁） |
 | projlife-web | Nginx 443 | Vue 2.7 构建产物 dist/，`/api`→8080、`/fs`→8091 反代 |
@@ -23,7 +23,7 @@
 | 2 | Redis 地址+密码 | 缓存 | `PING` 通 |
 | 3 | JWT_SECRET（≥32 随机） | 令牌签名 | 已生成并注入 |
 | 3b | INTERNAL_KEY（≥32 随机） | 内部任务端点共享密钥（X-Internal-Key，InternalKeyFilter 门；主应用与 job 进程两端同值注入 `PROJLIFE_INTERNAL_KEY`，SPRINT-UID-R17） | 缺头/错值访问 /api/internal/** 返回 401 |
-| 4 | 模型端点 + Key + 模型名（OpenAI 兼容） | AI-001~016 真实推理 | `POST {endpoint}/chat/completions` 200；三者注入 `PROJLIFE_AI_MODEL_ENDPOINT/API_KEY/MODEL_NAME`（测试阶段已接入 NVIDIA integrate API + z-ai/glm-5.3-flash，实测 AI-002 抽取 6.4s、AI-001 风险分析 16~81s；生产轮换 Key 并切回内网端点对齐 BR-AI-02） |
+| 4 | 本机 WSL Hermes Agent（V25 已接入，无需凭据注入） | AI-001~016 唯一引擎 | `GET :8090/ai/v1/health` 报 `mode=HERMES, status=UP`；模型供给在 WSL `~/.hermes/config.yaml` providers 段（key_env 引用 `~/.hermes/.env` 的 NVIDIA_API_KEY，不入本项目仓库）；详见 docs/HERMES-MIGRATION.md |
 | 5 | 钉钉企业内部应用 AppKey/AppSecret/agentId（+可选群机器人 webhook/secret） | 通知主通道 D-08（SPRINT-INT1 已实现：工作通知+机器人+待办，L1→L2 降级链） | 注入 `PROJLIFE_DINGTALK_*` → `GET /api/v1/integ/ops/dingtalk/health` available=true → `/dingtalk/test-notify` 测试送达 |
 | 5b | 售后宝 appKey/appSecret + 固定公网 IP 白名单（Webhook 推送需企业版+） | 事件/工单同步（INT-SHB） | 注入 `PROJLIFE_SHB_*` → `/api/v1/integ/ops/shb/health` configured=true → `/shb/sync-events` 拉取成功落 int_sync_log |
 | 5c | T+ 三件套 appKey/appSecret/私钥 + orgId + 账套号 | 存货/基础档案同步（INT-TPLUS，13.0 红线见 SPRINT-INT1） | 注入 `PROJLIFE_TPLUS_*` → `/api/v1/integ/ops/tplus/health` probe=UP → `/tplus/query` Inventory/Query 成功 |
@@ -51,7 +51,7 @@ cd projlife-web && npm ci && npm run build   # 产物 dist/
 
 ## 五、接入步骤（凭据就绪后）
 
-1. **真实模型**：注入 `PROJLIFE_AI_MODEL_ENDPOINT + PROJLIFE_AI_API_KEY + PROJLIFE_AI_MODEL_NAME`（三者齐备即启用 OpenAI 兼容真实推理；`PROJLIFE_AI_DISABLE_THINKING=true` 默认关闭思维链）→ 重启 ai-gateway → `GET /ai/v1/health` 应报 `mode=LLM, status=UP` → 冒烟 `/ai/v1/call`（AI-001 风险分析）确认响应含 `isMock=false` + `modelVersion`；降级链保持不动（模型失联自动 DEGRADED 回落 mock，业务不阻塞，`ai_call_log.status=DEGRADED` 可查证）。可选 `PROJLIFE_AI_TIMEOUT_MS`（默认 90000）。
+1. **Hermes Agent（唯一 AI 引擎，V25 迁移完成）**：前置——WSL 内 hermes-gateway systemd 服务 active（`wsl -d Ubuntu -e systemctl --user status hermes-gateway`）+ `GET :8090/ai/v1/health` 报 `mode=HERMES status=UP`。运行参数在系统管理「Hermes Agent 配置」面板（`ai:agent:config` 权限）保存即 30s 热生效；面板「测试调用」按钮可全链路自检（AI-PING，约 1-2 分钟）。降级链：引擎不可用自动 DEGRADED（data=null 无 mock 数据），业务不阻塞，`ai_call_log.status=DEGRADED` 可查证。**运维红线**：WSL 内勿删除 `~/.hermes/installs/<key>/source-completion-attempts` 记录（置 6 为跳过半成品更新的合法状态）；hermes 更新报 cmake/python-olm 构建失败时运行 `hermes pm repair`。详见 docs/HERMES-MIGRATION.md。
 2. **钉钉（SPRINT-INT1 已实现）**：注入 `PROJLIFE_DINGTALK_ENABLED=true + APP_KEY/APP_SECRET/AGENT_ID`（最小凭据路径：仅配 `WEBHOOK + WEBHOOK_SECRET` 即可用群机器人通道）→ 重启主应用 → `GET /api/v1/integ/ops/dingtalk/health` 验证 available=true → `POST /api/v1/integ/ops/dingtalk/test-notify {"channel":"AUTO","receiverId":30}` 全链路测试（工作通知失败自动降级机器人）；工作通知 task_id 已落 int_sync_log.remote_id，假成功用 `GET /dingtalk/notify-result?taskId=` 二次回查。**通讯录绑定**：`POST /api/v1/integ/ops/dingtalk/sync-directory` 全量同步（MOBILE→NAME 自动绑定，MANUAL 优先；SPRINT-INT2），`GET /dingtalk/bindings` 查看绑定结果，未匹配者用 `POST /dingtalk/bindings` 人工绑定。企微备用同法。
 2b. **售后宝（SPRINT-INT1 已实现）**：售后宝PC端→系统设置→应用管理 创建 API 应用（IP 白名单填业务总台固定出口 IP）→ 注入 `PROJLIFE_SHB_ENABLED=true + APP_KEY/APP_SECRET + WEBHOOK_KEY` → 推送地址配 `https://<总台域名>/api/internal/shb/webhook?sharedKey=<KEY>` → `POST /api/v1/integ/ops/shb/sync-events {"hours":24}` 验证对账拉取。**纪律**：token 50 次/天（客户端已缓存+计数），健康检查勿用 token 端点探测。
 2c. **捷信通T+（SPRINT-INT1 已实现，通道B直连）**：畅捷通开放平台入驻拿三件套 → T+ 系统内账套主管授权 → 注入 `PROJLIFE_TPLUS_ENABLED=true + APP_KEY/APP_SECRET/ORG_ID/USER_NAME/PASSWORD/ACC_NUM/PRIVATE_KEY` → `GET /api/v1/integ/ops/tplus/health` 验证 probe=UP → `POST /tplus/query {"service":"Inventory","method":"Query","args":{}}` 冒烟。**13.0 红线**：仅用官方文档标注 13.0 可用的接口；「服务名称不正确/令牌信息不正确」优先查补丁。

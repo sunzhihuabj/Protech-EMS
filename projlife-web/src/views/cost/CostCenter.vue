@@ -10,11 +10,17 @@
           <el-form-item>
             <el-button v-permission="'cost:view'" size="small" icon="el-icon-search" @click="loadSummary">查合计</el-button>
             <el-button v-permission="'cost:view'" size="small" icon="el-icon-warning-outline" @click="loadOverrun">超支预警</el-button>
+            <el-button v-if="summary" size="small" icon="el-icon-magic-stick" :loading="aiExplaining" @click="aiExplain">AI 解读</el-button>
           </el-form-item>
         </el-form>
         <el-descriptions v-if="summary" :column="4" size="small" border>
           <el-descriptions-item v-for="(v, k) in summary.byType" :key="k" :label="k">{{ v }}</el-descriptions-item>
           <el-descriptions-item label="总计"><b>{{ summary.total }}</b></el-descriptions-item>
+        </el-descriptions>
+        <el-descriptions v-if="aiRead" :column="1" size="small" border style="margin-top:10px" title="AI 报表解读（数字以报表为准）">
+          <el-descriptions-item label="趋势">{{ aiRead.trend }}</el-descriptions-item>
+          <el-descriptions-item label="异常">{{ aiRead.anomaly }}</el-descriptions-item>
+          <el-descriptions-item label="建议">{{ aiRead.advice }}</el-descriptions-item>
         </el-descriptions>
         <el-alert v-if="overrun" :title="'超支预警：' + overrun.level + ' — ' + overrun.message"
                   :type="overrun.level === 'RED' ? 'error' : overrun.level === 'YELLOW' ? 'warning' : 'info'"
@@ -73,7 +79,7 @@
     </el-tabs>
 
     <el-dialog title="归集成本（E-33 七项之一）" :visible.sync="itemDialog" width="460px">
-      <el-form label-width="110px" size="small">
+      <el-form label-width="60px" size="small">
         <el-form-item label="项目ID" required><el-input v-model.trim="itemForm.projectId" /></el-form-item>
         <el-form-item label="成本项" required>
           <el-select v-model="itemForm.costType" style="width: 100%">
@@ -104,6 +110,7 @@ export default {
   name: 'CostCenter',
   data() {
     return {
+      aiExplaining: false, aiRead: null,
       tab: 'items',
       types: ['MATERIAL', 'LABOR', 'EQUIPMENT', 'SUBCONTRACT', 'DESIGN', 'FINANCE', 'OTHER'],
       projectId: '1',
@@ -114,6 +121,20 @@ export default {
     }
   },
   methods: {
+    async aiExplain() {
+      this.aiExplaining = true
+      this.$http.post('/ai/explain-report', {
+        report: { byType: this.summary.byType, total: this.summary.total },
+        overrun: this.overrun || null
+      }).then(body => {
+        this.aiExplaining = false
+        if (body.data.status === 'SUCCESS') {
+          try { this.aiRead = JSON.parse(body.data.data.text) } catch (e) { this.aiRead = body.data.data }
+        } else {
+          this.$message.warning('AI 解读降级：' + (body.data.reason || '引擎不可用'))
+        }
+      }).catch(showError)
+    },
     createItem() {
       http.post('/cost/items', this.itemForm).then(() => {
         this.$message.success('成本已归集')

@@ -4,21 +4,29 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * AI 网关冒烟测试（S0-13）：mock 调用 / 契约结构 / 降级不抛错 / 调用日志落库不阻塞业务。
+ * AI 网关冒烟测试（Hermes 迁移后）：桩 HermesRunner 模拟 WSL hermes CLI 的 stream-json 产物，
+ * 覆盖 SUCCESS 契约 / DEGRADED 降级（无 mock 数据）/ 健康探测。
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
@@ -26,6 +34,69 @@ class AiGatewaySmokeTest {
 
     @Autowired
     private TestRestTemplate rest;
+
+    /** 桩故障开关：置 true 时下一次引擎调用抛超时异常（降级链验证） */
+    static final AtomicBoolean FAIL_NEXT = new AtomicBoolean(false);
+
+    @TestConfiguration
+    static class StubConfig {
+        @Bean
+        @Primary
+        public HermesAgentEngine.HermesRunner fakeHermesRunner() {
+            return (command, timeoutMs) -> {
+                if (FAIL_NEXT.get()) {
+                    FAIL_NEXT.set(false);
+                    throw new HermesAgentEngine.HermesInvocationException("Hermes 调用超时（>20000ms，面板可调）");
+                }
+                String shell = command.get(command.size() - 1);
+                if (shell.contains("test -x") && shell.contains("PROBE_OK")) {
+                    return new HermesAgentEngine.RunOutput("PROBE_OK\n", "", 0);
+                }
+                String query = decodeQuery(shell);
+                if (query.contains("AI-001")) {
+                    return new HermesAgentEngine.RunOutput(resultJson(RISK_JSON), "", 0);
+                }
+                if (query.contains("AI-002") || query.contains("stubAiCode")) {
+                    // stubAiCode 标记：查询已不含任务编号（审计改由 ai_call_log 承担），据此路由到抽取桩
+                    return new HermesAgentEngine.RunOutput(resultJson(EXTRACT_JSON), "", 0);
+                }
+                return new HermesAgentEngine.RunOutput(
+                        resultJson("{\"analysis\":\"回显\",\"points\":[\"桩\"],\"confidence\":0.7}"), "", 0);
+            };
+        }
+    }
+
+    private static String resultJson(String inner) {
+        return "{\"type\": \"result\", \"session_id\": \"local-stub\", \"exit_code\": 0, \"text\": "
+                + jsonStr(inner) + ", \"tokens\": {\"input\": 100, \"output\": 50, \"total\": 150}, "
+                + "\"duration_ms\": 1234, \"timestamp\": 1}";
+    }
+
+    private static String jsonStr(String raw) {
+        return "\"" + raw.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\"";
+    }
+
+    /** 从 shell 片段还原 base64 载荷 */
+    private static String decodeQuery(String shell) {
+        int start = shell.indexOf("printf %s '");
+        int end = shell.indexOf("' | base64 -d >");
+        if (start < 0 || end < 0) {
+            return "";
+        }
+        String b64 = shell.substring(start + "printf %s '".length(), end);
+        return new String(Base64.getDecoder().decode(b64), StandardCharsets.UTF_8);
+    }
+
+    private static final String RISK_JSON = "{\"summary\":\"桩风险中等\",\"risks\":["
+            + "{\"level\":\"RED\",\"clause\":\"付款\",\"description\":\"d1\",\"suggestion\":\"s1\"},"
+            + "{\"level\":\"YELLOW\",\"clause\":\"工期\",\"description\":\"d2\",\"suggestion\":\"s2\"},"
+            + "{\"level\":\"GREEN\",\"clause\":\"违约\",\"description\":\"d3\",\"suggestion\":null}"
+            + "],\"confidence\":0.9}";
+
+    private static final String EXTRACT_JSON = "{\"fields\":{\"contract_name\":\"桩\",\"customer\":\"桩\","
+            + "\"amount\":\"1\",\"sign_date\":\"2026-11-18\",\"duration\":\"12\",\"payment_terms\":\"3-4-3\","
+            + "\"quality_standard\":\"GB\",\"penalty\":\"千分之一\",\"warranty_months\":\"24\","
+            + "\"dispute_resolution\":\"仲裁\",\"party_a\":\"甲\",\"party_b\":\"乙\"},\"confidence\":0.95}";
 
     @SuppressWarnings("unchecked")
     private Map<String, Object> call(String aiCode) {
@@ -35,25 +106,29 @@ class AiGatewaySmokeTest {
         body.put("aiCode", aiCode);
         body.put("bizType", "contract");
         body.put("bizId", 1);
-        body.put("payload", Map.of("text", "demo 合同文本"));
-        Map<String, Object> resp = rest.postForObject("/ai/v1/call", new HttpEntity<>(body, headers), Map.class);
-        return resp;
+        // payload 注入编号标记：查询已不含任务编号（审计改由 ai_call_log 承担），桩据此路由
+        body.put("payload", Map.of("text", "桩合同文本", "stubAiCode", aiCode));
+        return rest.postForObject("/ai/v1/call", new HttpEntity<>(body, headers), Map.class);
     }
 
     @Test
-    @DisplayName("AI-001 合同风险分析：mock 返回 3 条红黄绿")
-    void mockRiskAnalysis() {
+    @DisplayName("AI-001 合同风险分析：Hermes 桩返回三色风险，isMock=false engine=hermes")
+    void hermesRiskAnalysis() {
         Map<String, Object> resp = call("AI-001");
         assertEquals("SUCCESS", resp.get("status"));
-        assertEquals(Boolean.TRUE, resp.get("isMock"));
+        assertEquals(Boolean.FALSE, resp.get("isMock"));
+        assertEquals("hermes", resp.get("engine"));
         Map<String, Object> data = (Map<String, Object>) resp.get("data");
         assertNotNull(data.get("risks"));
         assertEquals(3, ((java.util.List<?>) data.get("risks")).size(), "应返回 3 条风险");
+        assertNotNull(resp.get("callId"), "调用日志应落库");
+        assertEquals(0.9, ((Number) resp.get("confidence")).doubleValue(), 0.001);
+        assertEquals(150, ((Number) resp.get("usageTokens")).intValue());
     }
 
     @Test
-    @DisplayName("AI-002 信息提取：mock 返回 12 要素")
-    void mockExtract() {
+    @DisplayName("AI-002 信息提取：Hermes 桩返回 12 要素")
+    void hermesExtract() {
         Map<String, Object> resp = call("AI-002");
         assertEquals("SUCCESS", resp.get("status"));
         Map<String, Object> data = (Map<String, Object>) resp.get("data");
@@ -61,17 +136,46 @@ class AiGatewaySmokeTest {
     }
 
     @Test
-    @DisplayName("未知编号：默认回显 mock，不抛错（业务不阻塞）")
-    void unknownCodeFallsBack() {
+    @DisplayName("未知编号：通用提示词回显，不抛错")
+    void unknownCodeGeneric() {
         Map<String, Object> resp = call("AI-999");
         assertEquals("SUCCESS", resp.get("status"));
         assertNotNull(resp.get("data"));
     }
 
     @Test
-    @DisplayName("健康检查：mock 模式返回 MOCK（不抛错）")
+    @DisplayName("引擎故障：DEGRADED 且 data=null（无 mock 兜底数据），业务不阻塞")
+    void degradedNoMockData() {
+        FAIL_NEXT.set(true);
+        try {
+            Map<String, Object> resp = call("AI-001");
+            assertEquals("DEGRADED", resp.get("status"));
+            assertEquals(Boolean.FALSE, resp.get("isMock"));
+            assertNull(resp.get("data"), "降级不应携带 mock 数据");
+            assertTrue(String.valueOf(resp.get("reason")).contains("Hermes Agent 不可用"));
+        } finally {
+            FAIL_NEXT.set(false);
+        }
+    }
+
+    @Test
+    @DisplayName("健康检查：探测桩返回 UP（mode=HERMES）")
     void health() {
         Map<String, Object> health = rest.getForObject("/ai/v1/health", Map.class);
-        assertTrue(health.containsKey("status"));
+        assertEquals("HERMES", health.get("mode"));
+        assertEquals("UP", health.get("status"));
+    }
+
+    @Test
+    @DisplayName("载荷通道：多行/引号/中文经 base64 往返无损（AI-002 SUCCESS 即证）")
+    void payloadChannelRoundTrip() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        Map<String, Object> body = new HashMap<>();
+        body.put("aiCode", "AI-002");
+        body.put("bizType", "contract");
+        body.put("payload", Map.of("text", "第一行\n第二行'引号\"双引号 中文"));
+        Map<String, Object> resp = rest.postForObject("/ai/v1/call", new HttpEntity<>(body, headers), Map.class);
+        assertEquals("SUCCESS", resp.get("status"));
     }
 }

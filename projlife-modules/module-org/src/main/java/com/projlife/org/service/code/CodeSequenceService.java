@@ -65,9 +65,9 @@ public class CodeSequenceService {
         return value == null ? 0 : value;
     }
 
-    /** 列出全部编码序列（R10 Stub 页数据源） */
+    /** 列出全部编码序列（R10 Stub 页数据源；表无 code_key 列，以 scope_key 充当键） */
     public java.util.List<java.util.Map<String, Object>> listAll() {
         return jdbcTemplate.queryForList(
-            "SELECT code_key, prefix, current_value, updated_at FROM sys_code_sequence ORDER BY code_key LIMIT 200");
+            "SELECT scope_key AS code_key, prefix, current_value, updated_at FROM sys_code_sequence ORDER BY scope_key LIMIT 200");
     }
 }

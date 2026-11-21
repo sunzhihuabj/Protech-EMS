@@ -30,11 +30,12 @@ public class InternalJobInvoker {
     @Value("${projlife.job.gateway:http://localhost:8080}")
     private String gateway;
 
-    /** SPRINT-UID-R18：默认改 job-runner（V16 专用账号；admin@demo=R03 缺任务权限码会 403 静默失败，V16 注释明示） */
-    @Value("${projlife.job.system-username:job-runner}")
+    // SEC-R28 合并：取 dev 侧审计 R-A2 ⑭——清默认弱口令，凭据必须 env/配置注入（运行时需设
+    // projlife.job.system-username=job-runner / projlife.job.system-password，DB 口径见 V32=12345678）
+    @Value("${projlife.job.system-username:}")
     private String username;
 
-    @Value("${projlife.job.system-password:12345678}")
+    @Value("${projlife.job.system-password:}")
     private String password;
 
     /** 内部任务端点共享密钥（与主应用 projlife.security.internal-key 同值注入，SPRINT-UID-R17） */

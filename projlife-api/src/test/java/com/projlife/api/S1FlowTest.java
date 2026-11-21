@@ -54,12 +54,12 @@ class S1FlowTest {
                 String body = new String(request, java.nio.charset.StandardCharsets.UTF_8);
                 String response;
                 if (body.contains("AI-001")) {
-                    response = "{\"status\":\"SUCCESS\",\"isMock\":true,\"confidence\":0.86,\"data\":{\"summary\":\"mock\",\"risks\":["
+                    response = "{\"status\":\"SUCCESS\",\"isMock\":false,\"confidence\":0.86,\"data\":{\"summary\":\"mock\",\"risks\":["
                             + "{\"level\":\"RED\",\"clause\":\"付款条款\",\"description\":\"垫资风险\",\"suggestion\":\"提高验收后付款\"},"
                             + "{\"level\":\"YELLOW\",\"clause\":\"工期条款\",\"description\":\"顺延机制缺失\",\"suggestion\":null},"
                             + "{\"level\":\"GREEN\",\"clause\":\"违约责任\",\"description\":\"权责对等\",\"suggestion\":null}]}}";
                 } else {
-                    response = "{\"status\":\"SUCCESS\",\"isMock\":true,\"confidence\":0.92,\"data\":{\"fields\":{"
+                    response = "{\"status\":\"SUCCESS\",\"isMock\":false,\"confidence\":0.92,\"data\":{\"fields\":{"
                             + "\"contract_name\":\"mock\",\"customer\":\"mock\",\"amount\":\"1000000.00\",\"sign_date\":\"2026-10-30\","
                             + "\"duration\":\"12 个月\",\"payment_terms\":\"3-4-3\",\"quality_standard\":\"GB\",\"penalty\":\"日千分之一\","
                             + "\"warranty_months\":\"24\",\"dispute_resolution\":\"仲裁\",\"party_a\":\"mock\",\"party_b\":\"mock\"}}}";
@@ -293,7 +293,7 @@ class S1FlowTest {
     void aiExtractAndFeedback() {
         ResponseEntityMap extract = post("/api/v1/contract/" + contractId + "/ai/extract", bizToken, null, null);
         assertEquals(0, extract.code());
-        assertEquals(Boolean.TRUE, extract.data().get("isMock"), "S1 走网关 mock");
+        assertEquals(Boolean.FALSE, extract.data().get("isMock"), "S1 走网关桩（Hermes 迁移后 isMock 恒 false）");
 
         @SuppressWarnings("unchecked")
         Map<String, String> fields = (Map<String, String>) extract.data().get("fields");
@@ -454,19 +454,44 @@ class S1FlowTest {
         return elements;
     }
 
-    /** R8：审批流两级通过（admin 代批所有 PENDING 节点） */
+    /** R8：审批流两级通过（按节点审批人分别登录后批准——引擎有审批人身份校验，禁止代批） */
     private void approveAll(String type, Long targetId) {
         var byTarget = get("/api/v1/approval/target/" + type + "/" + targetId, adminToken);
         if (byTarget.code() != 0 || byTarget.data() == null) return;
         var approvalId = String.valueOf(((java.util.Map<?, ?>) byTarget.data()).get("id"));
         var nodes = get("/api/v1/approval/" + approvalId + "/nodes", adminToken);
         if (nodes.code() != 0 || nodes.data() == null) return;
+        java.util.Map<Long, String> tokens = new java.util.HashMap<>();
         for (var node : (java.util.List<?>) nodes.data()) {
             var map = (java.util.Map<?, ?>) node;
-            if ("PENDING".equals(map.get("status"))) {
-                post("/api/v1/approval/nodes/" + map.get("id") + "/approve", adminToken,
-                        java.util.Map.of("comment", "E2E auto-approve"), null);
+            if (!"PENDING".equals(map.get("status"))) {
+                continue;
             }
+            Long approverId = Long.valueOf(String.valueOf(map.get("approverId")));
+            String token = tokens.computeIfAbsent(approverId, this::tokenForUserId);
+            if (token == null) {
+                continue;
+            }
+            post("/api/v1/approval/nodes/" + map.get("id") + "/approve", token,
+                    java.util.Map.of("comment", "E2E auto-approve"), null);
         }
+    }
+
+    /** 按种子 userId 登录取 token（审批人身份校验配套） */
+    private String tokenForUserId(Long userId) {
+        String username;
+        switch (userId.intValue()) {
+            case 1: username = "admin@demo"; break;
+            case 2: username = "biz@demo"; break;
+            case 3: username = "boss@demo"; break;
+            case 4: username = "eng@demo"; break;
+            case 5: username = "store@demo"; break;
+            case 6: username = "fin@demo"; break;
+            case 8: username = "tech@demo"; break;
+            default: return null;
+        }
+        var resp = post("/api/v1/auth/login", null,
+                java.util.Map.of("username", username, "password", "ProjLife@2026", "client", "web"), null);
+        return (String) ((java.util.Map<?, ?>) resp.body().get("data")).get("accessToken");
     }
 }

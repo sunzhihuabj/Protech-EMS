@@ -27,6 +27,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 供应链（07 册 §2）：供应商五阶准入（BR-SCM-01）、采购需求四来源、采购订单（价格脱敏 BR-SCM-03）。
@@ -272,10 +273,18 @@ public class ScmService {
         // 需求合并标记（FR-SCM-13）
         if (requirementIds != null) {
             for (Long reqId : requirementIds) {
-                // SEC-R25：CAS 抢占合并——并发创建 PO 时同一需求只允许并入一单，杜绝双 PO 并吞同一需求
+                // SEC-R28 合并：dev R-A2 仅 OPEN 可并入 + SEC-R25 CAS 抢占合体——并发创建 PO 同一需求只并入一单
+                ScmPurchaseRequirement requirement = requirementMapper.selectById(reqId);
+                if (requirement == null) {
+                    continue;
+                }
+                if (!"OPEN".equals(requirement.getStatus())) {
+                    throw BizException.badRequest("采购需求 " + reqId + " 状态为 "
+                            + requirement.getStatus() + "，仅 OPEN 可并入 PO（防重复采购）");
+                }
                 int updated = requirementMapper.update(null, new LambdaUpdateWrapper<ScmPurchaseRequirement>()
                         .eq(ScmPurchaseRequirement::getId, reqId)
-                        .ne(ScmPurchaseRequirement::getStatus, "MERGED")
+                        .eq(ScmPurchaseRequirement::getStatus, "OPEN")
                         .set(ScmPurchaseRequirement::getStatus, "MERGED")
                         .set(ScmPurchaseRequirement::getMergePoId, order.getId()));
                 if (updated == 0) {
@@ -284,6 +293,73 @@ public class ScmService {
             }
         }
         return order.getId();
+    }
+
+    /** 审计 R-A2 B-P0-3：PO 到货登记（行 receivedQty 累加；全部行齐→RECEIVED，部分→PARTIAL，E-34 生命周期） */
+    @Audited(module = "scm", action = "receive_po", targetType = "scm_purchase_order", targetId = "{0}")
+    @Transactional
+    public Map<String, Object> receive(Long poId, Map<Long, java.math.BigDecimal> lineReceived) {
+        ScmPurchaseOrder order = orderMapper.selectById(poId);
+        if (order == null) {
+            throw BizException.notFound("采购订单不存在");
+        }
+        if (!"DISPATCHED".equals(order.getStatus()) && !"PARTIAL".equals(order.getStatus())) {
+            throw BizException.badRequest("仅已下发（DISPATCHED）/部分到货（PARTIAL）可登记到货（当前 "
+                    + order.getStatus() + "，E-34）");
+        }
+        List<ScmPurchaseOrderItem> items = orderItemMapper.selectList(new LambdaQueryWrapper<ScmPurchaseOrderItem>()
+                .eq(ScmPurchaseOrderItem::getPoId, poId).orderByAsc(ScmPurchaseOrderItem::getLineNo));
+        if (items.isEmpty()) {
+            throw BizException.badRequest("采购订单无明细行");
+        }
+        boolean allFull = true;
+        BigDecimal receivedTotal = java.math.BigDecimal.ZERO;
+        for (ScmPurchaseOrderItem item : items) {
+            java.math.BigDecimal recv = lineReceived == null ? null : lineReceived.get(item.getId());
+            if (recv != null && recv.signum() != 0) {
+                if (recv.signum() < 0) {
+                    throw BizException.badRequest("到货数量必须 ≥0（行 " + item.getLineNo() + "）");
+                }
+                java.math.BigDecimal newReceived = nz(item.getReceivedQty()).add(recv);
+                if (newReceived.subtract(item.getQty()).signum() > 0) {
+                    throw BizException.badRequest("行 " + item.getLineNo() + " 超收：已收 "
+                            + nz(item.getReceivedQty()) + " + 本次 " + recv + " > 订单 " + item.getQty());
+                }
+                item.setReceivedQty(newReceived);
+                item.setStatus(newReceived.compareTo(item.getQty()) >= 0 ? "RECEIVED" : "PARTIAL");
+                orderItemMapper.updateById(item);
+            }
+            if (nz(item.getReceivedQty()).compareTo(item.getQty()) < 0) {
+                allFull = false;
+            }
+            receivedTotal = receivedTotal.add(nz(item.getReceivedQty()));
+        }
+        order.setStatus(allFull ? "RECEIVED" : "PARTIAL");
+        orderMapper.updateById(order);
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        result.put("poStatus", order.getStatus());
+        result.put("receivedTotal", receivedTotal);
+        result.put("allFull", allFull);
+        return result;
+    }
+
+    /** 审计 R-A2 B-P0-3：PO 关闭（到货完成或尾差放弃；入后续闭环由采购入库事务回写 T+） */
+    @Audited(module = "scm", action = "close_po", targetType = "scm_purchase_order", targetId = "{0}")
+    @Transactional
+    public void close(Long poId, String closeReason) {
+        ScmPurchaseOrder order = orderMapper.selectById(poId);
+        if (order == null) {
+            throw BizException.notFound("采购订单不存在");
+        }
+        if (!"DISPATCHED".equals(order.getStatus()) && !"PARTIAL".equals(order.getStatus())
+                && !"RECEIVED".equals(order.getStatus())) {
+            throw BizException.badRequest("仅 DISPATCHED/PARTIAL/RECEIVED 可关闭（当前 " + order.getStatus() + "，E-34）");
+        }
+        if (closeReason == null || closeReason.length() < 4) {
+            throw BizException.badRequest("关闭原因必填（≥4 字，尾差/放弃须留痕）");
+        }
+        order.setStatus("CLOSED");
+        orderMapper.updateById(order);
     }
 
     /** FR-SCM-17 + BR-SCM-02：下发（此后不可改供应商与单价） */
@@ -306,5 +382,10 @@ public class ScmService {
         if (rows == 0) {
             throw BizException.badRequest("仅草稿可下发（BR-SCM-02 下发后不可改）");
         }
+    }
+
+    /** null→ZERO（审计 R-A2 引入：到货累加空安全） */
+    private java.math.BigDecimal nz(java.math.BigDecimal v) {
+        return v == null ? java.math.BigDecimal.ZERO : v;
     }
 }

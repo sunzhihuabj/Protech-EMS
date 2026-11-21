@@ -7,7 +7,7 @@
         密度仅改表格行高（36/44/32，控件高不随密度变化 A-02）；不允许自定义色值</span>
       </div>
 
-      <el-form label-width="80px" size="small" style="max-width: 460px">
+      <el-form label-width="45px" size="small" style="max-width: 460px">
         <el-form-item label="明暗">
           <el-radio-group :value="currentMode" @input="setMode">
             <el-radio-button v-for="m in modes" :key="m.key" :label="m.key">{{ m.name }}</el-radio-button>

@@ -94,14 +94,17 @@ public class FileService {
         if (attachment == null) {
             throw BizException.of(ErrorCode.NOT_FOUND, "文件不存在");
         }
-        Path original = Paths.get(storageRoot, "original", attachment.getFilePath());
+        Path original = requireSafePath(Paths.get(storageRoot, "original", attachment.getFilePath()),
+                Paths.get(storageRoot, "original"));
         if (!Files.exists(original)) {
             throw BizException.of(ErrorCode.NOT_FOUND, "文件已缺失，请联系管理员");
         }
         if ("pdf".equals(attachment.getFileExt())) {
             try (InputStream in = Files.newInputStream(original)) {
                 byte[] watermarked = watermarkService.watermarkPdf(in, realName, userCode);
-                Path w2 = Paths.get(storageRoot, "watermarked", attachment.getFilePath());
+                // SEC-R28 合并：dev requireSafePath 路径穿越防御 + SEC-R25 getParent 判空
+                Path w2 = requireSafePath(Paths.get(storageRoot, "watermarked", attachment.getFilePath()),
+                        Paths.get(storageRoot, "watermarked"));
                 if (w2.getParent() != null) {
                     Files.createDirectories(w2.getParent());
                 }
@@ -117,11 +120,9 @@ public class FileService {
             try (InputStream in = Files.newInputStream(original)) {
                 byte[] watermarked = watermarkService.watermarkImage(in, realName, userCode);
                 // W3：合成图落盘，原图删除（03 册 §4.1，验收 UC-SYS-09）
-                Path w3 = Paths.get(storageRoot, "watermarked", attachment.getFilePath()).normalize();
-                Path w3Base = Paths.get(storageRoot, "watermarked").normalize();
-                if (!w3.startsWith(w3Base)) {
-                    throw BizException.of(ErrorCode.PARAM_INVALID, "非法路径");
-                }
+                // SEC-R28 合并：dev requireSafePath（normalize+startsWith 内置，替代手写校验）+ SEC-R25 判空
+                Path w3 = requireSafePath(Paths.get(storageRoot, "watermarked", attachment.getFilePath()),
+                        Paths.get(storageRoot, "watermarked"));
                 if (w3.getParent() != null) {
                     Files.createDirectories(w3.getParent());
                 }
@@ -143,6 +144,15 @@ public class FileService {
                 .eq(SysAttachment::getBizType, bizType)
                 .eq(SysAttachment::getBizId, bizId)
                 .orderByDesc(SysAttachment::getId));
+    }
+
+    /** 路径穿越防御（UC-SYS-11）：normalize 后必须仍在给定根目录内 */
+    private Path requireSafePath(Path target, Path root) {
+        Path normalized = target.normalize();
+        if (!normalized.startsWith(root.normalize())) {
+            throw BizException.of(ErrorCode.PARAM_INVALID, "非法路径");
+        }
+        return normalized;
     }
 
     private boolean realMimeMatchesExt(String ext, String mime) {

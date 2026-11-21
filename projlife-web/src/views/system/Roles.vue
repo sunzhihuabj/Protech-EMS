@@ -27,7 +27,7 @@
     </el-card>
 
     <el-dialog :title="form.id ? '编辑角色' : '新增角色'" :visible.sync="dialog" width="640px">
-      <el-form label-width="90px" size="small">
+      <el-form label-width="70px" size="small">
         <el-form-item label="角色编码" required>
           <el-input v-model.trim="form.roleCode" :disabled="!!form.id" placeholder="R01-R18 或新增 Rxx" />
         </el-form-item>

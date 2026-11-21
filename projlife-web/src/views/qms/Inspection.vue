@@ -64,7 +64,7 @@
     </el-dialog>
 
     <el-dialog title="新建检验单" :visible.sync="dialog" width="480px">
-      <el-form label-width="90px" size="small">
+      <el-form label-width="70px" size="small">
         <el-form-item label="类型" required>
           <el-select v-model="form.inspectionType" style="width: 100%">
             <el-option value="IQC" label="IQC 来料" /><el-option value="IPQC" label="IPQC 制程" />

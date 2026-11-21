@@ -19,7 +19,7 @@
       <el-empty v-if="assets.length === 0 && !loading" description="暂无设备" :image-size="50" />
     </el-card>
     <el-dialog title="登记设备" :visible.sync="dialog" width="440px">
-      <el-form label-width="100px" size="small">
+      <el-form label-width="70px" size="small">
         <el-form-item label="设备名称" required><el-input v-model.trim="form.assetName" /></el-form-item>
         <el-form-item label="设备类型"><el-input v-model.trim="form.assetType" /></el-form-item>
         <el-form-item label="制造商"><el-input v-model.trim="form.manufacturer" /></el-form-item>

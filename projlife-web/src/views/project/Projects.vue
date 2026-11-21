@@ -65,7 +65,8 @@
 
     <!-- 手动立项 -->
     <el-dialog title="手动立项（FR-PRJ-02）" :visible.sync="dialog" width="560px">
-      <el-form ref="projForm" :model="form" :rules="projRules" label-width="110px" size="small">
+      <!-- SEC-R28 合并：R22 校验 rules/ref 保留 + dev 表单布局校准 label-width 70px -->
+      <el-form ref="projForm" :model="form" :rules="projRules" label-width="70px" size="small">
         <el-form-item label="项目档案" prop="mdProjectId" required>
           <el-select v-model="form.mdProjectId" filterable style="width: 100%" placeholder="从项目档案选择（FR-PRJ-03 双号关联）">
             <el-option v-for="p in mdProjects" :key="p.id" :value="p.id" :label="`${p.projectCode} ${p.stdName}`" />
@@ -95,7 +96,7 @@
 
     <!-- ECO -->
     <el-dialog title="发起 ECO（BR-09：旧料处置方案必填）" :visible.sync="ecoDialog" width="560px">
-      <el-form label-width="120px" size="small">
+      <el-form label-width="100px" size="small">
         <el-form-item label="变更原因" required><el-input v-model="ecoForm.changeReason" type="textarea" :rows="2" /></el-form-item>
         <el-form-item label="变更内容" required><el-input v-model="ecoForm.changeContent" type="textarea" :rows="2" /></el-form-item>
         <el-form-item label="影响分析"><el-input v-model="ecoForm.impactAnalysis" type="textarea" :rows="2" placeholder="采购/生产/进度影响" /></el-form-item>

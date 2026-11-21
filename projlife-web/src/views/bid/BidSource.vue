@@ -18,7 +18,7 @@
       </pt-table>
     </el-card>
     <el-dialog title="登记数据源" :visible.sync="dialog" width="440px">
-      <el-form label-width="90px" size="small">
+      <el-form label-width="75px" size="small">
         <el-form-item label="类别" required>
           <el-select v-model="form.category" style="width:100%">
             <el-option value="A_OWNER" label="A 业主官网" /><el-option value="B_OEM" label="B 主机厂" />

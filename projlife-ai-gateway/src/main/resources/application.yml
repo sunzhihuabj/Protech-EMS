@@ -24,16 +24,29 @@ management:
 
 projlife:
   ai:
-    # 模型端点（chat/completions 协议兼容 chat/completions 全 URL）；为空即 mock 模式（S0 默认）
-    model-endpoint: ${PROJLIFE_AI_MODEL_ENDPOINT:}
-    # Bearer Key（测试阶段经环境变量注入；生产轮换 + 仅内网分发，严禁入库入码）
-    api-key: ${PROJLIFE_AI_API_KEY:}
-    # 推理模型名；key+endpoint+model 三者齐备即启用真实推理，否则回退 mock
-    model-name: ${PROJLIFE_AI_MODEL_NAME:}
-    # 关闭思维链（实测 glm-5.3-flash 38.9s→16.4s；deepseek-v4.1-flash 思维链失控 236s 耗尽 token）
-    disable-thinking: ${PROJLIFE_AI_DISABLE_THINKING:true}
-    # 模型读超时 ms（真实推理含网络波动建议 ≥90000）
-    timeout-ms: ${PROJLIFE_AI_TIMEOUT_MS:90000}
+    hermes:
+      # Hermes Agent 是唯一 AI 引擎（全量迁移，无 mock/备用模型）。enabled=false 时全部调用 DEGRADED。
+      enabled: ${PROJLIFE_AI_HERMES_ENABLED:true}
+      # WSL 发行版与 hermes CLI 路径（ekko-studio managed runtime）
+      wsl-distro: ${PROJLIFE_AI_HERMES_DISTRO:Ubuntu}
+      hermes-binary: ${PROJLIFE_AI_HERMES_BIN:/home/sunzhihua/.hermes-web-ui/desktop-runtime/hermes/0.22.5/linux-x64/python/venv/bin/hermes}
+      # 默认运行参数（AI 面板 sys_config ai.agent.hermes 可覆盖，30s 热生效）
+      model: ${PROJLIFE_AI_HERMES_MODEL:z-ai/glm-5.3-flash}
+      reasoning: ${PROJLIFE_AI_HERMES_REASONING:minimal}
+      toolsets: ${PROJLIFE_AI_HERMES_TOOLSETS:memory}
+      max-turns: ${PROJLIFE_AI_HERMES_MAX_TURNS:3}
+      timeout-ms: ${PROJLIFE_AI_HERMES_TIMEOUT:180000}
+      output-rules: ${PROJLIFE_AI_HERMES_OUTPUT_RULES:}
+      sys-config-key: ${PROJLIFE_AI_HERMES_CONFIG_KEY:ai.agent.hermes}
+      cache-ttl-ms: ${PROJLIFE_AI_HERMES_CACHE_TTL:30000}
+      # 视觉通道（P2 眼睛）：hermes CLI one-shot 不支持 --image（0.22.5 限制）→ 多模态走 LM Studio 直连
+      vision-url: ${PROJLIFE_AI_HERMES_VISION_URL:http://localhost:1234/v1/chat/completions}
+      vision-model: ${PROJLIFE_AI_HERMES_VISION_MODEL:google/gemma-4-e2b}
+      # P5 手：动手模式总开关（面板 sys_config 可覆盖；false 时调用级 hands 档被拒）
+      allow-hands: ${PROJLIFE_AI_HERMES_ALLOW_HANDS:false}
+      # L3 MOA：AI-001 合同风险交叉验证（第二模型独立复核，主模型失败走 fallback 链）
+      cross-check: ${PROJLIFE_AI_HERMES_CROSS_CHECK:false}
+      cross-model: ${PROJLIFE_AI_HERMES_CROSS_MODEL:google/gemma-4-e4b}
 
 logging:
   file:

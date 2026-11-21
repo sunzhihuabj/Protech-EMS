@@ -194,6 +194,10 @@ public class MesService {
             throw BizException.badRequest("合格+不良+报废须等于计划数量 " + process.getPlannedQty()
                     + "（当前 " + total + "，不等需说明，FR-MES-13）");
         }
+        // 审计 R-A2 B-P1-11：分量非负（防 goodQty=-5、defectQty=计划+5 的绕过）
+        if (nz(goodQty).signum() < 0 || nz(defectQty).signum() < 0 || nz(scrapQty).signum() < 0) {
+            throw BizException.badRequest("合格/不良/报废数量必须 ≥0");
+        }
         process.setGoodQty(nz(goodQty));
         process.setDefectQty(nz(defectQty));
         process.setScrapQty(nz(scrapQty));
@@ -293,12 +297,61 @@ public class MesService {
         }
     }
 
+    /** 审计 R-A2 B-P1-10：MO 下达（PENDING→RUNNING；须已生成工序路线） */
+    @Audited(module = "mes", action = "release_mo", targetType = "mes_production_order", targetId = "{0}")
+    @Transactional
+    public void releaseOrder(Long productionOrderId) {
+        MesProductionOrder order = productionDetail(productionOrderId);
+        if (!"PENDING".equals(order.getStatus())) {
+            throw BizException.badRequest("仅待下达（PENDING）工单可下达（当前 " + order.getStatus() + "）");
+        }
+        long processes = processOrderMapper.selectCount(new LambdaQueryWrapper<MesProcessOrder>()
+                .eq(MesProcessOrder::getProductionOrderId, productionOrderId)
+                .eq(MesProcessOrder::getDeleted, 0));
+        if (processes == 0) {
+            throw BizException.badRequest("工单尚未生成工序路线，不可下达（先调 generateRoutes）");
+        }
+        order.setStatus("RUNNING");
+        productionOrderMapper.updateById(order);
+    }
+
+    /** 审计 R-A2 B-P1-10：MO 完工（全部工序 DONE → COMPLETED；finishedQty=合格合计） */
+    @Audited(module = "mes", action = "complete_mo", targetType = "mes_production_order", targetId = "{0}")
+    @Transactional
+    public void completeOrder(Long productionOrderId) {
+        MesProductionOrder order = productionDetail(productionOrderId);
+        if (!"RUNNING".equals(order.getStatus())) {
+            throw BizException.badRequest("仅生产中（RUNNING）工单可完工（当前 " + order.getStatus() + "）");
+        }
+        List<MesProcessOrder> processes = processOrderMapper.selectList(new LambdaQueryWrapper<MesProcessOrder>()
+                .eq(MesProcessOrder::getProductionOrderId, productionOrderId)
+                .eq(MesProcessOrder::getDeleted, 0));
+        if (processes.isEmpty()) {
+            throw BizException.badRequest("工单无工序，不可完工");
+        }
+        for (MesProcessOrder process : processes) {
+            if (!"DONE".equals(process.getStatus())) {
+                throw BizException.badRequest("工序 " + process.getProcessSeq() + " 未完工（"
+                        + process.getStatus() + "），全部工序 DONE 后方可完工");
+            }
+        }
+        BigDecimal goodTotal = BigDecimal.ZERO;
+        for (MesProcessOrder process : processes) {
+            if (process.getGoodQty() != null) {
+                goodTotal = goodTotal.add(process.getGoodQty());
+            }
+        }
+        order.setFinishedQty(goodTotal);
+        order.setStatus("COMPLETED");
+        productionOrderMapper.updateById(order);
+    }
+
     /** FR-MES-28：Andon 一键报警 */
     @Audited(module = "mes", action = "raise_andon", targetType = "mes_andon", targetId = "{0.andonNo}")
     @Transactional
     public MesAndon raiseAndon(Long productionOrderId, Long processOrderId, String alertType, String content) {
         MesAndon andon = new MesAndon();
-        // SEC-R26：取号收敛走编码引擎（upsert 行锁），替换 selectCount+1 拼号（违反"禁止绕过本服务拼编码"铁律）
+        // SEC-R28 合并：两侧同修（R-A2/SEC-R26），取 CodeTypes.andon 工厂写法（禁手拼 CodeRequest）
         andon.setAndonNo(codeSequenceService.next(com.projlife.org.service.code.CodeTypes.andon(
                 LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd")))));
         andon.setProductionOrderId(productionOrderId);
@@ -339,6 +392,40 @@ public class MesService {
 
     private LocalDateTime createdAtOf(MesAndon andon) {
         return andon.getCreatedAt() == null ? LocalDateTime.now() : andon.getCreatedAt();
+    }
+
+    /** 审计 R-A2 B-P1-13：Andon 响应（OPEN→RESPONDED；升级链闭环前置） */
+    @Audited(module = "mes", action = "respond_andon", targetType = "mes_andon", targetId = "{0}")
+    @Transactional
+    public int respondAndon(Long andonId, Long handlerId) {
+        MesAndon andon = andonMapper.selectById(andonId);
+        if (andon == null) {
+            throw BizException.notFound("Andon 报警不存在: " + andonId);
+        }
+        if (!"OPEN".equals(andon.getStatus())) {
+            throw BizException.badRequest("仅 OPEN 报警可响应（当前 " + andon.getStatus() + "）");
+        }
+        andon.setStatus("RESPONDED");
+        andon.setHandlerId(handlerId == null ? UserContextHolder.currentUserId() : handlerId);
+        andon.setResponseAt(LocalDateTime.now());
+        return andonMapper.updateById(andon);
+    }
+
+    /** 审计 R-A2 B-P1-13：Andon 解决（RESPONDED→RESOLVED，闭环） */
+    @Audited(module = "mes", action = "resolve_andon", targetType = "mes_andon", targetId = "{0}")
+    @Transactional
+    public int resolveAndon(Long andonId, String solution) {
+        MesAndon andon = andonMapper.selectById(andonId);
+        if (andon == null) {
+            throw BizException.notFound("Andon 报警不存在: " + andonId);
+        }
+        if (!"RESPONDED".equals(andon.getStatus())) {
+            throw BizException.badRequest("仅已响应（RESPONDED）报警可解决（当前 " + andon.getStatus() + "）");
+        }
+        andon.setStatus("RESOLVED");
+        andon.setResolveAt(LocalDateTime.now());
+        andon.setContent((andon.getContent() == null ? "" : andon.getContent()) + "｜解决：" + (solution == null ? "" : solution));
+        return andonMapper.updateById(andon);
     }
 
     /** FR-MES-14：下一道串行工序置待开工通知（通知经站内消息，操作工字段回填） */

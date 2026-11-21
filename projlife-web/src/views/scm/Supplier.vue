@@ -39,7 +39,8 @@
       <el-empty v-if="suppliers.length === 0 && !loading" description="暂无供应商（先在主数据工作台建档，再注册五阶准入）" :image-size="50" />
     </el-card>
 
-    <!-- 注册准入档案弹窗（FR-SCM-01：对已建档 md_supplier 建准入档案） -->
+    <!-- 注册准入档案弹窗（FR-SCM-01：对已建档 md_supplier 建准入档案；SEC-R28 合并取 HEAD——
+         后端契约 register(supplierId) 未变，dev 侧名称/信用代码入参为未接线半成品） -->
     <el-dialog title="注册准入档案（五阶准入第 1 阶）" :visible.sync="registerDialog" width="440px">
       <el-form label-width="130px" size="small">
         <el-form-item label="供应商ID" required><el-input-number v-model="registerForm.supplierId" :min="1" :controls="false" style="width: 100%" /></el-form-item>

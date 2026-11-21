@@ -86,11 +86,12 @@ check("D4 V34 五处唯一约束齐备", all(k in v34 for k in need),
       "missing=%s" % [k for k in need if k not in v34])
 
 # D5 财务 CAS 守卫 + 行锁（资金竞态防回潮）
+# SEC-R28 口径升级：confirmInvoice 合并 dev APPLIED 前置校验后，CAS 条件从 .ne(CONFIRMED) 收紧为 .eq(APPLIED)
 cfs = read("projlife-modules/module-contract/src/main/java/com/projlife/contract/service/ContractFinanceService.java") or ""
 cas = ('ne(CtReceipt::getStatus, "CONFIRMED")' in cfs
-       and 'ne(CtInvoice::getStatus, "CONFIRMED")' in cfs
+       and 'eq(CtInvoice::getStatus, "APPLIED")' in cfs
        and "FOR UPDATE" in cfs)
-check("D5 confirmReceipt/confirmInvoice CAS + applyInvoice FOR UPDATE 在位", cas)
+check("D5 confirmReceipt CAS + confirmInvoice CAS(.eq APPLIED) + applyInvoice FOR UPDATE 在位", cas)
 
 # D6 审批状态机装箱比较防回潮（RC_REF_COMPARISON）
 aps = read("projlife-modules/module-org/src/main/java/com/projlife/org/service/ApprovalService.java") or ""

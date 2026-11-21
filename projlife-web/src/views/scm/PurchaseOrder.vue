@@ -30,7 +30,7 @@
       </div>
     </el-drawer>
     <el-dialog title="新建采购订单" :visible.sync="dialog" width="440px">
-      <el-form label-width="100px" size="small">
+      <el-form label-width="75px" size="small">
         <el-form-item label="项目ID" required><el-input v-model.trim="form.projectId" /></el-form-item>
         <el-form-item label="供应商ID" required><el-input v-model.trim="form.supplierId" /></el-form-item>
         <el-form-item label="金额"><el-input v-model.trim="form.amount" /></el-form-item>

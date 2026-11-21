@@ -49,7 +49,7 @@
     </el-row>
 
     <el-dialog :title="typeDialogIsEdit ? '编辑字典类型' : '新增字典类型'" :visible.sync="typeDialog" width="420px">
-      <el-form label-width="80px" size="small">
+      <el-form label-width="45px" size="small">
         <el-form-item label="编码" required>
           <el-input v-model.trim="typeForm.typeCode" :disabled="typeDialogIsEdit" />
         </el-form-item>
@@ -67,7 +67,7 @@
     </el-dialog>
 
     <el-dialog :title="itemForm.id ? '编辑字典项' : '新增字典项'" :visible.sync="itemDialog" width="420px">
-      <el-form label-width="80px" size="small">
+      <el-form label-width="50px" size="small">
         <el-form-item label="code" required>
           <el-input v-model.trim="itemForm.itemCode" placeholder="英文大写（系统内置项禁改）" />
         </el-form-item>

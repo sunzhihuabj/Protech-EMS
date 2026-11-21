@@ -110,7 +110,7 @@
     </el-dialog>
 
     <el-dialog title="ECN 变更（BR-09：旧料处置必填）" :visible.sync="ecoDialog" width="560px">
-      <el-form label-width="120px" size="small">
+      <el-form label-width="100px" size="small">
         <el-form-item label="变更类型" required>
           <el-select v-model="ecoForm.changeType" style="width: 100%">
             <el-option v-for="t in ['设计', '工艺', '替换料', '纠错']" :key="t" :value="t" :label="t" />

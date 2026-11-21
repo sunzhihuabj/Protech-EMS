@@ -27,7 +27,7 @@
       <el-col :span="14">
         <el-card shadow="never" v-if="selected">
           <div slot="header"><b>审批操作</b></div>
-          <el-form label-width="80px" size="small">
+          <el-form label-width="45px" size="small">
             <el-form-item label="意见">
               <el-input v-model="comment" type="textarea" :rows="3"
                         placeholder="审批意见（驳回须 ≥10 字）" />
@@ -46,7 +46,7 @@
 
     <!-- 转办弹窗 -->
     <el-dialog title="转办" :visible.sync="delegateDialog" width="400px">
-      <el-form label-width="90px" size="small">
+      <el-form label-width="70px" size="small">
         <el-form-item label="新审批人"><el-input v-model.trim="delegateTo" placeholder="用户 ID" /></el-form-item>
       </el-form>
       <div slot="footer">
@@ -57,7 +57,7 @@
 
     <!-- 加签弹窗 -->
     <el-dialog title="加签" :visible.sync="addSignDialog" width="400px">
-      <el-form label-width="90px" size="small">
+      <el-form label-width="60px" size="small">
         <el-form-item label="加签人"><el-input v-model.trim="addSignUser" placeholder="用户 ID" /></el-form-item>
       </el-form>
       <div slot="footer">

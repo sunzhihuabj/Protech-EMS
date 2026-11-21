@@ -91,6 +91,16 @@ public class BusinessScanTasks {
         }
     }
 
+    /** BR-05 超时锁定 job（SEC-R28 合并：dev R-A2 与 dev-ui R18 双侧各挂一份，保留带 @SchedulerLock 版） */
+    @Scheduled(cron = "0 15 * * * ?")
+    @SchedulerLock(name = "replenish-lock-overdue", lockAtMostFor = "PT10M", lockAtLeastFor = "PT1M")
+    public void replenishLockOverdue() {
+        int n = invoker.post("/api/v1/inv/replenish/lock-overdue");
+        if (enabled) {
+            log.info("补货逾期锁定（BR-05）：{} 单超 25h 未回填被锁定", n);
+        }
+    }
+
     @Scheduled(cron = "0 0 4 * * ?")
     @SchedulerLock(name = "arc-appraisal-scan", lockAtMostFor = "PT10M", lockAtLeastFor = "PT1M")
     public void arcAppraisalScan() {
@@ -100,16 +110,7 @@ public class BusinessScanTasks {
         }
     }
 
-    // ---------- SPRINT-UID-R18：孤儿 job 入口补挂（此前端点无任何调用方） ----------
-
-    @Scheduled(cron = "0 15 * * * ?")
-    @SchedulerLock(name = "replenish-lock-overdue", lockAtMostFor = "PT10M", lockAtLeastFor = "PT1M")
-    public void replenishLockOverdue() {
-        int n = invoker.post("/api/v1/inv/replenish/lock-overdue");
-        if (enabled) {
-            log.info("补货逾期锁定（BR-05）：{} 单超 25h 未回填被锁定", n);
-        }
-    }
+    // ---------- SPRINT-UID-R18：孤儿 job 入口补挂（replenishLockOverdue 见上，SEC-R28 合并去重） ----------
 
     @Scheduled(cron = "0 0 4 * * ?")
     @SchedulerLock(name = "inv-daily-reconcile", lockAtMostFor = "PT10M", lockAtLeastFor = "PT1M")

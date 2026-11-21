@@ -69,7 +69,12 @@
         <el-form-item label="项目ID" required><el-input v-model.trim="logForm.projectId" /></el-form-item>
         <el-form-item label="人员ID" required><el-input v-model.trim="logForm.workerId" /></el-form-item>
         <el-form-item label="天气"><el-input v-model.trim="logForm.weather" placeholder="SUNNY/RAINY/..." /></el-form-item>
-        <el-form-item label="内容" required><el-input v-model="logForm.content" type="textarea" :rows="3" placeholder="≥5 字" /></el-form-item>
+        <el-form-item label="内容" required>
+          <el-input v-model="logForm.content" type="textarea" :rows="3" placeholder="≥5 字；可用下方按钮 AI 润色" />
+          <div style="margin-top:4px">
+            <el-button size="mini" icon="el-icon-magic-stick" :loading="polishing" @click="polishDaily">AI 润色成规范日报</el-button>
+          </div>
+        </el-form-item>
       </el-form>
       <div slot="footer">
         <el-button size="small" @click="logDialog = false">取消</el-button>
@@ -123,6 +128,7 @@ export default {
   data() {
     return {
       logDialog: false, logForm: {},
+      polishing: false,
       qcDialog: false, qcForm: { result: 'PASS' },
       issueDialog: false, issueForm: {},
       issueList: [], issueLoading: false,
@@ -144,6 +150,27 @@ export default {
         this.$notify({ title: '日志已保存（AI-009）', message: 'AI 检查结果已随日志落库（降级不阻塞）', type: 'success' })
         this.logDialog = false
       }).catch(showError)
+    },
+    polishDaily() {
+      // AGT-13 日报润色（SEC-R28 合并：dev e5fb813 移植进拆分子组件）
+      if (!this.logForm.content || this.logForm.content.trim().length < 3) {
+        this.$message.warning('先写几个要点，AI 再润色成规范日报')
+        return
+      }
+      this.polishing = true
+      http.post('/ai/draft-daily', {
+        points: this.logForm.content,
+        weather: this.logForm.weather || '',
+        project: '风电安装项目（当日日报）'
+      }).then(body => {
+        if (body.data.status === 'SUCCESS') {
+          const d = body.data.data || {}
+          this.logForm.content = d.text || d.reply || d.analysis || this.logForm.content
+          this.$message.success('已按日报规范润色（请核对数字与事实）')
+        } else {
+          this.$message.warning('AI 润色降级：' + (body.data.reason || '引擎不可用'))
+        }
+      }).catch(showError).finally(() => { this.polishing = false })
     },
     saveQc() {
       http.post('/eng/records/quality-checks', this.qcForm).then(() => {

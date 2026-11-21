@@ -67,7 +67,7 @@
 
     <!-- 登记数据源 -->
     <el-dialog title="登记数据源（FR-BID-01）" :visible.sync="srcDialog" width="480px">
-      <el-form label-width="90px" size="small">
+      <el-form label-width="75px" size="small">
         <el-form-item label="类别" required>
           <el-select v-model="srcForm.category" style="width: 100%">
             <el-option value="A_OWNER" label="A 业主官网" /><el-option value="B_OEM" label="B 主机厂" />
@@ -89,7 +89,7 @@
 
     <!-- 入库 -->
     <el-dialog title="标讯入库（四层去重：URL 归一/内容哈希/跨源合并/变更关联）" :visible.sync="ingestDialog" width="560px">
-      <el-form label-width="100px" size="small">
+      <el-form label-width="75px" size="small">
         <el-form-item label="数据源" required>
           <el-select v-model="ingestForm.sourceId" style="width: 100%">
             <el-option v-for="s in sources.filter(x => x.status === 'ACTIVE')" :key="s.id" :value="s.id" :label="s.sourceCode" />

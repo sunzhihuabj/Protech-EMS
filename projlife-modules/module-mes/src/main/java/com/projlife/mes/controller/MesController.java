@@ -102,6 +102,22 @@ public class MesController {
         return ApiResponse.ok();
     }
 
+    /** 审计 R-A2 B-P1-10：MO 下达（PENDING→RUNNING） */
+    @PostMapping("/orders/{id}/release")
+    @com.projlife.security.auth.RequirePermission("mes:order:create")
+    public ApiResponse<Void> releaseOrder(@PathVariable Long id) {
+        mesService.releaseOrder(id);
+        return ApiResponse.ok();
+    }
+
+    /** 审计 R-A2 B-P1-10：MO 完工（全工序 DONE→COMPLETED） */
+    @PostMapping("/orders/{id}/complete")
+    @com.projlife.security.auth.RequirePermission("mes:order:create")
+    public ApiResponse<Void> completeOrder(@PathVariable Long id) {
+        mesService.completeOrder(id);
+        return ApiResponse.ok();
+    }
+
     /** FR-MES-28：Andon 触发 */
     @PostMapping("/andon")
     @com.projlife.security.auth.RequirePermission("mes:andon:raise")
@@ -117,6 +133,24 @@ public class MesController {
     @com.projlife.security.auth.RequirePermission("mes:andon:raise")
     public ApiResponse<Integer> escalate() {
         return ApiResponse.ok(mesService.escalateAndons());
+    }
+
+    /** 审计 R-A2 B-P1-13：Andon 响应（OPEN→RESPONDED，升级链闭环前置） */
+    @PostMapping("/andon/{id}/respond")
+    @com.projlife.security.auth.RequirePermission("mes:andon:raise")
+    public ApiResponse<Void> respondAndon(@PathVariable Long id, @RequestBody(required = false) Map<String, Object> body) {
+        Long handlerId = body != null && body.get("handlerId") != null
+                ? Long.valueOf(String.valueOf(body.get("handlerId"))) : null;
+        mesService.respondAndon(id, handlerId);
+        return ApiResponse.ok();
+    }
+
+    /** 审计 R-A2 B-P1-13：Andon 解决（RESPONDED→RESOLVED） */
+    @PostMapping("/andon/{id}/resolve")
+    @com.projlife.security.auth.RequirePermission("mes:andon:raise")
+    public ApiResponse<Void> resolveAndon(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+        mesService.resolveAndon(id, (String) body.get("solution"));
+        return ApiResponse.ok();
     }
 
     /** FR-APS-05：齐套检查（口径说明版，BOM 级精确齐套随 aps_material_check） */

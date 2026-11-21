@@ -5,6 +5,11 @@
       <el-button size="small" icon="el-icon-search" @click="loadMaterials">查询</el-button>
       <div class="spacer"></div>
       <el-button v-permission="'mdm:material:create'" size="small" type="primary" icon="el-icon-plus" @click="openMatDialog">新建物料</el-button>
+      <el-button v-permission="'mdm:material:edit'" size="small" icon="el-icon-cpu" :loading="cluster.running"
+                 @click="startCluster">AI 查重聚类</el-button>
+      <span v-if="cluster.running" class="muted">
+        {{ cluster.phase }}：{{ cluster.processed }}/{{ cluster.total }} · 已出候选组 {{ cluster.groups }}
+      </span>
     </div>
     <el-table :data="materials" v-loading="matLoading" size="small">
       <el-table-column prop="materialCode" label="物料编码" width="130" />
@@ -19,7 +24,33 @@
         </template>
       </el-table-column>
     </el-table>
-    <p class="muted" style="margin: 6px 0 0">编码规则（C{4位} 客户 / 物料编码 / 单位 E-20 受控 8 种）由服务端强校验；同名同规格重复会命中三重查重。新建前可用"AI 相似候选"前置查重。</p>
+    <p class="muted" style="margin: 6px 0 0">编码规则（C{4位} 客户 / 物料编码 / 单位 E-20 受控 8 种）由服务端强校验；同名同规格重复会命中三重查重。新建前可用"AI 相似候选"前置查重。AI 聚类产出候选合并组（AGT-03），人工确认后走旧码映射流程。</p>
+
+    <!-- AGT-03 聚类候选（SEC-R28 合并：dev 7a59b9c 移植进拆分子组件） -->
+    <el-table v-if="clusterCandidates.length" :data="clusterCandidates" size="mini" style="margin-top:8px">
+      <el-table-column prop="id" label="#" width="60" />
+      <el-table-column label="候选组成员" min-width="300">
+        <template slot-scope="{ row }">{{ parseNames(row.member_names) }}</template>
+      </el-table-column>
+      <el-table-column prop="reason" label="判定依据" min-width="180" />
+      <el-table-column prop="confidence" label="置信度" width="80" />
+      <el-table-column label="状态" width="90">
+        <template slot-scope="{ row }">
+          <el-tag size="mini" :type="row.status === 'CONFIRMED' ? 'success' : row.status === 'REJECTED' ? 'danger' : 'info'">
+            {{ row.status === 'CONFIRMED' ? '已确认' : row.status === 'REJECTED' ? '已驳回' : '待确认' }}
+          </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="操作" width="130">
+        <template slot-scope="{ row }">
+          <template v-if="row.status === 'NEW'">
+            <el-button type="text" size="mini" @click="decide(row, true)">确认</el-button>
+            <el-button type="text" size="mini" class="danger-ink" @click="decide(row, false)">驳回</el-button>
+          </template>
+          <span v-else class="muted">{{ row.remark || '已处理' }}</span>
+        </template>
+      </el-table-column>
+    </el-table>
 
     <!-- 新建物料弹窗（含 AGT-06 录入端前置查重） -->
     <el-dialog title="新建物料" :visible.sync="matDialog" width="480px">
@@ -74,11 +105,14 @@ export default {
         unit: [{ required: true, message: '请选择计量单位（E-20 受控 8 种）', trigger: 'change' }]
       },
       units: UNITS,
-      simLoading: false, simMatches: []
+      simLoading: false, simMatches: [],
+      cluster: { running: false, phase: 'IDLE', processed: 0, total: 0, groups: 0 },
+      clusterCandidates: []
     }
   },
   mounted() {
     this.loadMaterials()
+    this.loadCandidates()
   },
   methods: {
     loadMaterials() {
@@ -92,6 +126,39 @@ export default {
     openMatDialog() {
       this.matDialog = true
       this.simMatches = []
+    },
+    parseNames(json) {
+      try { return JSON.parse(json).join(' ｜ ') } catch (e) { return json }
+    },
+    startCluster() {
+      // AGT-03：全量查重聚类（MdmAiClusterService 异步批处理，40 条/批）
+      http.post('/mdm-ai/cluster/start').then(() => {
+        this.$message.success('聚类任务已启动（每批 40 条，全量约需数分钟）')
+        this.pollCluster()
+      }).catch(showError)
+    },
+    pollCluster() {
+      const timer = setInterval(() => {
+        http.get('/mdm-ai/cluster/status').then(body => {
+          this.cluster = body.data
+          if (!body.data.running) {
+            clearInterval(timer)
+            this.loadCandidates()
+            if (body.data.phase === 'DONE') this.$message.success('聚类完成，候选组 ' + body.data.groups + ' 个')
+          }
+        }).catch(() => clearInterval(timer))
+      }, 4000)
+    },
+    loadCandidates() {
+      http.get('/mdm-ai/cluster/candidates').then(body => { this.clusterCandidates = body.data }).catch(showError)
+    },
+    decide(row, confirmed) {
+      this.$prompt(confirmed ? '确认合并依据留痕（可留备注）' : '驳回原因', '人工确认', { inputValue: '' }).then(({ value }) => {
+        http.post('/mdm-ai/cluster/candidates/' + row.id + '/decide', { confirmed, remark: value }).then(() => {
+          this.$message.success(confirmed ? '已确认（合并走旧码映射流程）' : '已驳回')
+          this.loadCandidates()
+        }).catch(showError)
+      }).catch(() => {})
     },
     aiSimMatch() {
       // AGT-06：录入端前置查重（样本服务端自取 md_material 前 100 条）

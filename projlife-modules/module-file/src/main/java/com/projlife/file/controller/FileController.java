@@ -45,7 +45,7 @@ public class FileController {
         return ApiResponse.ok(fileService.listByBiz(bizType, bizId));
     }
 
-    /** BR-07：仅输出水印合成件；无任何路径返回原文件。类注释口径"file:download 控下载"——R18 补上缺失的校验注解 */
+    /** BR-07：仅输出水印合成件；无任何路径返回原文件；file:download 控权（合同扫描件等敏感载体，SEC-R28 合并取 dev 措辞） */
     @GetMapping("/{id}/download")
     @com.projlife.security.auth.RequirePermission("file:download")
     public ResponseEntity<byte[]> download(@PathVariable Long id) throws IOException {

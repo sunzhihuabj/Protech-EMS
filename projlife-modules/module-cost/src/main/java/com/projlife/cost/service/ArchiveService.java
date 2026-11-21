@@ -85,7 +85,7 @@ public class ArchiveService {
         }
         Long outs = borrowMapper.selectCount(new LambdaQueryWrapper<ArcBorrow>()
                 .eq(ArcBorrow::getArchiveId, borrow.getArchiveId())
-                .eq(ArcBorrow::getStatus, "OUT").eq(ArcBorrow::getDeleted, 0));
+                .in(ArcBorrow::getStatus, "OUT", "OVERDUE").eq(ArcBorrow::getDeleted, 0));
         if (outs != null && outs > 0) {
             throw BizException.conflict("该档案已有在借记录，不得重复借出");
         }
@@ -156,7 +156,7 @@ public class ArchiveService {
             }
             Long outs = borrowMapper.selectCount(new LambdaQueryWrapper<ArcBorrow>()
                     .eq(ArcBorrow::getArchiveId, archive.getId())
-                    .eq(ArcBorrow::getStatus, "OUT").eq(ArcBorrow::getDeleted, 0));
+                    .in(ArcBorrow::getStatus, "OUT", "OVERDUE").eq(ArcBorrow::getDeleted, 0));
             if (outs != null && outs > 0) {
                 throw BizException.blocked("ARC-BORROWED",
                         "档案在借中不得销毁: " + idText, "请先归还再发起销毁");
@@ -231,7 +231,7 @@ public class ArchiveService {
     @Transactional
     public int overdueScan() {
         List<ArcBorrow> outs = borrowMapper.selectList(new LambdaQueryWrapper<ArcBorrow>()
-                .eq(ArcBorrow::getStatus, "OUT").eq(ArcBorrow::getDeleted, 0));
+                .in(ArcBorrow::getStatus, "OUT", "OVERDUE").eq(ArcBorrow::getDeleted, 0));
         int n = 0;
         for (ArcBorrow borrow : outs) {
             if (borrow.getDueDate() != null && borrow.getDueDate().isBefore(LocalDate.now())) {

@@ -43,8 +43,9 @@ public class SecurityConfig {
             "/api/agent/v1/tasks",
             "/api/agent/v1/tasks/*",
             "/api/agent/v1/capabilities",
-            "/api/internal/bid/**", // DMZ 拉模式任务接口（SPRINT-UID-R17：permitAll + InternalKeyFilter 共享密钥头校验，生产再补 mTLS）
-            "/api/internal/jobs/**", // 内部任务扫描端点（SPRINT-UID-R17：permitAll + InternalKeyFilter 共享密钥头校验，A-36）
+            // SEC-R28 合并：取 dev 侧审计 R-A2 D-P1-4——/api/internal/bid/** 白名单移除（拉模式契约
+            // 尚无控制器实现，悬空白名单=裸露公网前缀；crawler 批次实现时再放开，配 mTLS）。
+            "/api/internal/jobs/**", // 内部任务扫描端点（job 进程调用，mTLS 占位，A-36）
             "/api/internal/shb/**", // 售后宝 Webhook 推送回调（共享密钥+原始落库，A-40；SPRINT-INT1）
             "/swagger-ui.html",
             "/doc.html",

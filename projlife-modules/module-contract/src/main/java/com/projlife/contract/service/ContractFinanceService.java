@@ -106,7 +106,7 @@ public class ContractFinanceService {
         return invoice.getId();
     }
 
-    /** 财务确认开票（contract:invoice:confirm，R15） */
+    /** 财务确认开票（contract:invoice:confirm，R15；仅 APPLIED 可确认） */
     @Audited(module = "contract", action = "confirm_invoice", targetType = "ct_invoice", targetId = "{0}")
     @Transactional
     public void confirmInvoice(Long invoiceId, String tPlusRef) {
@@ -114,10 +114,13 @@ public class ContractFinanceService {
         if (invoice == null) {
             throw BizException.notFound("发票不存在");
         }
-        // SEC-R25：CAS 守卫（状态条件更新）——并发/重复确认只放行一次（状态机不允许 CONFIRMED→CONFIRMED）
+        // SEC-R28 合并：dev 侧 APPLIED 前置校验（REJECTED 不可确认）+ SEC-R25 CAS 守卫合体
+        if (!"APPLIED".equals(invoice.getStatus())) {
+            throw BizException.badRequest("仅已申请（APPLIED）的发票可确认（当前 " + invoice.getStatus() + "）");
+        }
         int updated = invoiceMapper.update(null, new LambdaUpdateWrapper<CtInvoice>()
                 .eq(CtInvoice::getId, invoiceId)
-                .ne(CtInvoice::getStatus, "CONFIRMED")
+                .eq(CtInvoice::getStatus, "APPLIED")
                 .set(CtInvoice::getStatus, "CONFIRMED")
                 .set(CtInvoice::getConfirmBy, UserContextHolder.currentUserId())
                 .set(CtInvoice::getTPlusRef, tPlusRef));
@@ -126,7 +129,7 @@ public class ContractFinanceService {
         }
     }
 
-    /** FR-CT-36：收款录入（商务） */
+    /** FR-CT-36：收款录入（商务；单号走编码引擎防并发重号——禁止绕过拼号铁律） */
     @Audited(module = "contract", action = "apply_receipt", targetType = "ct_receipt", targetId = "{0.receiptNo}")
     @Transactional
     public Long applyReceipt(CtReceipt receipt) {
@@ -134,7 +137,7 @@ public class ContractFinanceService {
         if (receipt.getAmount() == null || receipt.getAmount().signum() <= 0) {
             throw BizException.badRequest("回款金额必填且 >0");
         }
-        // SPRINT-SEC3：取号收敛走 CodeSequenceService（并发安全，替代 selectCount+1 手工推号）
+        // SPRINT-SEC3：取号收敛走 CodeSequenceService 工厂（并发安全；SEC-R28 合并取 CodeTypes.receipt 工厂写法）
         String receiptNo = codeSequenceService.next(com.projlife.org.service.code.CodeTypes.receipt(
                 LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd"))));
         receipt.setReceiptNo(receiptNo);

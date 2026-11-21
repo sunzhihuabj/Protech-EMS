@@ -46,7 +46,7 @@
 
     <!-- 起草 -->
     <el-dialog title="合同起草（FR-CT-01）" :visible.sync="dialog" width="680px">
-      <el-form label-width="110px" size="small">
+      <el-form label-width="130px" size="small">
         <el-form-item label="合同名称" required><el-input v-model.trim="form.contractName" placeholder="对方主体－项目/事项" /></el-form-item>
         <el-form-item label="性质（E-11）" required>
           <el-select v-model="form.nature" style="width: 100%" @change="form.businessType = ''">
@@ -110,7 +110,7 @@
     <!-- 用印 -->
     <el-dialog title="用印登记（FR-CT-17/18/19）" :visible.sync="sealDialog" width="420px">
       <p>将要生成的编号：<code>{{ numberPreview }}</code>（预览不占号）</p>
-      <el-form label-width="100px" size="small">
+      <el-form label-width="70px" size="small">
         <el-form-item label="正本份数" required><el-input-number v-model="sealForm.copyCount" :min="1" /></el-form-item>
       </el-form>
       <span slot="footer">
@@ -167,7 +167,7 @@
 
     <!-- 变更 -->
     <el-dialog title="发起变更（FR-CT-31）" :visible.sync="changeDialog" width="480px">
-      <el-form label-width="100px" size="small">
+      <el-form label-width="70px" size="small">
         <el-form-item label="变更类型">
           <el-select v-model="changeForm.changeType" style="width: 100%">
             <el-option value="AMOUNT" label="金额变更" /><el-option value="SCOPE" label="范围变更" />
@@ -186,7 +186,7 @@
 
     <!-- 收款 -->
     <el-dialog title="录入收款（FR-CT-36）" :visible.sync="receiptDialog" width="480px">
-      <el-form label-width="100px" size="small">
+      <el-form label-width="70px" size="small">
         <el-form-item label="计划行">
           <el-select v-model="receiptForm.paymentPlanId" style="width: 100%">
             <el-option v-for="p in plans" :key="p.id" :value="p.id"
@@ -222,13 +222,13 @@ export default {
         { prop: 'status', label: '状态', width: 120 },
         { prop: 'signDate', label: '签订日', width: 112 }
       ],
-      statusDict: 'DRAFT:编辑中,REVIEWED:已评审,SIGNED:已签署,PERFORMING:履行中,ACCEPTED:已验收,WARRANTY:质保期中,CLOSED:已关闭,CHANGED:已变更',
+      statusDict: 'DRAFT:编辑中,REVIEWING:评审中,REVIEWED:已评审,SIGNED:已签署,PERFORMING:履行中,ACCEPTED:已验收,WARRANTY:质保期中,CLOSED:已关闭,CHANGED:已变更',
       selectedRows: [],
       page: { pageNum: 1, pageSize: 20 },
       records: [], total: 0, loading: false,
       query: { pageNum: 1, pageSize: 20, keyword: '', status: '' },
       statuses: [
-        { value: 'DRAFT', label: '编辑中' }, { value: 'REVIEWED', label: '已评审' },
+        { value: 'DRAFT', label: '编辑中' }, { value: 'REVIEWING', label: '评审中' }, { value: 'REVIEWED', label: '已评审' },
         { value: 'SIGNED', label: '已签署' }, { value: 'PERFORMING', label: '履行中' },
         { value: 'ACCEPTED', label: '已验收' }, { value: 'WARRANTY', label: '质保期中' },
         { value: 'CLOSED', label: '已关闭' }, { value: 'CHANGED', label: '已变更' }
@@ -366,7 +366,7 @@ export default {
     aiRisk(row) {
       this.riskTarget = row
       this.$http.post(`/contract/${row.id}/ai/risk`, { text: row.contractName }).then(body => {
-        this.$message.info(`分析完成（${body.data.isMock ? 'mock' : '真实模型'}，落库 ${body.data.savedRisks} 条）`)
+        this.$message.info(`分析完成（${body.data.engine || 'hermes'} 引擎${body.data.status === 'DEGRADED' ? '，已降级' : ''}，落库 ${body.data.savedRisks} 条）`)
         return this.$http.get(`/contract/${row.id}/ai/risks`)
       }).then(body => {
         this.risks = body.data || []

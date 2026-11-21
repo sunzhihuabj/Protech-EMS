@@ -20,7 +20,7 @@ import java.util.Map;
 
 /**
  * 合同 AI 能力（04 册 FR-CT-05~11）：风险分析 AI-001 / 信息提取 AI-002。
- * 铁律：业务只经 ai-gateway 客户端；mock/降级恒可用（FR-CT-10 不阻塞归档）；
+ * 铁律：业务只经 ai-gateway 客户端；降级恒不阻塞（FR-CT-10，Hermes 迁移后失败即 DEGRADED data=null）；
  * FR-CT-11 人工修正逐字段写 ai_feedback（模型迭代数据源）。
  */
 @Service
@@ -112,7 +112,7 @@ public class ContractAiService {
 
     /**
      * FR-CT-07：信息提取（12 字段）。
-     * 网关 mock 恒可用；真实模型/网关不可用 → status=DEGRADED，前端提示手工填写（FR-CT-10）。
+     * Hermes 引擎不可用 → status=DEGRADED data=null，前端提示手工填写（FR-CT-10）。
      */
     @SuppressWarnings("unchecked")
     // SEC-R26：纯读 + AI 网关调用、无落库——不再裹事务（真实 LLM 调用不占 DB 连接）

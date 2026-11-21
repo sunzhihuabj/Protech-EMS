@@ -14,7 +14,7 @@
       </pt-table>
     </el-card>
     <el-dialog title="新建采购需求（四来源：安全库存/MO 缺料/请购/手工）" :visible.sync="dialog" width="460px">
-      <el-form label-width="100px" size="small">
+      <el-form label-width="70px" size="small">
         <el-form-item label="项目ID" required><el-input v-model.trim="form.projectId" /></el-form-item>
         <el-form-item label="物料ID" required><el-input v-model.trim="form.materialId" /></el-form-item>
         <el-form-item label="数量" required><el-input v-model.trim="form.qty" /></el-form-item>

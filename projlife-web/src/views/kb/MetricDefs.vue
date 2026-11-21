@@ -17,7 +17,7 @@
       </pt-table>
     </el-card>
     <el-dialog title="定义指标" :visible.sync="dialog" width="440px">
-      <el-form label-width="100px" size="small">
+      <el-form label-width="70px" size="small">
         <el-form-item label="指标编码" required><el-input v-model.trim="form.metricCode" /></el-form-item>
         <el-form-item label="名称" required><el-input v-model.trim="form.metricName" /></el-form-item>
         <el-form-item label="看板ID" required><el-input v-model.trim="form.boardId" /></el-form-item>

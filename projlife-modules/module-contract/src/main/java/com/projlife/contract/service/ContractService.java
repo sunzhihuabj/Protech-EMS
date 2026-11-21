@@ -165,7 +165,7 @@ public class ContractService {
         }
     }
 
-    /** 评审提交：BR-01 硬卡点——必须已关联至少 1 个项目编码（422 + blockCode） */
+    /** 评审提交：BR-01 硬卡点——必须已关联至少 1 个项目编码（422 + blockCode）；审批流分支置 REVIEWING 防重复提交 */
     @Audited(module = "contract", action = "submit_review", targetType = "ct_contract", targetId = "{0}")
     @Transactional
     public void submitReview(Long id) {
@@ -180,22 +180,22 @@ public class ContractService {
                     .with("suggestion", "请先建档取码")
                     .with("link", "/mdm/project/new");
         }
-        BusinessLogHelper.transition("合同", contract.getContractName(), "DRAFT", "REVIEWING", "R8 审批流");
         if (approvalEnabled) {
-            // R8 审批流：两级（工程主管 → 总经理），末节点回调置 REVIEWED
-            List<long[]> chain = List.of(new long[]{0, 4}, new long[]{0, 1});
-            approvalService.submit("CONTRACT_REVIEW", id, contract.getContractName(), chain);
-            // SEC-R26：CAS 守卫（仅 DRAFT 可提交评审）——并发提交只放行一次
+            // R8 审批流：两级（工程主管 → 总经理），置 REVIEWING 中间态防重复提交（dev R-A1），末节点回调置 REVIEWED
+            // SEC-R28 合并：SEC-R26 CAS 守卫保留——仅 DRAFT 可提交，并发提交只放行一次
             int rows = contractMapper.update(null, new LambdaUpdateWrapper<CtContract>()
                     .eq(CtContract::getId, id)
                     .eq(CtContract::getStatus, "DRAFT")
+                    .set(CtContract::getStatus, "REVIEWING")
                     .set(CtContract::getReviewerId, UserContextHolder.currentUserId()));
             if (rows == 0) {
                 throw BizException.badRequest("仅编辑中的合同可提交评审（02 册 §7.1）");
             }
+            BusinessLogHelper.transition("合同", contract.getContractName(), "DRAFT", "REVIEWING", "R8 审批流");
+            approvalService.submit("CONTRACT_REVIEW", id, contract.getContractName(),
+                    List.of(new long[]{0, 4}, new long[]{0, 1}));
         } else {
             // 旧流程直达（测试兼容开关，生产置 projlife.approval.enabled=true）
-            // SEC-R26：CAS 守卫（DRAFT→REVIEWED）——并发提交只放行一次
             int rows = contractMapper.update(null, new LambdaUpdateWrapper<CtContract>()
                     .eq(CtContract::getId, id)
                     .eq(CtContract::getStatus, "DRAFT")
@@ -204,15 +204,19 @@ public class ContractService {
             if (rows == 0) {
                 throw BizException.badRequest("仅编辑中的合同可提交评审（02 册 §7.1）");
             }
+            BusinessLogHelper.transition("合同", contract.getContractName(), "DRAFT", "REVIEWED", "旧直达流程");
         }
     }
 
-    /** 审批流回调：监听 ApprovalCompletedEvent（Spring 事件解耦） */
+    /** 审批流回调：监听 ApprovalCompletedEvent（Spring 事件解耦；通过 REVIEWING→REVIEWED / 驳回回 DRAFT 可重提） */
     @org.springframework.context.event.EventListener
     @Transactional
     public void onApprovalComplete(com.projlife.org.service.ApprovalCompletedEvent event) {
         if (!"CONTRACT_REVIEW".equals(event.getApprovalType())) return;
         CtContract contract = mustGet(event.getTargetId());
+        if (!"REVIEWING".equals(contract.getStatus())) {
+            return; // 审批期间单据被手工干预（如旧流程直达已 REVIEWED），以先到者为准
+        }
         contract.setStatus(event.isApproved() ? "REVIEWED" : "DRAFT");
         if (!event.isApproved()) {
             contract.setReviewerId(null);

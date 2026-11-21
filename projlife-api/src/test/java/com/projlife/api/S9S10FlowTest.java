@@ -341,11 +341,19 @@ class S9S10FlowTest {
         assertEquals("SUCCEEDED", ((Map<?, ?>) status.getBody().get("data")).get("status"));
     }
 
+    /** 审计 R-A2 D-P0-1 后：HMAC 头强制——越权断言也须带签名（身份校验在签名之后） */
     private Resp postWithToken(String path, Map<String, Object> body) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         body = new HashMap<>(body);
         body.put("accessToken", expertToken);
+        String capability = String.valueOf(body.get("capability"));
+        String session = String.valueOf(body.get("sessionRef"));
+        String ts = String.valueOf(System.currentTimeMillis());
+        String sig = hmacSha256(sha256Hex(sha256Hex(clientSecret)), ts + "." + capability + "." + session);
+        headers.set("X-AGT-Client", clientId);
+        headers.set("X-AGT-Timestamp", ts);
+        headers.set("X-AGT-Signature", sig);
         return new Resp(rest.exchange(path, HttpMethod.POST, new HttpEntity<>(body, headers), Map.class).getBody());
     }
 

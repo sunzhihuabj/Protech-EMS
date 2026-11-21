@@ -59,7 +59,7 @@
 
     <!-- MO 弹窗 -->
     <el-dialog title="新建生产订单（STANDARD/BATCH/ENGINEERING）" :visible.sync="moDialog" width="480px">
-      <el-form label-width="100px" size="small">
+      <el-form label-width="70px" size="small">
         <el-form-item label="类型" required>
           <el-select v-model="moForm.moType" style="width: 100%">
             <el-option value="STANDARD" label="标准 STANDARD" /><el-option value="BATCH" label="批量 BATCH" /><el-option value="ENGINEERING" label="工程 ENGINEERING" />
@@ -110,7 +110,7 @@
 
     <!-- Andon 弹窗 -->
     <el-dialog title="拉响 Andon" :visible.sync="andonDialog" width="460px">
-      <el-form label-width="100px" size="small">
+      <el-form label-width="60px" size="small">
         <el-form-item label="订单ID" required><el-input v-model.trim="andonForm.productionOrderId" /></el-form-item>
         <el-form-item label="类型" required>
           <el-select v-model="andonForm.alertType" style="width: 100%">
