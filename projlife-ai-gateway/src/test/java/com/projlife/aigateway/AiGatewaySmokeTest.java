@@ -56,7 +56,8 @@ class AiGatewaySmokeTest {
                 if (query.contains("AI-001")) {
                     return new HermesAgentEngine.RunOutput(resultJson(RISK_JSON), "", 0);
                 }
-                if (query.contains("AI-002")) {
+                if (query.contains("AI-002") || query.contains("stubAiCode")) {
+                    // stubAiCode 标记：查询已不含任务编号（审计改由 ai_call_log 承担），据此路由到抽取桩
                     return new HermesAgentEngine.RunOutput(resultJson(EXTRACT_JSON), "", 0);
                 }
                 return new HermesAgentEngine.RunOutput(
@@ -105,7 +106,8 @@ class AiGatewaySmokeTest {
         body.put("aiCode", aiCode);
         body.put("bizType", "contract");
         body.put("bizId", 1);
-        body.put("payload", Map.of("text", "桩合同文本"));
+        // payload 注入编号标记：查询已不含任务编号（审计改由 ai_call_log 承担），桩据此路由
+        body.put("payload", Map.of("text", "桩合同文本", "stubAiCode", aiCode));
         return rest.postForObject("/ai/v1/call", new HttpEntity<>(body, headers), Map.class);
     }
 

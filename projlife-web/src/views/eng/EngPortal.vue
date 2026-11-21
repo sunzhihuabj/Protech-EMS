@@ -72,7 +72,12 @@
         <el-form-item label="项目ID" required><el-input v-model.trim="logForm.projectId" /></el-form-item>
         <el-form-item label="人员ID" required><el-input v-model.trim="logForm.workerId" /></el-form-item>
         <el-form-item label="天气"><el-input v-model.trim="logForm.weather" placeholder="SUNNY/RAINY/..." /></el-form-item>
-        <el-form-item label="内容" required><el-input v-model="logForm.content" type="textarea" :rows="3" placeholder="≥5 字" /></el-form-item>
+        <el-form-item label="内容" required>
+          <el-input v-model="logForm.content" type="textarea" :rows="3" placeholder="≥5 字；可用右侧按钮 AI 润色" />
+          <div style="margin-top:4px">
+            <el-button size="mini" icon="el-icon-magic-stick" :loading="polishing" @click="polishDaily">AI 润色成规范日报</el-button>
+          </div>
+        </el-form-item>
       </el-form>
       <div slot="footer">
         <el-button size="small" @click="logDialog = false">取消</el-button>
@@ -146,6 +151,7 @@ export default {
   components: { PtTable, PtStatusTag },
   data() {
     return {
+      polishing: false,
 woCols: [
         { prop: 'orderNo', label: '工单号', width: 160 },
         { prop: 'faultType', label: '故障类型', width: 130 },
@@ -176,6 +182,26 @@ dpCols: [
     this.loadWo()
   },
   methods: {
+    async polishDaily() {
+      if (!this.logForm.content || this.logForm.content.trim().length < 3) {
+        this.$message.warning('先写几个要点，AI 再润色成规范日报')
+        return
+      }
+      this.polishing = true
+      this.$http.post('/ai/draft-daily', {
+        points: this.logForm.content,
+        weather: this.logForm.weather || '',
+        project: '风电安装项目（当日日报）'
+      }).then(body => {
+        if (body.data.status === 'SUCCESS') {
+          const d = body.data.data || {}
+          this.logForm.content = d.text || d.reply || d.analysis || this.logForm.content
+          this.$message.success('已按日报规范润色（请核对数字与事实）')
+        } else {
+          this.$message.warning('AI 润色降级：' + (body.data.reason || '引擎不可用'))
+        }
+      }).catch(showError).finally(() => { this.polishing = false })
+    },
     nextActions(status) {
       return {
         CREATED: ['send'], SENT: ['accept'], ACCEPTED: ['start'], STARTED: ['close']

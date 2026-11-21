@@ -87,10 +87,11 @@ public class HermesAgentEngine {
         long timeoutMs = configService.getLong(config, "timeoutMs", 180000L);
 
         // P1 会话记忆：续聊轮（sessionId 非空）不再拼系统提示词——会话已携带首轮上下文，
-        // 重发会被模型当成新的设定消息（实测致"请提出您的问题"误答）
+        // 重发会被模型当成新的设定消息（实测致"请提出您的问题"误答）。
+        // 任务编号不拼入查询（ai_call_log 已记录；实测会泄露进自由文本回答）
         String query = (sessionId != null && !sessionId.trim().isEmpty())
                 ? userContent
-                : systemPrompt + "\n\n【任务编号】" + aiCode + "\n【业务数据】\n" + userContent;
+                : systemPrompt + "\n\n【业务数据】\n" + userContent;
         String b64 = Base64.getEncoder().encodeToString(query.getBytes(StandardCharsets.UTF_8));
         String queryFile = "/tmp/pl-ai-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12) + ".txt";
 

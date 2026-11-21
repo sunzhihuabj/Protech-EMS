@@ -19,9 +19,18 @@ import java.util.Map;
 public class AiChatController {
 
     private final AiGatewayClient gatewayClient;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
-    public AiChatController(AiGatewayClient gatewayClient) {
+    public AiChatController(AiGatewayClient gatewayClient, org.springframework.jdbc.core.JdbcTemplate jdbcTemplate) {
         this.gatewayClient = gatewayClient;
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    /** AGT-13 日报润色：要点 → 规范施工日报正文（登录即可，Ask 级） */
+    @PostMapping("/draft-daily")
+    public ApiResponse<Map<String, Object>> draftDaily(@RequestBody Map<String, Object> body) {
+        Map<String, Object> payload = new HashMap<>(body);
+        return ApiResponse.ok(gatewayClient.call("AI-013", "eng_daily_log", null, payload));
     }
 
     @PostMapping("/chat")
@@ -30,12 +39,33 @@ public class AiChatController {
         if (question.isEmpty()) {
             question = "（空消息）";
         }
-        // L2-2 知识问答：knowledge=true → AI-KB 契约（业务规则知识注入）
-        String aiCode = Boolean.TRUE.equals(body.get("knowledge")) ? "AI-KB" : "AI-CHAT";
+        // 通道映射（L2-2/L2-5）：general→AI-CHAT / knowledge→AI-KB / data→AI-016 ChatBI
+        String channel = String.valueOf(body.getOrDefault("channel", "general"));
+        String aiCode;
+        if ("knowledge".equals(channel)) {
+            aiCode = "AI-KB";
+        } else if ("data".equals(channel)) {
+            aiCode = "AI-016";
+        } else {
+            aiCode = "AI-CHAT";
+        }
+        if (body.get("knowledge") != null && Boolean.TRUE.equals(body.get("knowledge"))) {
+            aiCode = "AI-KB"; // 兼容旧字段
+        }
         Object history = body.get("history");
         Map<String, Object> payload = new HashMap<>();
         payload.put("question", question);
         payload.put("history", history instanceof List ? history : List.of());
+        // L2-5 ChatBI：指标目录注入（kb_metric_def 只读白名单口径，禁止编造数值）
+        if ("AI-016".equals(aiCode)) {
+            try {
+                List<Map<String, Object>> catalog = jdbcTemplate.queryForList(
+                        "SELECT metric_code, metric_name, formula, target FROM kb_metric_def WHERE deleted = 0 ORDER BY id");
+                payload.put("catalog", catalog);
+            } catch (Exception ignored) {
+                payload.put("catalog", List.of());
+            }
+        }
         if (body.get("sessionId") != null && !String.valueOf(body.get("sessionId")).isEmpty()) {
             payload.put("sessionId", String.valueOf(body.get("sessionId")));
         }

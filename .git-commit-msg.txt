@@ -1,4 +1,7 @@
-第二批 L2 内嵌层落地（按 HERMES-DEEP-RESEARCH-PLAN.md）：
-L2-1 AGT-03 主数据查重聚类全链路——V28 mdm_cluster_candidate 候选表（已直导+登记 verify-spec 清单）+ AI-003 契约（物料清单→相似候选组，宁缺勿滥）+ MdmAiClusterService 异步批处理（单线程分批 40 条/批，共享状态+准确计数）+ MdmClusterController（start/status/candidates/decide 四端点，mdm:material:edit 门禁）+ MdmConsole 聚类面板（启动/进度轮询/候选表/确认驳回）；实测：4 物料 → AI 正确聚出 1 组（M8x20 两种写法并入、镀锌变体正确排除）conf=0.95，人工确认留痕闭环；
-L2-2 AGT-18 知识问答轻量版——AI-KB 契约（BR-01~09/合同状态机/编号规则/审批流/库存原子性/九板规则知识注入）+ 对话页知识模式开关；实测：BR-02 问题准确引用 3 工作日/10 字解冻规则；
-验收：verify-spec PASS（V28 表登记后）+ uid-acceptance PASS + 全反应堆 BUILD SUCCESS。
+第三批 L2 业务嵌入点落地（按 HERMES-DEEP-RESEARCH-PLAN.md）：
+L2-3 AGT-13 日报润色——AI-013 契约（要点→规范施工日报，300 字内不编造）+ EngPortal 日报表单"AI 润色成规范日报"按钮（/ai/draft-daily 代理）+ 引擎查询构造移除任务编号行（实测泄露进自由文本回答，ai_call_log 已承担审计）；
+L2-5 AGT-16 ChatBI——AI-016 契约（指标目录注入+禁止编造数值：数值类引导看板取数，口径/阈值/改善路径专业解读）+ AiChat 数据通道（channel=data → 控制器读 kb_metric_def 指标目录 16 项注入载荷）；实测交付及时率口径/目标/改善路径回答全部来自目录；
+L2-4 AGT-15 会议纪要 AI-015 契约就绪（会议记录→结构化 summary/decisions/actions，行动项完整提取不编造负责人期限）——UI 落点随 KB 纪要批次接线；
+对话页通道升级为三通道 radio（通用 AI-CHAT/知识 AI-KB/数据 AI-016）；
+修复冒烟测试桩路由（任务编号移出查询后桩按 payload stubAiCode 标记路由）；
+回归：全反应堆 BUILD SUCCESS + verify-spec PASS + uid-acceptance PASS。

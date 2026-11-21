@@ -47,8 +47,11 @@
       </div>
 
       <div class="chat-toolbar">
-        <el-switch v-model="knowledge" active-text="知识模式" inactive-text="通用"
-                   style="margin-right:8px" />
+        <el-radio-group v-model="channel" size="mini" style="margin-right:8px">
+          <el-radio-button label="general">通用</el-radio-button>
+          <el-radio-button label="knowledge">知识</el-radio-button>
+          <el-radio-button label="data">数据</el-radio-button>
+        </el-radio-group>
         <el-radio-group v-model="mode" size="mini">
           <el-radio-button label="readonly">只读</el-radio-button>
           <el-radio-button label="assistant">助手</el-radio-button>
@@ -101,7 +104,7 @@ export default {
       imageBase64: null,        // P2：随消息发送
       ttsOn: false,             // P4：全局朗读开关
       listening: false,         // P3：语音识别中
-      knowledge: false,         // L2-2：知识问答模式（业务规则顾问）
+      channel: 'general',       // 通道：general 通用 / knowledge 业务规则 / data ChatBI 指标
       speechSupported: false,
       recognition: null
     }
@@ -208,7 +211,7 @@ export default {
       const sentImage = this.imagePreview
       this.draft = ''
       this.messages.push({ role: 'user', text: text || '（请分析这张图片）', image: sentImage })
-      const payloadBody = { question: text || '请分析这张图片', history: this.recentHistory(), mode: this.mode, knowledge: this.knowledge }
+      const payloadBody = { question: text || '请分析这张图片', history: this.recentHistory(), mode: this.mode, channel: this.channel }
       if (this.sessionId) payloadBody.sessionId = this.sessionId
       if (hasImage) payloadBody.imageBase64 = this.imageBase64
       this.removeImage()
