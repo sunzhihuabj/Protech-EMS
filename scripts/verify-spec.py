@@ -88,6 +88,8 @@ REGISTERED = {
     'ai_call_log', 'ai_model_config', 'ai_feedback',
     # T-INT 5
     'int_adapter', 'int_sync_log', 'int_mapping', 'int_outbox', 'int_reconcile_diff',
+    # V25+ AI 能力扩展表（Hermes 迁移与 AGT 能力点，V28 起登记）
+    'mdm_cluster_candidate',
 }
 
 INFRA_WHITELIST = {'shedlock'}  # 16 册 §2.1 要求的调度基础设施表（ASSUMPTIONS A-09）

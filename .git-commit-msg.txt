@@ -1,7 +1,4 @@
-第一批 L1 四感官实施（按 HERMES-DEEP-RESEARCH-PLAN.md）：
-P1 会话记忆：引擎 invoke 全参重载（sessionId→--resume 真记忆续聊；续聊轮只发问题，重发系统提示词会被模型当成新指令——实测踩坑修复）+ 网关 AI-CHAT 会话透传 + 前端锁存 sessionId 每轮更新；实测两轮召回暗号成功（会话上下文+memory 工具长记忆双通道）；
-P2 眼睛：VisionEngine（LM Studio OpenAI 兼容 image_url 直连，独立 150s 读超时）+ AI-VISION 契约 + 网关路由（AI-CHAT+imageBase64→视觉，4MB 上限）+ 前端传图/粘贴/预览/压缩提示；实测读出图中文字 PROTECH-2026（engine=hermes-vision）；
-P3 耳朵：Web Speech Recognition zh-CN 语音输入（Chrome/Edge，不支持浏览器自动隐藏）；
-P4 嘴巴：speechSynthesis 朗读（每条回复🔊+全局开关）；
-P5 手三档分级：readonly(面板默认)/assistant(+skills,todo)/hands(+file,terminal,code_execution 需面板 allowHands 总开关，未启用实测 165ms 快速拒绝)——resolveToolsets 网关门禁 + 面板开关 + UI 三档选择；
-面板补 allowHands/allowHands 开关；AiChat.vue 全量重写（会话标签/工具集档位/图片/语音/朗读/清空）；引擎测试同步更新；vite build ✓。
+第二批 L2 内嵌层落地（按 HERMES-DEEP-RESEARCH-PLAN.md）：
+L2-1 AGT-03 主数据查重聚类全链路——V28 mdm_cluster_candidate 候选表（已直导+登记 verify-spec 清单）+ AI-003 契约（物料清单→相似候选组，宁缺勿滥）+ MdmAiClusterService 异步批处理（单线程分批 40 条/批，共享状态+准确计数）+ MdmClusterController（start/status/candidates/decide 四端点，mdm:material:edit 门禁）+ MdmConsole 聚类面板（启动/进度轮询/候选表/确认驳回）；实测：4 物料 → AI 正确聚出 1 组（M8x20 两种写法并入、镀锌变体正确排除）conf=0.95，人工确认留痕闭环；
+L2-2 AGT-18 知识问答轻量版——AI-KB 契约（BR-01~09/合同状态机/编号规则/审批流/库存原子性/九板规则知识注入）+ 对话页知识模式开关；实测：BR-02 问题准确引用 3 工作日/10 字解冻规则；
+验收：verify-spec PASS（V28 表登记后）+ uid-acceptance PASS + 全反应堆 BUILD SUCCESS。

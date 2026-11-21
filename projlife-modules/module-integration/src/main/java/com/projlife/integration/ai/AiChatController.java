@@ -30,6 +30,8 @@ public class AiChatController {
         if (question.isEmpty()) {
             question = "（空消息）";
         }
+        // L2-2 知识问答：knowledge=true → AI-KB 契约（业务规则知识注入）
+        String aiCode = Boolean.TRUE.equals(body.get("knowledge")) ? "AI-KB" : "AI-CHAT";
         Object history = body.get("history");
         Map<String, Object> payload = new HashMap<>();
         payload.put("question", question);
@@ -43,6 +45,6 @@ public class AiChatController {
         if (body.get("mode") != null && !String.valueOf(body.get("mode")).isEmpty()) {
             payload.put("mode", String.valueOf(body.get("mode")));
         }
-        return ApiResponse.ok(gatewayClient.call("AI-CHAT", "ai_chat", null, payload));
+        return ApiResponse.ok(gatewayClient.call(aiCode, "ai_chat", null, payload));
     }
 }

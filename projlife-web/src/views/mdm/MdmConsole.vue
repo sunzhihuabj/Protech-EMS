@@ -30,8 +30,37 @@
       <el-tab-pane label="物料主数据" name="materials">
         <div class="pl-toolbar">
           <el-button v-permission="'mdm:material:create'" size="small" type="primary" icon="el-icon-plus" @click="matDialog = true">新建物料</el-button>
+          <el-button v-permission="'mdm:material:edit'" size="small" icon="el-icon-cpu" :loading="cluster.running"
+                     @click="startCluster">AI 查重聚类</el-button>
+          <span v-if="cluster.running" class="muted">
+            {{ cluster.phase }}：{{ cluster.processed }}/{{ cluster.total }} · 已出候选组 {{ cluster.groups }}
+          </span>
         </div>
-        <p class="muted">编码规则（C{4位} 客户 / 物料编码 / 单位 E-20 受控 8 种）由服务端强校验；同名同规格重复会命中三重查重。</p>
+        <p class="muted">编码规则（C{4位} 客户 / 物料编码 / 单位 E-20 受控 8 种）由服务端强校验；同名同规格重复会命中三重查重。AI 聚类产出候选合并组（AGT-03），人工确认后走旧码映射流程。</p>
+        <el-table v-if="clusterCandidates.length" :data="clusterCandidates" size="mini" style="margin-top:8px">
+          <el-table-column prop="id" label="#" width="60" />
+          <el-table-column label="候选组成员" min-width="300">
+            <template slot-scope="{ row }">{{ parseNames(row.member_names) }}</template>
+          </el-table-column>
+          <el-table-column prop="reason" label="判定依据" min-width="180" />
+          <el-table-column prop="confidence" label="置信度" width="80" />
+          <el-table-column label="状态" width="90">
+            <template slot-scope="{ row }">
+              <el-tag size="mini" :type="row.status === 'CONFIRMED' ? 'success' : row.status === 'REJECTED' ? 'danger' : 'info'">
+                {{ row.status === 'CONFIRMED' ? '已确认' : row.status === 'REJECTED' ? '已驳回' : '待确认' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="130">
+            <template slot-scope="{ row }">
+              <template v-if="row.status === 'NEW'">
+                <el-button type="text" size="mini" @click="decide(row, true)">确认</el-button>
+                <el-button type="text" size="mini" class="danger-ink" @click="decide(row, false)">驳回</el-button>
+              </template>
+              <span v-else class="muted">{{ row.remark || '已处理' }}</span>
+            </template>
+          </el-table-column>
+        </el-table>
       </el-tab-pane>
     </el-tabs>
 
@@ -99,6 +128,8 @@ export default {
   components: { PtTable, PtStatusTag },
   data() {
     return {
+      cluster: { running: false, phase: 'IDLE', processed: 0, total: 0, groups: 0 },
+      clusterCandidates: [],
 custCols: [
         { prop: 'customerCode', label: '编码', width: 100 },
         { prop: 'customerName', label: '规范全称', minWidth: 220 },
@@ -116,10 +147,45 @@ custCols: [
     }
   },
   mounted() {
+    if (this.$store.state.menus && this.$store.state.menus.length) this.loadCandidates()
     this.loadCustomers()
     this.loadProjects()
   },
   methods: {
+    parseNames(json) {
+      try { return JSON.parse(json).join(' ｜ ') } catch (e) { return json }
+    },
+    async startCluster() {
+      try {
+        this.$http.post('/mdm-ai/cluster/start').then(() => {
+          this.$message.success('聚类任务已启动（每批 40 条，全量约需数分钟）')
+          this.pollCluster()
+        }).catch(showError)
+      } catch (e) { showError(e) }
+    },
+    pollCluster() {
+      const timer = setInterval(() => {
+        this.$http.get('/mdm-ai/cluster/status').then(body => {
+          this.cluster = body.data
+          if (!body.data.running) {
+            clearInterval(timer)
+            this.loadCandidates()
+            if (body.data.phase === 'DONE') this.$message.success('聚类完成，候选组 ' + body.data.groups + ' 个')
+          }
+        }).catch(() => clearInterval(timer))
+      }, 4000)
+    },
+    loadCandidates() {
+      this.$http.get('/mdm-ai/cluster/candidates').then(body => { this.clusterCandidates = body.data }).catch(showError)
+    },
+    decide(row, confirmed) {
+      this.$prompt(confirmed ? '确认合并依据留痕（可留备注）' : '驳回原因', '人工确认', { inputValue: '' }).then(({ value }) => {
+        this.$http.post('/mdm-ai/cluster/candidates/' + row.id + '/decide', { confirmed, remark: value }).then(() => {
+          this.$message.success(confirmed ? '已确认（合并走旧码映射流程）' : '已驳回')
+          this.loadCandidates()
+        }).catch(showError)
+      }).catch(() => {})
+    },
     loadCustomers() {
       this.custLoading = true
       http.get('/crm/customers', { params: { pageNum: 1, pageSize: 50 } })

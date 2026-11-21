@@ -20,7 +20,7 @@ import java.util.Map;
 
 /**
  * 视觉引擎（P2 眼睛）：hermes CLI one-shot 不支持 --image（0.22.5 限制）→
- * 多模态走 LM Studio OpenAI 兼容接口直连（image_url base64，实测 gemma-4-e2b 可读图）。
+ * 多模态走 LM Studio chat/completions 协议直连（image_url base64，实测 gemma-4-e2b 可读图）。
  * 与 hermes 文本通道并存；任何失败抛 VisionException → 控制器统一 DEGRADED。
  */
 @Component
