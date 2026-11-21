@@ -93,8 +93,16 @@
 
     <el-dialog title="新建物料" :visible.sync="matDialog" width="480px">
       <el-form label-width="70px" size="small">
-        <el-form-item label="名称" required><el-input v-model.trim="matForm.materialName" /></el-form-item>
+        <el-form-item label="名称" required>
+          <el-input v-model.trim="matForm.materialName">
+            <el-button slot="append" icon="el-icon-search" :loading="simLoading" @click="aiSimMatch">AI 相似候选</el-button>
+          </el-input>
+        </el-form-item>
         <el-form-item label="规格"><el-input v-model.trim="matForm.spec" /></el-form-item>
+        <el-alert v-if="simMatches.length" type="warning" :closable="true" style="margin-bottom:8px"
+                  title="AI 发现相似物料（疑似一物多码，建议复用）">
+          <div v-for="m in simMatches" :key="m.id">· [{{ m.id }}] {{ m.name }} {{ m.spec }}（相似度 {{ m.score }}）</div>
+        </el-alert>
         <el-form-item label="详细描述"><el-input v-model="matForm.description" type="textarea" :rows="2" placeholder="物料详细信息" /></el-form-item>
         <el-form-item label="类别" required>
           <el-select v-model="matForm.category" style="width: 100%">
@@ -130,6 +138,7 @@ export default {
     return {
       cluster: { running: false, phase: 'IDLE', processed: 0, total: 0, groups: 0 },
       clusterCandidates: [],
+      simLoading: false, simMatches: [],
 custCols: [
         { prop: 'customerCode', label: '编码', width: 100 },
         { prop: 'customerName', label: '规范全称', minWidth: 220 },
@@ -152,6 +161,26 @@ custCols: [
     this.loadProjects()
   },
   methods: {
+    async aiSimMatch() {
+      // AGT-06：录入端前置查重（当前列表为样本；全量查重走 AI 查重聚类）
+      if (!this.matForm.materialName || this.matForm.materialName.length < 2) {
+        this.$message.warning('先输入物料名称')
+        return
+      }
+      this.simLoading = true
+      this.$http.post('/ai/material-match', {
+        name: this.matForm.materialName, spec: this.matForm.spec || ''
+      }).then(body => {
+        this.simLoading = false
+        if (body.data.status === 'SUCCESS') {
+          const d = body.data.data || {}
+          try { this.simMatches = JSON.parse(d.text).matches || [] } catch (e) { this.simMatches = d.matches || [] }
+          if (!this.simMatches.length) this.$message.success('未发现相似物料，可安全新建')
+        } else {
+          this.$message.warning('AI 匹配降级：' + (body.data.reason || '引擎不可用'))
+        }
+      }).catch(showError)
+    },
     parseNames(json) {
       try { return JSON.parse(json).join(' ｜ ') } catch (e) { return json }
     },

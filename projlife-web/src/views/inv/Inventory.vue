@@ -42,6 +42,17 @@
         <div class="pl-toolbar" style="margin-top: 8px">
           <el-button v-permission="'inv:count:manage'" size="mini" :disabled="!countId" @click="startCount">开始盘点</el-button>
           <el-button v-permission="'inv:count:manage'" size="mini" type="warning" :disabled="!countId" @click="reviewCount">复核生成差异单</el-button>
+          <el-button v-permission="'inv:count:manage'" size="mini" icon="el-icon-cpu" :loading="attrLoading"
+                     :disabled="!countId || !countLines.length" @click="aiAttrib">AI 差异归因</el-button>
+        </div>
+        <el-descriptions v-if="attribResult" :column="1" size="small" border style="margin-top:10px" title="AI 差异归因（假设供参考，处置需人工确认）">
+          <el-descriptions-item v-for="(l, i) in attribResult.lines || []" :key="i"
+                                :label="(l.material || '').slice(0, 14)">
+            {{ l.hypothesis }} → {{ l.action }} <el-tag size="mini">{{ l.confidence }}</el-tag>
+          </el-descriptions-item>
+        </el-descriptions>
+          <el-button v-permission="'inv:count:manage'" size="mini" icon="el-icon-cpu" :loading="attrLoading"
+                     :disabled="!countId || !countLines.length" @click="aiAttrib">AI 差异归因</el-button>
         </div>
       </el-tab-pane>
 
@@ -170,6 +181,7 @@ export default {
   name: 'InventoryCenter',
   data() {
     return {
+      attrLoading: false, attribResult: null,
       tab: 'txn',
       causes: CAUSES, methods: METHODS, responsibilities: RESPONSIBILITIES,
       txnDialog: false, txnForm: { txnType: 'IN_PURCHASE' },
@@ -186,6 +198,25 @@ export default {
     this.loadSlow()
   },
   methods: {
+    async aiAttrib() {
+      // AGT-10：差异行（账面/实盘/差异）→ AI 归因（L2-6）
+      const rows = (this.countLines || []).filter(r => r.diffQty !== null && Number(r.diffQty) !== 0)
+      if (!rows.length) {
+        this.$message.warning('当前盘点单无差异行')
+        return
+      }
+      this.attrLoading = true
+      this.$http.post('/ai/count-attrib', {
+        lines: rows.map(r => ({ materialId: r.materialId, bookQty: r.bookQty, actualQty: r.actualQty, diff: r.diffQty }))
+      }).then(body => {
+        this.attrLoading = false
+        if (body.data.status === 'SUCCESS') {
+          try { this.attribResult = JSON.parse(body.data.data.text) } catch (e) { this.attribResult = body.data.data }
+        } else {
+          this.$message.warning('AI 归因降级：' + (body.data.reason || '引擎不可用'))
+        }
+      }).catch(showError)
+    },
     submitTxn() {
       http.post('/inv/transactions', this.txnForm).then(body => {
         const d = body.data || {}

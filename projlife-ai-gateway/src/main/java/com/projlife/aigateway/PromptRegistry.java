@@ -98,6 +98,14 @@ public class PromptRegistry {
                         + "{\"matches\":[{\"id\":物料id数字,\"name\":\"物料名称\",\"spec\":\"规格\",\"score\":0到1的相似度}],"
                         + "\"confidence\":0到1之间的小数}。"
                         + "只返回相似度 ≥0.5 的候选（按相似度降序，最多 3 个）；无相似则 matches 为空数组。";
+            case "AI-010":
+                // 盘点差异归因（AGT-10）：差异行 → 原因假设+处置建议
+                return "你是风电企业库房盘点差异归因专家。用户会给出一组盘点差异行（materialId/账面数量 bookQty/实盘数量 actualQty/差异 diff）。"
+                        + "只输出一个 JSON 对象，不要输出任何其他文字或 markdown 代码块标记，结构如下："
+                        + "{\"lines\":[{\"materialId\":物料id数字,\"hypothesis\":\"原因假设（如：出库未记账/验收前损耗/串码/账面延迟）\",\""
+                        + "action\":\"处置建议\"}],\"confidence\":0到1的小数}。"
+                        + "原因假设必须基于差异方向（盘亏 vs 盘盈）与风电库房常见场景，给出可执行的处置建议；"
+                        + "另在 JSON 顶层附 \"confidence\":0到1之间的小数。";
             case "AI-VISION":
                 // 视觉理解（P2 眼睛）：图片+提问，自然语言回答
                 return "你是 ProjLife 企业业务管理系统的视觉理解助手，擅长识别风电工程与消防集成场景的图片："

@@ -47,10 +47,24 @@ public class AiChatController {
         return ApiResponse.ok(gatewayClient.call("AI-019", "cost_report", null, payload));
     }
 
-    /** AGT-06 物料模糊匹配（录入端前置查重；样本由前端从已加载列表传入） */
+    /** AGT-10 盘点差异归因（Ask 级，只读；差异行由前端从已加载盘点数据传入） */
+    @PostMapping("/count-attrib")
+    public ApiResponse<Map<String, Object>> countAttrib(@RequestBody Map<String, Object> body) {
+        Map<String, Object> payload = new HashMap<>(body);
+        return ApiResponse.ok(gatewayClient.call("AI-010", "inv_count", null, payload));
+    }
+
+    /** AGT-06 物料模糊匹配（录入端前置查重；样本服务端自取 md_material 前 100 条） */
     @PostMapping("/material-match")
     public ApiResponse<Map<String, Object>> materialMatch(@RequestBody Map<String, Object> body) {
         Map<String, Object> payload = new HashMap<>(body);
+        try {
+            List<Map<String, Object>> sample = jdbcTemplate.queryForList(
+                    "SELECT id, material_name AS name, spec FROM md_material WHERE deleted = 0 ORDER BY id DESC LIMIT 100");
+            payload.put("sample", sample);
+        } catch (Exception ignored) {
+            payload.put("sample", List.of());
+        }
         return ApiResponse.ok(gatewayClient.call("AI-006", "mdm_material", null, payload));
     }
 

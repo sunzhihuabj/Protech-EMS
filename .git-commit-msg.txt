@@ -1,9 +1,6 @@
-第四批 L3 平台级 + AGT UI 接线完成（按 HERMES-DEEP-RESEARCH-PLAN.md）：
-L3-4 fallback 供应商链——hermes config.yaml fallback_providers 配置（LM Studio 主 → NVIDIA z-ai/glm-5.3-flash 云备，限流/5xx/连接错误自动切换，fallback list 实证链在位）；
-L3-3 MOA 交叉验证——AI-001 合同风险双模型复核（面板 crossCheck 开关 + crossModel e4b，引擎 modelOverride 全参，双结论并陈 crossCheck.{model,risks,summary,tokens}，主结论不受影响）；实测：分支触发/超时保护/错误隔离全部正确——e4b 跨模型切换 LM Studio 首载超 180s 为运维约束（面板可调/默认关闭）；
-AGT-15 纪要解析 UI——MeetingMinutes"AI 解析原文"面板（粘贴原文→/ai/parse-minutes→结论/决策/行动项结构化展示）；实测提取 owner=采购部王强/deadline=本周五 零编造 conf=1.0；
-AGT-19 报表解读——CostCenter"AI 解读"按钮（summary+超支预警→AI-019 三句话：趋势/异常/建议，数字与报表 100% 一致）；
-AGT-06 物料模糊匹配——AI-006 契约 + /ai/material-match 代理（录入端前置查重，TOP3 相似候选）；
-AI-013 泄露修复——任务编号移出查询构造（ai_call_log 已承担审计，实测自由文本无泄露）；
-对话页三通道（通用/知识/数据）+ proxy 三端点（parse-minutes/explain-report/material-match）；
+第五批 L2-6 余点落地（按 HERMES-DEEP-RESEARCH-PLAN.md）：
+AGT-10 盘点差异归因——AI-010 契约（差异方向驱动假设：盘亏=出库未记账/盘盈=串码验收损耗，可执行处置建议）+ /ai/count-attrib 代理 + Inventory 盘点 tab"AI 差异归因"按钮 + 归因结果展示；实测：盘亏行 conf 0.8/盘盈行 conf 0.7 方向正确；
+AGT-06 物料模糊匹配 UI——MdmConsole 新建物料对话框"AI 相似候选"按钮（/ai/material-match，样本服务端自取 md_material 前 100 条）+ 相似候选警示区（疑似一物多码建议复用）；
+AGT-15/AGT-06 代理端点三件套补全（parse-minutes/explain-report/material-match/count-attrib 四端点）；
+AI-010 契约字符串修复（python 批量替换引入的未结束字符串——Edit 工具修复）；
 回归：全反应堆 BUILD SUCCESS + verify-spec PASS + uid-acceptance PASS。
