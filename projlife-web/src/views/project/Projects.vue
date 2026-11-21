@@ -112,7 +112,7 @@
 
     <!-- ECO 列表 -->
     <el-dialog title="ECO 列表" :visible.sync="ecoListDialog" width="720px">
-      <div v-if="ecos.length === 0" class="muted">该项目暂无 ECO</div>
+      <pt-empty v-if="ecos.length === 0" type="no-data" label="ECO 变更单" description="该项目暂无 ECO 变更记录" />
       <el-table v-else :data="ecos" size="mini">
         <el-table-column prop="ecoNo" label="ECN" width="140" />
         <el-table-column prop="changeReason" label="原因" min-width="160" show-overflow-tooltip />
@@ -131,11 +131,11 @@
 
 <script>
 import { showError } from '@/api/request'
-import { PtTable, PtStatusTag } from '@/components/pt'
+import { PtTable, PtStatusTag, PtEmpty } from '@/components/pt'
 
 export default {
   name: 'ProjectsPage',
-  components: { PtTable, PtStatusTag },
+  components: { PtTable, PtStatusTag, PtEmpty },
   data() {
     return {
 columns: [

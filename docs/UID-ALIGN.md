@@ -142,3 +142,11 @@ R16 下批候选清掉 3 组功能 + 审核识别的审计遗留三项，详见 
 - **P1-3.3 上帝页拆分（三个 30KB+ 单文件 → 12 个异步子组件）**：EngPortal（5 tab）/MdmConsole（3 tab）/Inventory（4 tab）各自拆为 portal//console//inventory/ 子组件目录——业务逻辑逐行原样迁移（零改动），子组件自包含自行加载数据；父框架 = tabs 骨架 + 异步组件注册 + keep-alive + v-if 挂载（首访才加载 chunk）；跨 tab 数据通知走事件；主文件 113KB → 4.96KB，EngPortal chunk 37.65KB → 1.71KB
 - **P2-2 PtFilterBar 宽度弹性化**：三处固定 width → min-width + flex（不单独立项，随拆分顺带）
 - 详见 docs/SPRINT-R23.md（含拆分纪律与余项清单）
+
+## 十五、R24 · P2 收尾（2026-11-21，codebuddy 意见书 P2 全清，SPRINT-R24）
+
+- **P2-3 空态/加载态补齐**：Projects ECO 弹窗文字空态→PtEmpty（蓝图风）；Workbench 通知卡 v-loading 空 div→3 行 shimmer 骨架
+- **P2-1 主包优化（架构对账后安全方案）**：element-ui（885KB）拆独立 chunk——主包 index.js 1,026KB→141KB（-86%）；按需引入与 L0 element-neutral 令牌编译架构冲突（52 页全量 el-* + $message JS API），**不做**，单列技术债；vite manualChunks 方案落地（缓存分离收益）
+- **P2-4 t13 高对比走查**：data-contrast="high" 变量重映射通用生效全部 14 主题；t13 亮态侧栏离线计算（ink 14.86:1/ink-2 8.7:1/hover 13.5:1/active 13.06:1）常规模式已超 7:1 高对比阈值，**缺口实证不存在**；菜单图标 1.99:1 装饰豁免（UID-01 §一.4）
+- **L2-6 余点对账收口**：AGT-04（三重查重+命名规则=确定性）/05（13 规则+ECN 闭环）/17（AI 解读+知识通道）/20（AI-002 智能填单闭环）已有实现映射记录；computer-use 驱动待装（装后解锁动手档 computer_use 工具集）
+- 详见 docs/SPRINT-R24.md（含 t13 侧栏对比度离线计算表与 P2-1 架构对账）

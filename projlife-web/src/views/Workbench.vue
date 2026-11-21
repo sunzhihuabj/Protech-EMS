@@ -79,7 +79,9 @@
             <span class="wb-notif-title">{{ n.title }}</span>
             <span class="wb-notif-time">{{ shortTime(n.createdAt) }}</span>
           </div>
-          <div v-loading="notifLoading" class="wb-notif-loading"></div>
+          <template v-if="notifLoading">
+            <div v-for="i in 3" :key="'sk'+i" class="wb-notif-skel"></div>
+          </template>
         </el-card>
 
         <el-card shadow="never" class="wb-card">
@@ -323,4 +325,9 @@ export default {
   border-color: var(--pri-300); box-shadow: var(--elev-1);
   transform: translateY(-1px); color: var(--pri-text);
 }
+
+.wb-notif-skel { height: 28px; margin: 6px 0; border-radius: 4px;
+  background: linear-gradient(90deg, var(--surface-2, #eef1f6) 25%, var(--surface-3, #f8fafc) 50%, var(--surface-2, #eef1f6) 75%);
+  background-size: 200% 100%; animation: wb-shimmer 1.4s infinite; }
+@keyframes wb-shimmer { 0% { background-position: 200% 0 } 100% { background-position: -200% 0 } }
 </style>

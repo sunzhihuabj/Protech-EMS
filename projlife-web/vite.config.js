@@ -18,6 +18,16 @@ export default defineConfig({
     }
   },
   build: {
+    rollupOptions: {
+      output: {
+        // R24 P2-1 安全方案：element-ui 独立 chunk（缓存分离，主包变更不再拉全量 vendor 重下）
+        // 按需引入（babel-plugin-component/unplugin）与 L0 element-neutral 令牌编译架构冲突，
+        // 52 页全量 el-* 模板 + $message/$confirm JS API 混用下收益为负，单列技术债不做
+        manualChunks: {
+          'element-ui': ['element-ui']
+        }
+      }
+    },
     outDir: 'dist',
     chunkSizeWarningLimit: 1200
   }
