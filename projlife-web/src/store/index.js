@@ -5,7 +5,7 @@ import Vue from 'vue'
 import Vuex from 'vuex'
 import router from '@/router'
 import http from '@/api/request'
-import { applyTheme, resetLocalTheme } from '@/theme/theme'
+import { applyTheme, resetLocalTheme, applyMode, applyDensity } from '@/theme/theme'
 
 Vue.use(Vuex)
 
@@ -56,16 +56,40 @@ export default new Vuex.Store({
       const body = await http.get('/auth/me')
       commit('SET_ME', body.data)
       // 有效主题 = 个人偏好 → 系统默认（03 册 §6A.1 覆盖规则）
-      const effective = (state.user && state.user.themeCode) || state.defaultTheme
-      applyTheme(effective, false)
+      const raw = (state.user && state.user.themeCode) || state.defaultTheme
+      // R21 P0-2.3：JSON 三元 → 主题+明暗+密度逐项恢复（保存值优先于主题随动建议）
+      if (raw && raw.startsWith('{')) {
+        try {
+          const pref = JSON.parse(raw)
+          applyTheme(pref.theme, false)
+          if (pref.mode) applyMode(pref.mode)
+          if (pref.density) applyDensity(pref.density)
+        } catch (e) { /* 损坏偏好回落默认 */ }
+      } else {
+        const effective = raw || state.defaultTheme
+        applyTheme(effective, false)
+      }
       try {
         const unread = await http.get('/notifications/summary')
         commit('SET_UNREAD', (unread.data && unread.data.unread) || 0)
       } catch (e) { /* 未读数失败不阻塞 */ }
       return body.data
     },
-    async saveTheme({ dispatch }, themeCode) {
-      await http.put('/auth/me/theme', { themeCode: themeCode || '' })
+    async saveTheme({ dispatch }, pref) {
+      // R21 P0-2.3：pref = 纯主题键（旧口径）或 { themeCode, mode, density } 三元 → JSON 持久化（多端一致）
+      let themeCode = pref || ''
+      if (pref && typeof pref === 'object') {
+        const t = pref.themeCode || ''
+        themeCode = t
+        if (t) {
+          themeCode = JSON.stringify({
+            theme: t,
+            mode: pref.mode || 'light',
+            density: pref.density || 'default'
+          })
+        }
+      }
+      await http.put('/auth/me/theme', { themeCode })
       await dispatch('fetchMe')
     },
     resetTheme({ state, dispatch }) {

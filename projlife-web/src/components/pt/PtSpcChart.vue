@@ -28,6 +28,7 @@
 </template>
 
 <script>
+import { fmtShort } from '@/utils/format'
 export default {
   name: 'PtSpcChart',
   props: {
@@ -75,7 +76,7 @@ export default {
     polyPoints() { return this.points.map(p => p.x + ',' + p.y).join(' ') },
     xLabels() {
       return this.data.filter((_, i) => i % Math.max(1, Math.ceil(this.data.length / 8)) === 0)
-        .map((d, j) => ({ x: this.pad + j * 10 * Math.max(1, Math.ceil(this.data.length / 8)), text: String(d.sampleTime || '').slice(5, 16) }))
+        .map((d, j) => ({ x: this.pad + j * 10 * Math.max(1, Math.ceil(this.data.length / 8)), text: fmtShort(d.sampleTime) }))
     }
   }
 }

@@ -76,6 +76,7 @@
 </template>
 
 <script>
+import { fmtShort } from '@/utils/format'
 import http from '@/api/request'
 
 const GANTT_PX_PER_MIN = 0.4
@@ -131,7 +132,7 @@ detailCols: [
     durText(d) {
       const s = this.dragging && this.dragging.id === d.id
         ? this.minutesToTime(this.dragStartMin + this.dragDeltaMin) : d.plannedStart
-      return String(s).slice(5, 16)
+      return fmtShort(s)
     },
     startDrag(d, e) {
       this.dragging = d

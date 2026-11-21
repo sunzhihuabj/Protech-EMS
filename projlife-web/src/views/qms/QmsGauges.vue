@@ -123,7 +123,7 @@ export default {
 </script>
 
 <style scoped>
-.overdue { color: var(--danger, #f56c6c); font-weight: 600; }
+.overdue { color: var(--danger); font-weight: 600; }
 .overdue-tip { margin-left: 4px; }
 .muted { color: var(--ink-3); font-size: 12px; }
 </style>

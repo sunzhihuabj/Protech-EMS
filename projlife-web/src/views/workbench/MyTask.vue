@@ -107,6 +107,6 @@ export default {
 
 <style scoped>
 .muted { color: var(--ink-3); font-size: 12px; }
-.delay { color: var(--danger, #f56c6c); font-size: 12px; }
+.delay { color: var(--danger); font-size: 12px; }
 .load-toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
 </style>

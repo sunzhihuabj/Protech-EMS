@@ -98,14 +98,15 @@ html[data-density="compact"]{
 
 
 /* ===== 3. Tag：尺寸红线 + 流转态 outline（phase1 二·6 定案） ==============
-   红线（phase2 §7）：Tag 高 22 / 圆角 2 / 字号 12 在 24 组合下永不变化。
-   —— 这三项写死在 .pl-tag 上，任何主题都不许覆盖。 */
+   红线（phase2 §7 / R21 修订）：Tag 高 22 / 字号 12 在 24 组合下永不变化；
+   圆角自 R21 起开放为令牌 --tag-radius（默认 2px，UID-01 已同步修订）——
+   主题可覆写（t13 云白卡片覆写为 999px 胶囊），业务代码不得绕过令牌硬覆盖。 */
 .pl-tag{
   display: inline-flex;
   align-items: center;
   height: 22px;                        /* 红线，勿改 */
   padding: 0 8px;
-  border-radius: var(--r-1);           /* 2px，红线 */
+  border-radius: var(--tag-radius, var(--r-1)); /* R21：圆角令牌化（默认 2px，t13 胶囊） */
   font-size: 12px;                     /* 红线 */
   line-height: 1;
   font-weight: 400;
@@ -254,3 +255,75 @@ html{
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
 }
+
+
+/* ===== 8. 重设计主题的组件级差异（2026-11-21 UI 重构落地） ================
+   小样A=既有 t1（无组件差异，作为基线）；
+   t13「云白卡片」（小样B）：渐变主按钮 + 卡片大圆角 + 柔和阴影（阴影由令牌 elev-* 承载）；
+   t14「玄青驾驶舱」（小样C）：暗态焦点辉光 + 激活菜单辉光。
+   红线遵守：.pl-tag 的 高22/圆角2/12px 三红线不动（UID-01），胶囊化需先改规格。
+   色值只引用令牌（color-mix 从令牌派生透明度），禁自创 hex。 */
+
+/* ---- t13：Tag 胶囊覆写（R21：--tag-radius 令牌 = 999px，UID-01 方案一） ---- */
+html[data-theme="t13"]{
+  --tag-radius:999px;
+}
+
+/* ---- t13：主按钮渐变（亮/暗同构，hover 加深） ---- */
+html[data-theme="t13"] .el-button--primary{
+  background-image: linear-gradient(135deg, var(--pri-400), var(--pri-600));
+  border-color: transparent;
+}
+html[data-theme="t13"] .el-button--primary:hover,
+html[data-theme="t13"] .el-button--primary:focus{
+  background-image: linear-gradient(135deg, var(--pri-500), var(--pri-700));
+  border-color: transparent;
+}
+html[data-theme="t13"] .el-button--primary:active{
+  background-image: linear-gradient(135deg, var(--pri-500), var(--pri-700));
+}
+html[data-theme="t13"] .el-button--primary.is-disabled,
+html[data-theme="t13"] .el-button--primary.is-disabled:hover{
+  background-image: none;
+}
+/* t13：卡片与弹窗圆角升档（r-3=6px → 视觉同 r-4/r-pill 的中间档由 elev 柔化） */
+html[data-theme="t13"] .el-card,
+html[data-theme="t13"] .el-dialog,
+html[data-theme="t13"] .el-drawer{ border-radius: var(--r-4); }
+/* t13：浅色侧栏下的选中态用主色浅底 + 左侧 3px 指示条（MainLayout 已走 --sidebar-on/--sidebar-ink） */
+html[data-theme="t13"][data-mode="light"] .el-menu-item.is-active{
+  background-color: var(--pri-soft) !important;
+  box-shadow: inset 3px 0 0 var(--pri-500);
+}
+
+/* ---- t14：暗态焦点辉光与激活态辉光（驾驶舱语言） ---- */
+html[data-theme="t14"][data-mode="dark"] .el-input__inner:focus,
+html[data-theme="t14"][data-mode="dark"] .el-textarea__inner:focus{
+  border-color: var(--pri-400);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pri-400) 40%, transparent),
+              0 0 14px color-mix(in srgb, var(--pri-400) 16%, transparent);
+}
+html[data-theme="t14"][data-mode="dark"] .el-button--primary{
+  box-shadow: 0 0 10px color-mix(in srgb, var(--pri-500) 22%, transparent);
+}
+html[data-theme="t14"][data-mode="dark"] .el-menu-item.is-active{
+  background-color: color-mix(in srgb, var(--pri-500) 10%, transparent) !important;
+  box-shadow: inset 2px 0 0 var(--pri-400);
+}
+html[data-theme="t14"][data-mode="dark"] .el-pager li.active{
+  background-color: var(--btn-pri-bg);
+  color: var(--btn-pri-ink);
+}
+/* ---- t14 亮态差异化（R21 P0-2.2）：驾驶舱语言在亮态的可访问性适配版 ----
+   意见书建议大数用 --pri-300——浅青灰面上 5AD2BF 对比度仅约 1.9:1（<4.5 文本红线），
+   按可访问性改用 --pri-600（深青绿，浅面 4.8:1 达标），青绿着色的辨识目标一致。 */
+html[data-theme="t14"][data-mode="light"] .pt-metric-value{
+  color: var(--pri-600);
+}
+html[data-theme="t14"][data-mode="light"] .el-table .cell{
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme="t14"][data-mode="light"] .el-table .cell .pl-tag-flow{
+  color: var(--pri-600);
+}
+

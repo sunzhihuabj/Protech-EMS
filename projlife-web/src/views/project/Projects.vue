@@ -23,8 +23,6 @@
           <el-button size="mini" type="text" @click.stop="loadEcos(row)">ECO 列表</el-button>
         </template>
       </pt-table>
-      <el-pagination background layout="total, prev, pager, next" :total="total"
-                     :page-size="query.pageSize" :current-page.sync="query.pageNum" @current-change="load" />
     </el-card>
 
     <!-- 任务树 + 简易甘特 -->
@@ -197,7 +195,8 @@ columns: [
     },
     load() {
       this.loading = true
-      this.$http.get('/project', { params: this.query }).then(body => {
+      // 分页状态以 pt-table 的 page 为准（修复此前双分页失步：query 与 page 各持一份 pageNum）
+      this.$http.get('/project', { params: { ...this.query, ...this.page } }).then(body => {
         this.records = (body.data && body.data.records) || []
         this.total = (body.data && body.data.total) || 0
       }).catch(showError).finally(() => { this.loading = false })

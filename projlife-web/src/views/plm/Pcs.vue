@@ -310,5 +310,5 @@ export default {
 .spacer { flex: 1; }
 .route-head { margin: 8px 0; font-weight: 600; }
 .steps-head { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 8px; }
-.danger-text { color: var(--danger, #f56c6c); }
+.danger-text { color: var(--danger); }
 </style>

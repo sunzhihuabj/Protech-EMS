@@ -83,14 +83,14 @@
             <div v-if="!related.invoices.length" class="muted">未创建</div>
             <div v-for="i in related.invoices" :key="'i'+i.id" class="rel-row">
               <span>{{ i.invoiceNo }}</span><span>{{ i.invoiceType }}</span>
-              <span class="muted">¥{{ i.amount }} · {{ i.status }}</span>
+              <span class="muted">{{ fmtMoney(i.amount) }} · {{ i.status }}</span>
             </div>
           </div>
           <div class="rel-group"><b class="rel-title">收款计划（{{ related.paymentPlans.length }}）</b>
             <div v-if="!related.paymentPlans.length" class="muted">未创建</div>
             <div v-for="pl in related.paymentPlans" :key="'pl'+pl.id" class="rel-row">
               <span>{{ pl.phaseName }}</span><span>{{ pl.percentage }}%</span>
-              <span class="muted">¥{{ pl.amount }} · 计划 {{ pl.planDate }} · {{ pl.status }}</span>
+              <span class="muted">{{ fmtMoney(pl.amount) }} · 计划 {{ fmtDateTime(pl.planDate) }} · {{ pl.status }}</span>
             </div>
           </div>
         </el-card>
@@ -107,7 +107,7 @@
             <b class="rel-title">开票确认</b>
             <div v-if="!related.invoices.some(i => i.status === 'PENDING')" class="muted">无待确认开票</div>
             <div v-for="i in related.invoices.filter(x => x.status === 'PENDING')" :key="'cfm'+i.id" class="rel-row">
-              <span>{{ i.invoiceNo }}</span><span class="muted">¥{{ i.amount }}</span>
+              <span>{{ i.invoiceNo }}</span><span class="muted">{{ fmtMoney(i.amount) }}</span>
               <el-button v-permission="'contract:invoice:confirm'" size="mini" type="text" class="fin-act" @click="confirmInvoice(i)">确认开票</el-button>
             </div>
           </div>
@@ -118,7 +118,7 @@
             <div v-for="d in dispatches" :key="'dp'+d.id" class="rel-row">
               <span>接收人 #{{ d.receiverId }}</span>
               <span class="muted" :title="d.dispatchContent">{{ (d.dispatchContent || '').slice(0, 14) }}</span>
-              <span class="muted">{{ d.sentAt }}</span>
+              <span class="muted">{{ fmtDateTime(d.sentAt) }}</span>
               <span v-if="d.readAt" class="read-ok">已读</span>
               <el-button v-else size="mini" type="text" class="fin-act" @click="confirmRead(d)">确认已读</el-button>
             </div>
@@ -274,6 +274,7 @@
 <script>
 import { PtStatusTag, PtFormSection, PtBlockAlert } from '@/components/pt'
 import { showError } from '@/api/request'
+import { fmtMoney, fmtDateTime } from '@/utils/format'
 
 export default {
   name: 'ContractDetail',
@@ -313,6 +314,8 @@ export default {
   },
   mounted() { this.load() },
   methods: {
+    fmtMoney,
+    fmtDateTime,
     load() {
       this.$http.get(`/contract/${this.id}`).then(body => { this.c = body.data }).catch(showError)
       // SPRINT-PRJ2：R8 审批流真实实例（CONTRACT_REVIEW by target）+ 节点
@@ -478,5 +481,5 @@ export default {
 .fin-act:hover { color: var(--pri-700, #155E6C); }
 .rel-title { font-size: 13px; color: var(--ink-2); display: block; margin-bottom: 4px; }
 .rel-row { display: flex; gap: 8px; align-items: center; font-size: 12px; padding: 2px 0; }
-.read-ok { color: var(--success, #67c23a); font-size: 12px; }
+.read-ok { color: var(--ok); font-size: 12px; }
 </style>

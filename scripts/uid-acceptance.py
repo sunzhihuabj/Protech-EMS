@@ -56,7 +56,8 @@ for theme in tokens['themes']:
             if r < minimum:
                 bad += 1
                 fail.append(f"对比度 {theme['key']}/{mode} [{kind}] {fg} on {bg} = {r:.2f} < {minimum}")
-ok.append(f'验收 8 对比度：12 主题 × 2 模式 × {len(PAIRS)} 对 = {12 * 2 * len(PAIRS)} 项，不达标 {bad}')
+ok.append(f'验收 8 对比度：{len(tokens["themes"])} 主题 × 2 模式 × {len(PAIRS)} 对 = '
+          f'{len(tokens["themes"]) * 2 * len(PAIRS)} 项，不达标 {bad}')
 
 # ---------- 验收 1：路由命名一致性（UID-05 §二 域前缀白名单） ----------
 router_src = (WEB / 'src' / 'router' / 'index.js').read_text(encoding='utf-8')
@@ -97,6 +98,40 @@ ok.append(f'验收 13 灯可访问名：{sum(1 for f in vue_files if "<pt-light"
           f'疑似无状态词 {len(light_bad)}' + (f' → {light_bad}' if light_bad else ''))
 if light_bad:
     fail.append('灯可访问名缺失：' + '; '.join(light_bad))
+
+# ---------- 验收 14（R21 新增）：Tag 圆角令牌化（UID-01 方案一修订同步） ----------
+comp_css = (WEB / 'src' / 'theme' / 'protech-components.css').read_text(encoding='utf-8')
+theme_css = (WEB / 'src' / 'theme' / 'protech-theme.css').read_text(encoding='utf-8')
+tag_bad = []
+if 'border-radius: var(--tag-radius' not in comp_css:
+    tag_bad.append('.pl-tag 未引用 --tag-radius 令牌')
+if '--tag-radius:2px' not in theme_css:
+    tag_bad.append('根令牌缺 --tag-radius:2px（UID-01 默认口径）')
+if 'html[data-theme="t13"]' not in comp_css or '--tag-radius:999px' not in comp_css:
+    tag_bad.append('t13 胶囊覆写缺失（--tag-radius:999px）')
+# 业务层硬覆盖扫描：views/ 内对 pl-tag 的 radius 覆盖（规范↔实现漂移防线）
+hard_override = []
+for f in vue_files:
+    src = f.read_text(encoding='utf-8')
+    for m in re.finditer(r'\.pl-tag[^{]*\{[^}]*border-radius\s*:\s*(?!var\()', src):
+        hard_override.append(f"{f.relative_to(WEB)}")
+if hard_override:
+    tag_bad.append('业务层硬覆盖 radius：' + '; '.join(hard_override))
+ok.append(f'验收 14 Tag 圆角令牌化：.pl-tag 走 --tag-radius（默认 2px，t13 胶囊），硬覆盖 {len(hard_override)} 处'
+          + (f' → {tag_bad}' if tag_bad else ''))
+if tag_bad:
+    fail.append('Tag 圆角令牌化违规：' + '; '.join(tag_bad))
+
+# ---------- 验收 15（R21 新增）：日期格式防回潮（fmtShort/fmtDateTime 全站统一） ----------
+fmt_bad = []
+for f in vue_files:
+    src = f.read_text(encoding='utf-8')
+    for m in re.finditer(r'toLocaleString\(\)|\.slice\(5,\s*16\)', src):
+        fmt_bad.append(f"{f.relative_to(WEB)}:{src[:m.start()].count(chr(10)) + 1}")
+ok.append(f'验收 15 日期格式：toLocaleString/裸 slice(5,16) 回潮 {len(fmt_bad)} 处'
+          + (f' → {fmt_bad}' if fmt_bad else ''))
+if fmt_bad:
+    fail.append('日期格式回潮：' + '; '.join(fmt_bad))
 
 # ---------- 输出 ----------
 print('=' * 64)

@@ -120,3 +120,13 @@ R16 下批候选清掉 3 组功能 + 审核识别的审计遗留三项，详见 
 - **下批候选**：其余按 ID 直查端点（opportunity/farm/mdm 等 10 处）分批套用 DataScopeGuard；prj_member 有数据后 PROJECT 档收严；30 僵尸权限码清退
 
 > 每轮记录：docs/SPRINT-UID-R1/R2/R3/R4/R15/R16/R17/R18/R19/R20.md + docs/SPRINT-SEC3.md（本文件为总对账）；变更控制按 UID-00 §八（L2 级改动已同步 UID-01/04 引用）。
+
+## 十二、R21 · UI 重构验收整改（2026-11-21，codebuddy 意见书 P0 全清 + P1-3.1，SPRINT-R21）
+
+- **t13 云白卡片 / t14 玄青驾驶舱**两套重设计方向落为正式主题（tokens.json +232 行，对比度 140 项自动验证全过）；主题建议密度随动（B=舒适/C=紧凑）+ **t14 暗色模式随动**（THEME_MODE 机制）
+- **P0-2.1 Tag 圆角令牌化（UID-01 方案一修订）**：--tag-radius 令牌（默认 2px/t13 胶囊 999px），.pl-tag 引用令牌，业务层硬覆盖扫描纳入验收 14；UID-01 §规格表已同步修订
+- **P0-2.2 t14 亮态差异化**：大数/数字列青绿着色（可访问性适配：pri-300→pri-600，浅面 4.8:1 达标，偏离已记录）
+- **P0-2.3 偏好多端漫游**：theme_code 扩列 VARCHAR(120)（V33）存三元 JSON {theme,mode,density}（历史纯键向后兼容）；ThemeReq 放宽+AuthService 白名单校验；store.saveTheme 三元序列化；fetchMe 逐项恢复（保存值优先于随动建议）；Appearance setMode/setDensity 此前不落服务端的病灶修复
+- **P1-3.1 formatter 扫尾**：Workbench/Aps/PtSpcChart 三处 slice(5,16) → fmtShort 统一；**验收 15** 防回潮机械断言入 uid-acceptance.py
+- **验收脚本扩容**：验收 14（Tag 令牌化）/验收 15（格式回潮）新增；验收 8 计数动态化（14 主题）；全量 PASS
+- 详见 docs/SPRINT-R21.md（含可访问性偏离记录与 .m2 同步排障）

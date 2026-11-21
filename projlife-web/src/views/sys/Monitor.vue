@@ -228,6 +228,6 @@ export default {
 .health-item { display: flex; align-items: center; gap: 8px; }
 .health-label { font-size: 12px; color: var(--ink-2); }
 .muted { color: var(--ink-3); font-size: 12px; }
-.danger-text { color: var(--danger, #f56c6c); font-size: 12px; }
+.danger-text { color: var(--danger); font-size: 12px; }
 .json-pre { background: var(--surface-2, #f7f7f9); border: 1px solid var(--line); border-radius: var(--r-2, 4px); padding: 10px; font-size: 12px; max-height: 320px; overflow: auto; font-family: var(--mono); }
 </style>

@@ -195,14 +195,25 @@ public class AuthService {
         log.info("密码修改成功 userId={}", userId);
     }
 
-    /** 个人主题持久化（03 册 §6A.1：覆盖系统默认；空=清除个人偏好跟随系统默认） */
+    /** 个人主题持久化（03 册 §6A.1：覆盖系统默认；空=清除个人偏好跟随系统默认）。
+     *  R21 P0-2.3：偏好白名单校验——纯键 t1-t14 或 JSON 三元 {"theme","mode","density"}（防任意串入库）。 */
+    private static final java.util.regex.Pattern PLAIN_THEME =
+            java.util.regex.Pattern.compile("^$|^t(1[0-4]|[1-9])$");
+    private static final java.util.regex.Pattern PREF_JSON = java.util.regex.Pattern.compile(
+            "^\\{\"theme\":\"t(1[0-4]|[1-9])\"(,\"mode\":\"(light|dark|system)\")?"
+                    + "(,\"density\":\"(default|comfortable|compact)\")?\\}$");
+
     @Transactional
     public void saveTheme(Long userId, ThemeReq req) {
         SysUser user = userMapper.selectById(userId);
         if (user == null) {
             throw BizException.notFound("用户不存在");
         }
-        user.setThemeCode(req.themeCode == null || req.themeCode.isEmpty() ? null : req.themeCode);
+        String pref = req.themeCode == null ? "" : req.themeCode.trim();
+        if (!pref.isEmpty() && !PLAIN_THEME.matcher(pref).matches() && !PREF_JSON.matcher(pref).matches()) {
+            throw com.projlife.common.exception.BizException.badRequest("偏好格式非法（纯主题键或偏好 JSON）");
+        }
+        user.setThemeCode(pref.isEmpty() ? null : pref);
         userMapper.updateById(user);
         orgUserDetailsService.evict(userId);
     }

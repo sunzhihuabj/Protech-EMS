@@ -92,7 +92,10 @@
     { key: 't9',  name: '阳极紫', grade: '推荐', order: 6,  hue: 278, hueActual: 277.7, hueUsable: true,  chroma: 45.7, accent: null,      p200: '#C6B6D0', p300: '#AC93BA', p500: '#6A3E84', p600: '#5B3572', p800: '#3B234A', ds: '#1F1D20' },
     { key: 't10', name: '锰紫',   grade: '推荐', order: 7,  hue: 324, hueActual: 323.4, hueUsable: true,  chroma: 40.5, accent: null,      p200: '#D0B2C4', p300: '#B98EA8', p500: '#823564', p600: '#702E56', p800: '#491E38', ds: '#201D1F' },
     { key: 't11', name: '钨钢',   grade: '实验', order: 10, hue: 0,   hueActual: 0,   hueUsable: false, chroma: 0,    accent: null,      p200: '#ADADAD', p300: '#858585', p500: '#262626', p600: '#212121', p800: '#151515', ds: '#201D1D' },
-    { key: 't12', name: '铁锈红', grade: '实验', order: 8,  hue: 20,  hueActual: 19.8,  hueUsable: true,  chroma: 42.2, accent: null,      p200: '#D9BEB1', p300: '#C79F8C', p500: '#9B5431', p600: '#85482A', p800: '#572F1B', ds: '#201E1D' }
+    { key: 't12', name: '铁锈红', grade: '实验', order: 8,  hue: 20,  hueActual: 19.8,  hueUsable: true,  chroma: 42.2, accent: null,      p200: '#D9BEB1', p300: '#C79F8C', p500: '#9B5431', p600: '#85482A', p800: '#572F1B', ds: '#201E1D' },
+   /* UI 重设计三方向落地（2026-11-21）：小样A=既有 t1 深岩青；以下两套为小样 B/C 的正式令牌 */
+   { key: 't13', name: '云白卡片',   grade: '推荐', order: 12, hue: 231, hueActual: 231,   hueUsable: true,  chroma: 34.0, accent: null,      p200: '#BEC9F8', p300: '#9AA8F5', p500: '#5468E7', p600: '#4453C9', p800: '#26308A', ds: '#1D1E21' },
+   { key: 't14', name: '玄青驾驶舱', grade: '推荐', order: 13, hue: 168, hueActual: 168,   hueUsable: true,  chroma: 38.0, accent: null,      p200: '#93DFD0', p300: '#5AD2BF', p500: '#22B8A2', p600: '#1B9C88', p800: '#072F33', ds: '#151A21' }
   ];
 
   /* ------------------------------------------------ WCAG 相对亮度 / 对比度 */
@@ -429,7 +432,7 @@
 
   /**
    * 切换主题。
-   * @param {string} key 12 个合法 key 之一；非法 key = 空操作（不改状态、不写存储）
+   * @param {string} key 14 个合法 key 之一（t1~t12 基础 + t13 云白/t14 玄青）；非法 key = 空操作（不改状态、不写存储）
    * @param {{defer?: number}} [opts] defer 毫秒；键盘方向键连扫请传 250
    */
   function setTheme(key, opts) {

@@ -92,6 +92,7 @@
 import { PtMetric, PtBoardCard } from '@/components/pt'
 import http from '@/api/request'
 import { showError as showErrorDefault } from '@/api/request'
+import { fmtShort } from '@/utils/format'
 
 const AGENDA = [
   { name: '指标速览', range: '0—3', start: 0 },
@@ -107,7 +108,7 @@ export default {
     return {
       boardCode: this.$route.params.boardCode || 'TOTAL',
       metrics: [], redCards: [], doingCards: [], closedCards: [],
-      dataAsOf: new Date().toLocaleString('zh-CN'),
+      dataAsOf: fmtShort(new Date()),
       closedOpen: false,
       meetingStartedAt: null,
       meetingIndex: 0,

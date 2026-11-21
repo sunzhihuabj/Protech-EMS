@@ -99,6 +99,7 @@
 </template>
 
 <script>
+import { fmtShort } from '@/utils/format'
 import http from '@/api/request'
 
 const SCOPE_LABELS = { SELF: '本人', DEPT: '本部门', DEPT_SUB: '本部门及下级', PROJECT: '项目成员', ALL: '全局' }
@@ -232,8 +233,7 @@ export default {
       return !isNaN(d.getTime()) && d.getTime() < Date.now()
     },
     shortTime(t) {
-      if (!t) return ''
-      return String(t).length >= 16 ? String(t).slice(5, 16) : String(t)
+      return fmtShort(t)
     }
   }
 }
@@ -268,8 +268,8 @@ export default {
 .wb-stat-value { font-size: 26px; font-weight: 600; color: var(--ink); margin: 6px 0 4px; font-variant-numeric: tabular-nums; line-height: 1.2; }
 .wb-stat-target { font-size: 12px; color: var(--ink-4); font-weight: 400; }
 .wb-stat-trend { font-size: 12px; font-weight: 600; margin-left: 8px; }
-.wb-stat-trend.up { color: var(--down-ink, var(--ok)); }
-.wb-stat-trend.down { color: var(--up-ink, var(--danger)); }
+.wb-stat-trend.up { color: var(--down-ink); }
+.wb-stat-trend.down { color: var(--up-ink); }
 .wb-stat-foot { font-family: var(--mono); font-size: 11px; color: var(--ink-4); }
 .wb-stat--empty { display: flex; flex-direction: column; justify-content: center; }
 .wb-stat-empty-text { font-size: 13px; color: var(--ink-4); margin-top: 6px; }

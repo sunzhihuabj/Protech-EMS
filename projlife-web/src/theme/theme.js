@@ -8,7 +8,7 @@
 import tokens from './tokens.json'
 import ProtechTheme from './index'
 
-/** 12 套主题元数据（名称/档位/主色梯度，供外观面板渲染；色值唯一来源 tokens.json） */
+/** 14 套主题元数据（t1~t12 基础 12 套 + t13 云白卡片/t14 玄青驾驶舱两套重设计方向；小样A「深岩」即 t1）。名称/档位/主色梯度，供外观面板渲染；色值唯一来源 tokens.json */
 export const THEMES = tokens.themes.map(t => ({
   key: t.key,
   name: t.name,
@@ -29,10 +29,24 @@ export const DENSITIES = [
   { key: 'compact', name: '紧凑（行高 32）' }
 ]
 
+/** 主题建议密度（重设计 2026-11-21）：B 云白=舒适(44)、C 玄青=紧凑(32)，其余=标准(36)。
+ *  切换主题时随动到建议密度，用户可在外观页再手调；手调结果仍按引擎偏好持久化。 */
+const THEME_DENSITY = { t13: 'comfortable', t14: 'compact' }
+/** 主题建议明暗（重设计 2026-11-21）：C 玄青=暗色优先（小样 C 核心语言），其余不动。 */
+const THEME_MODE = { t14: 'dark' }
+
 /** 兼容旧 API：切换主题（persist 参数保留以兼容调用点，持久化由引擎统一收口） */
 export function applyTheme(themeKey, persist = true) {
   if (ProtechTheme && ProtechTheme.setTheme) {
     ProtechTheme.setTheme(themeKey, { defer: 120 })
+    const suggested = THEME_DENSITY[themeKey]
+    if (suggested && ProtechTheme.setDensity) {
+      ProtechTheme.setDensity(suggested)
+    }
+    const suggestedMode = THEME_MODE[themeKey]
+    if (suggestedMode && ProtechTheme.setMode) {
+      ProtechTheme.setMode(suggestedMode)
+    }
   }
 }
 

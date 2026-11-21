@@ -57,7 +57,8 @@ export default {
       modes: MODES,
       densities: DENSITIES,
       currentMode: 'system',
-      currentDensity: 'standard'
+      currentDensity: 'standard',
+      lastThemeKey: ''
     }
   },
   computed: {
@@ -72,6 +73,7 @@ export default {
     // 从 DOM 读引擎接管后的真实态（防闪脚本 + 引擎收口，不本地猜测）
     try {
       const h = document.documentElement
+      this.lastThemeKey = h.getAttribute('data-theme') || 't1'
       this.currentMode = h.getAttribute('data-mode') || 'light'
       this.currentDensity = h.getAttribute('data-density') || 'standard'
     } catch (e) { /* 缺省 */ }
@@ -80,15 +82,35 @@ export default {
     choose(theme) {
       // 即时生效（无「保存」按钮）+ 服务端持久化（多端一致，FR-SYS-19 R2）
       applyTheme(theme.key)
-      this.$store.dispatch('saveTheme', theme.key).catch(showError)
+      this.lastThemeKey = theme.key
+      this.$store.dispatch('saveTheme', {
+        themeCode: theme.key, mode: this.currentMode, density: this.currentDensity
+      }).catch(showError)
     },
     setMode(mode) {
       applyMode(mode)
       this.currentMode = mode
+      // R21 P0-2.3：明暗随账号漫游（三元 JSON）
+      this.$store.dispatch('saveTheme', {
+        themeCode: this.persistedThemeKey(),
+        mode, density: this.currentDensity
+      }).catch(showError)
     },
     setDensity(density) {
       applyDensity(density)
       this.currentDensity = density
+      this.$store.dispatch('saveTheme', {
+        themeCode: this.persistedThemeKey(),
+        mode: this.currentMode, density
+      }).catch(showError)
+    },
+    persistedThemeKey() {
+      // R21：themeCode 可能是 JSON 三元（mode/density 持久化时取 lastThemeKey 兜底）
+      if (this.lastThemeKey) return this.lastThemeKey
+      const raw = this.$store.state.user && this.$store.state.user.themeCode
+      if (raw && !String(raw).startsWith('{')) return String(raw)
+      // 恢复自 JSON 的会话：从 data-theme 反查当前键
+      return document.documentElement.getAttribute('data-theme') || 't1'
     },
     followDefault() {
       this.$store.dispatch('resetTheme').then(() => {

@@ -231,6 +231,6 @@ export default {
 }
 </script>
 <style scoped>
-.thd-danger { color: var(--danger, #D93025); }
+.thd-danger { color: var(--danger); }
 .thd-danger:hover { color: var(--danger-ink, #B3261E); }
 </style>

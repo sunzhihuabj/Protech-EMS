@@ -142,5 +142,5 @@ export default {
 
 <style scoped>
 .muted { color: var(--ink-3); font-size: 12px; }
-.corrected { color: var(--warning, #e6a23c); font-size: 12px; }
+.corrected { color: var(--warn); font-size: 12px; }
 </style>

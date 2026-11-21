@@ -82,7 +82,7 @@
             <el-table-column label="操作" width="90">
               <template slot-scope="{ row }">
                 <el-button v-if="row.isActive !== 0" v-permission="'project:member:manage'" size="mini" type="text"
-                           style="color:var(--danger,#f56c6c)" @click="removeMember(row)">移除</el-button>
+                           style="color:var(--danger)" @click="removeMember(row)">移除</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -417,15 +417,15 @@ export default {
   width: 220px; flex: none; font-size: 12px; color: var(--ink-2);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 8px;
 }
-.gantt-track { position: relative; flex: 1; height: 26px; background: var(--surface-2, rgba(0,0,0,.03)); border-radius: 4px; }
+.gantt-track { position: relative; flex: 1; height: 26px; background: var(--surface-2); border-radius: 4px; }
 .gantt-bar {
   position: absolute; top: 3px; height: 20px; border-radius: 4px;
-  background: var(--primary, #409eff); opacity: .85; cursor: pointer;
+  background: var(--pri-500); opacity: .85; cursor: pointer;
   display: flex; align-items: center; overflow: hidden;
 }
-.gantt-bar.critical { background: var(--danger, #f56c6c); }
+.gantt-bar.critical { background: var(--danger); }
 .gantt-bar.dragging { opacity: 1; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
 .gantt-bar-text { font-size: 11px; color: #fff; padding: 0 6px; white-space: nowrap; }
-.cpm-yes { color: var(--danger, #f56c6c); font-weight: 600; font-size: 12px; }
+.cpm-yes { color: var(--danger); font-weight: 600; font-size: 12px; }
 .cpm-no { color: var(--ink-3); font-size: 12px; }
 </style>
