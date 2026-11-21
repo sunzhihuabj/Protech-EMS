@@ -65,14 +65,14 @@
 
     <!-- 手动立项 -->
     <el-dialog title="手动立项（FR-PRJ-02）" :visible.sync="dialog" width="560px">
-      <el-form label-width="110px" size="small">
-        <el-form-item label="项目档案" required>
+      <el-form ref="projForm" :model="form" :rules="projRules" label-width="110px" size="small">
+        <el-form-item label="项目档案" prop="mdProjectId" required>
           <el-select v-model="form.mdProjectId" filterable style="width: 100%" placeholder="从项目档案选择（FR-PRJ-03 双号关联）">
             <el-option v-for="p in mdProjects" :key="p.id" :value="p.id" :label="`${p.projectCode} ${p.stdName}`" />
           </el-select>
         </el-form-item>
-        <el-form-item label="项目名称" required><el-input v-model.trim="form.projectName" /></el-form-item>
-        <el-form-item label="项目经理" required>
+        <el-form-item label="项目名称" prop="projectName" required><el-input v-model.trim="form.projectName" /></el-form-item>
+        <el-form-item label="项目经理" prop="managerId" required>
           <el-select v-model="form.managerId" filterable style="width: 100%">
             <el-option v-for="u in users" :key="u.id" :value="u.id" :label="u.realName" />
           </el-select>
@@ -82,7 +82,7 @@
             <el-option v-for="t in templates" :key="t.id" :value="t.id" :label="t.templateName" />
           </el-select>
         </el-form-item>
-        <el-form-item label="计划起止" required>
+        <el-form-item label="计划起止" prop="planStart" required>
           <el-date-picker v-model="form.planStart" type="date" value-format="yyyy-MM-dd" style="width: 48%" />
           <el-date-picker v-model="form.planEnd" type="date" value-format="yyyy-MM-dd" style="width: 48%" />
         </el-form-item>
@@ -155,6 +155,13 @@ columns: [
         { value: 'PAUSED', label: '已暂停' }
       ],
       dialog: false, form: {}, templates: [], templateId: null, mdProjects: [], users: [],
+      projRules: {
+        mdProjectId: [{ required: true, message: '请选择项目档案', trigger: 'change' }],
+        projectName: [{ required: true, message: '请输入项目名称', trigger: 'blur' },
+                      { min: 2, max: 60, message: '长度 2-60 字', trigger: 'blur' }],
+        managerId: [{ required: true, message: '请选择项目经理', trigger: 'change' }],
+        planStart: [{ required: true, message: '请选择计划开始日期', trigger: 'change' }]
+      },
       detailDialog: false, detailLoading: false, tasks: [], current: null,
       ecoDialog: false, ecoForm: {}, ecoTarget: null,
       ecoListDialog: false, ecos: []
@@ -218,15 +225,18 @@ columns: [
       this.dialog = true
     },
     save() {
-      if (!this.form.mdProjectId || !this.form.projectName || !this.form.managerId || !this.form.planStart) {
-        this.$message.warning('档案/名称/经理/计划起止必填')
-        return
-      }
-      this.$http.post(`/project?templateId=${this.templateId || ''}`, this.form).then(body => {
-        this.$message.success(`立项成功（执行号见列表），任务树已按模板生成`)
-        this.dialog = false
-        this.load()
-      }).catch(showError)
+      this.$refs.projForm.validate(valid => {
+        if (!valid) return // 字段级错误落位+自动聚焦（R22 表单迁移）
+        if (!this.form.planEnd || this.form.planEnd < this.form.planStart) {
+          this.$message.warning('计划结束日期必填且不得早于开始日期')
+          return
+        }
+        this.$http.post(`/project?templateId=${this.templateId || ''}`, this.form).then(body => {
+          this.$message.success(`立项成功（执行号见列表），任务树已按模板生成`)
+          this.dialog = false
+          this.load()
+        }).catch(showError)
+      })
     },
     openDetail(row) {
       // SPRINT-PRJ1（F11）：跳转项目甘特详情页（WBS 甘特 + CPM）

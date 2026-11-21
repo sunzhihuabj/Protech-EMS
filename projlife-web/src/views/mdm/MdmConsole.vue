@@ -91,15 +91,15 @@
 
     <!-- 新建客户弹窗 -->
     <el-dialog title="新建客户（FR-MDM-01）" :visible.sync="custDialog" width="500px">
-      <el-form label-width="110px" size="small">
-        <el-form-item label="规范全称" required><el-input v-model="custForm.customerName" placeholder="与营业执照一致" /></el-form-item>
+      <el-form ref="custFormBox" :model="custForm" :rules="custRules" label-width="110px" size="small">
+        <el-form-item label="规范全称" prop="customerName" required><el-input v-model="custForm.customerName" placeholder="与营业执照一致" /></el-form-item>
         <el-form-item label="简称"><el-input v-model.trim="custForm.shortName" /></el-form-item>
-        <el-form-item label="层级" required>
+        <el-form-item label="层级" prop="level" required>
           <el-select v-model="custForm.level" style="width: 100%">
             <el-option value="GROUP" label="集团 GROUP" /><el-option value="REGION" label="区域 REGION" /><el-option value="PROJECT" label="项目公司 PROJECT" />
           </el-select>
         </el-form-item>
-        <el-form-item label="类型" required>
+        <el-form-item label="类型" prop="customerType" required>
           <el-select v-model="custForm.customerType" style="width: 100%">
             <el-option value="OWNER" label="业主 OWNER" /><el-option value="OEM" label="主机厂 OEM" />
             <el-option value="RELATED" label="关联方 RELATED" /><el-option value="OTHER" label="其他 OTHER" />
@@ -149,16 +149,16 @@
 
     <!-- 新建物料弹窗 -->
     <el-dialog title="新建物料" :visible.sync="matDialog" width="480px">
-      <el-form label-width="100px" size="small">
-        <el-form-item label="名称" required><el-input v-model.trim="matForm.materialName" /></el-form-item>
+      <el-form ref="matFormBox" :model="matForm" :rules="matRules" label-width="100px" size="small">
+        <el-form-item label="名称" prop="materialName" required><el-input v-model.trim="matForm.materialName" /></el-form-item>
         <el-form-item label="规格"><el-input v-model.trim="matForm.spec" /></el-form-item>
         <el-form-item label="详细描述"><el-input v-model="matForm.description" type="textarea" :rows="2" placeholder="物料详细信息" /></el-form-item>
-        <el-form-item label="类别" required>
+        <el-form-item label="类别" prop="category" required>
           <el-select v-model="matForm.category" style="width: 100%">
             <el-option value="STD" label="标准件" /><el-option value="FAB" label="钣金件" /><el-option value="PURCHASE" label="外购" /><el-option value="ASSY" label="组装" />
           </el-select>
         </el-form-item>
-        <el-form-item label="计量单位" required>
+        <el-form-item label="计量单位" prop="unit" required>
           <el-select v-model="matForm.unit" style="width: 100%">
             <el-option v-for="u in units" :key="u" :value="u" :label="u" />
           </el-select>
@@ -488,17 +488,16 @@ export default {
       }).catch(showError)
     },
     createCustomer() {
-      if (!this.custForm.customerName || !this.custForm.level || !this.custForm.customerType) {
-        this.$message.warning('全称/层级/类型必填')
-        return
-      }
-      http.post('/mdm/customers', this.custForm).then(body => {
-        this.$message.success('客户已建档 ' + (body.data.customerCode || body.data))
-        this.custDialog = false
-        this.custForm = {}
-        this.loadCustomers()
-        this.loadGroups()
-      }).catch(showError)
+      this.$refs.custFormBox.validate(valid => {
+        if (!valid) return // 字段级错误落位（R22 表单迁移）
+        http.post('/mdm/customers', this.custForm).then(body => {
+          this.$message.success('客户已建档 ' + (body.data.customerCode || body.data))
+          this.custDialog = false
+          this.custForm = {}
+          this.loadCustomers()
+          this.loadGroups()
+        }).catch(showError)
+      })
     },
 
     /* ---------- 项目建档向导 ---------- */
@@ -621,16 +620,15 @@ export default {
       }).catch(showError).finally(() => { this.matLoading = false })
     },
     createMaterial() {
-      if (!this.matForm.materialName || !this.matForm.category || !this.matForm.unit) {
-        this.$message.warning('名称/类别/计量单位必填')
-        return
-      }
-      http.post('/mdm/materials', this.matForm).then(body => {
-        this.$message.success('物料已建档 id=' + body.data)
-        this.matDialog = false
-        this.matForm = {}
-        this.loadMaterials()
-      }).catch(showError)
+      this.$refs.matFormBox.validate(valid => {
+        if (!valid) return // 字段级错误落位（R22 表单迁移）
+        http.post('/mdm/materials', this.matForm).then(body => {
+          this.$message.success('物料已建档 id=' + body.data)
+          this.matDialog = false
+          this.matForm = {}
+          this.loadMaterials()
+        }).catch(showError)
+      })
     }
   }
 }

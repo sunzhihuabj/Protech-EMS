@@ -12,9 +12,16 @@
         <el-button v-permission="'qms:inspect'" size="small" type="primary" icon="el-icon-plus" @click="dialog = true">新建检验</el-button>
       </div>
 
+      <div v-if="selectedRows.length" class="pl-batch-bar">
+        已选 <b>{{ selectedRows.length }}</b> 条
+        <span v-if="selectedRows.length > 50" class="danger-ink">（超 50 条建议导出处理）</span>
+        <el-button size="mini" type="primary" icon="el-icon-s-check" v-permission="'qms:inspect'" @click="batchCorrect">批量录入结论</el-button>
+      </div>
       <pt-table :columns="columns" :data="records" :loading="loading" :total="total"
                 :page.sync="page" aria-label="检验台账" empty-type="no-data"
-                empty-label="检验单" empty-action-text="新建检验" @empty-action="dialog = true">
+                empty-label="检验单" empty-action-text="新建检验" @empty-action="dialog = true"
+          selectable
+          @selection-change="rows => selectedRows = rows">
         <template slot="cell-inspectionType" slot-scope="{ row }">
           <pt-status-tag :value="row.inspectionType" :dict="'IQC:IQC 来料,IPQC:IPQC 制程,OQC:OQC 出货,FQC:FQC 成品'" />
         </template>
@@ -72,6 +79,21 @@
         <el-button size="small" type="primary" @click="create">创建</el-button>
       </div>
     </el-dialog>
+    <el-dialog title="批量录入结论" :visible.sync="batchDialog" width="460px">
+      <el-form label-width="90px" size="small">
+        <el-form-item label="新结论" required>
+          <el-select v-model="batchCorrectForm.result" style="width: 100%">
+            <el-option value="PASS" label="合格 PASS" /><el-option value="FAIL" label="不合格 FAIL" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="备注（留痕）"><el-input v-model="batchCorrectForm.remark" type="textarea" :rows="2" placeholder="批量录入结论留痕；PROCESS 来源将联动 MES 放行/退回" /></el-form-item>
+      </el-form>
+      <span slot="footer">
+        <el-button size="small" @click="batchDialog = false">取消</el-button>
+        <el-button size="small" type="primary" @click="submitBatchCorrect">确认录入（{{ selectedRows.length }} 条）</el-button>
+      </span>
+    </el-dialog>
+
   </div>
 </template>
 
@@ -118,6 +140,35 @@ export default {
         this.dialog = false
         this.load()
       }).catch(showError)
+    },
+    batchCorrect() {
+      // R22 P1-3.2：批量录入结论（复用 /correct 单条接口循环；PROCESS 来源联动 MES 放行语义不变）
+      const rows = this.selectedRows
+      if (!rows.length) return
+      if (rows.length > 50) {
+        this.$message.warning('超过 50 条，请导出后分批处理')
+        return
+      }
+      this.batchCorrectForm = { result: 'PASS', remark: '批量录入结论' }
+      this.batchDialog = true
+    },
+    submitBatchCorrect() {
+      const rows = this.selectedRows
+      const form = { result: this.batchCorrectForm.result, remark: this.batchCorrectForm.remark }
+      let okCount = 0
+      const errs = []
+      const chain = rows.reduce((p, row) => p.then(() =>
+        this.$http.post(`/qms/inspections/${row.id}/correct`, form)
+          .then(() => { okCount++ })
+          .catch(e => errs.push((row.inspectionNo || row.id) + '：' + ((e.response && e.response.data && e.response.data.message) || '失败')))
+      ), Promise.resolve())
+      chain.then(() => {
+        this.batchDialog = false
+        this.$message.success(`批量录入完成：成功 ${okCount}/${rows.length}` + (errs.length ? '，失败 ' + errs.length + ' 条' : ''))
+        if (errs.length) this.$alert(errs.join('<br>'), '失败明细', { dangerouslyUseHTMLString: true })
+        this.selectedRows = []
+        this.load()
+      })
     },
     openCorrect(row) {
       this.correctTarget = row

@@ -130,3 +130,9 @@ R16 下批候选清掉 3 组功能 + 审核识别的审计遗留三项，详见 
 - **P1-3.1 formatter 扫尾**：Workbench/Aps/PtSpcChart 三处 slice(5,16) → fmtShort 统一；**验收 15** 防回潮机械断言入 uid-acceptance.py
 - **验收脚本扩容**：验收 14（Tag 令牌化）/验收 15（格式回潮）新增；验收 8 计数动态化（14 主题）；全量 PASS
 - 详见 docs/SPRINT-R21.md（含可访问性偏离记录与 .m2 同步排障）
+
+## 十三、R22 · 表单迁移 + 批量操作（2026-11-21，codebuddy 意见书 P1-3.4/P1-3.2，SPRINT-R22）
+
+- **P1-3.4 表单校验模式升级（两入口）**：Projects 手动立项（五字段 rules+validate，planEnd 配对保留）；MdmConsole 新建客户/新建物料弹窗（rules 化+validate 包装，unit prop 补位）——错误落位+自动聚焦，替换整页 toast；历史查询类表单不迁移（意见书口径）
+- **P1-3.2 批量操作（两场景）**：Contracts 批量提交评审（selectable+批量条+仅 DRAFT+>50 导出引导+循环汇总+失败明细）；Inspection 批量录入结论（selectable+弹窗 PASS/FAIL+循环 correct，PROCESS 联动 MES 语义不变）——复用单条接口循环零后端新增
+- 详见 docs/SPRINT-R22.md

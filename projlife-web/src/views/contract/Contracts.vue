@@ -1,6 +1,11 @@
 <template>
   <div class="pl-page">
     <el-card shadow="never">
+      <div v-if="selectedRows.length" class="pl-batch-bar">
+        已选 <b>{{ selectedRows.length }}</b> 条
+        <span v-if="selectedRows.length > 50" class="danger-ink">（超 50 条建议导出处理）</span>
+        <el-button size="mini" type="primary" icon="el-icon-s-check" @click="batchSubmitReview">批量提交评审</el-button>
+      </div>
       <div class="pl-toolbar">
         <el-input v-model="query.keyword" placeholder="合同名称/编号" size="small" style="width: 220px" clearable @keyup.enter.native="load" />
         <el-select v-model="query.status" size="small" style="width: 130px" clearable placeholder="状态" @change="load">
@@ -14,7 +19,9 @@
       <pt-table :columns="columns" :data="records" :loading="loading" :total="total"
                 :page.sync="page" aria-label="合同台账" empty-type="no-result"
                 empty-label="合同" empty-action-text="新建合同" @empty-action="dialog = true"
-                @page-change="load">
+                @page-change="load"
+          selectable
+          @selection-change="rows => selectedRows = rows">
         <template slot="toolbar">
           <el-button v-permission="'contract:create'" size="small" type="primary" icon="el-icon-plus" @click="dialog = true">新建合同</el-button>
         </template>
@@ -216,6 +223,7 @@ export default {
         { prop: 'signDate', label: '签订日', width: 112 }
       ],
       statusDict: 'DRAFT:编辑中,REVIEWED:已评审,SIGNED:已签署,PERFORMING:履行中,ACCEPTED:已验收,WARRANTY:质保期中,CLOSED:已关闭,CHANGED:已变更',
+      selectedRows: [],
       page: { pageNum: 1, pageSize: 20 },
       records: [], total: 0, loading: false,
       query: { pageNum: 1, pageSize: 20, keyword: '', status: '' },
@@ -291,6 +299,34 @@ export default {
         this.dialog = false
         this.load()
       }).catch(showError)
+    },
+    batchSubmitReview() {
+      const drafts = this.selectedRows.filter(r => r.status === 'DRAFT')
+      const skipped = this.selectedRows.length - drafts.length
+      if (!drafts.length) {
+        this.$message.warning('所选记录中无草稿状态合同（仅 DRAFT 可提交评审）')
+        return
+      }
+      if (drafts.length > 50) {
+        this.$message.warning('超过 50 条，请导出后分批处理')
+        return
+      }
+      this.$confirm(`将提交 ${drafts.length} 条草稿合同进入评审` + (skipped ? `（另 ${skipped} 条非草稿已跳过）` : ''), '批量提交评审', { type: 'warning' })
+        .then(() => {
+          let okCount = 0
+          const errs = []
+          const chain = drafts.reduce((p, row) => p.then(() =>
+            this.$http.post(`/contract/${row.id}/review/submit`)
+              .then(() => { okCount++ })
+              .catch(e => errs.push((row.contractNo || row.id) + '：' + ((e.response && e.response.data && e.response.data.message) || '失败')))
+          ), Promise.resolve())
+          chain.then(() => {
+            this.$message.success(`批量提交完成：成功 ${okCount}/${drafts.length}` + (errs.length ? '，失败 ' + errs.length + ' 条' : ''))
+            if (errs.length) this.$alert(errs.join('<br>'), '失败明细', { dangerouslyUseHTMLString: true })
+            this.selectedRows = []
+            this.load()
+          })
+        }).catch(() => {})
     },
     submitReview(row) {
       this.$confirm('提交评审前核对：六要素 + 已关联项目编码（BR-01 无项目编码将被拒绝）', '提交评审', { type: 'warning' })
@@ -399,4 +435,7 @@ export default {
 <style scoped>
 .extract-row { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
 .extract-key { width: 130px; color: var(--ink-4); font-size: 12px; flex-shrink: 0; }
+
+.pl-batch-bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; margin-bottom: 8px;
+  background: var(--pri-soft, #eef4ff); border: 1px solid var(--pri-200, #b7ccf7); border-radius: var(--r-2, 6px); }
 </style>
