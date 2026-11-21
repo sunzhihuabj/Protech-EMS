@@ -16,7 +16,7 @@
     </el-card>
 
     <el-dialog title="编辑参数" :visible.sync="dialog" width="480px">
-      <el-form label-width="80px" size="small">
+      <el-form label-width="45px" size="small">
         <el-form-item label="键">
           <el-input :value="form.configKey" disabled />
         </el-form-item>

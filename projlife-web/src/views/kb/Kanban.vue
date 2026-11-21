@@ -43,7 +43,7 @@
     </el-tabs>
 
     <el-dialog title="建卡（五要素：板/标题/责任人/承诺日/口径，VAGUE 标题拦截）" :visible.sync="cardDialog" width="480px">
-      <el-form label-width="100px" size="small">
+      <el-form label-width="75px" size="small">
         <el-form-item label="看板ID" required><el-input v-model.trim="cardForm.boardId" /></el-form-item>
         <el-form-item label="标题" required><el-input v-model="cardForm.title" placeholder="具体可验收，避免『跟进客户』式模糊标题" /></el-form-item>
         <el-form-item label="责任人ID" required><el-input v-model.trim="cardForm.ownerId" /></el-form-item>
@@ -56,7 +56,7 @@
     </el-dialog>
 
     <el-dialog title="指标口径定义" :visible.sync="metricDialog" width="480px">
-      <el-form label-width="100px" size="small">
+      <el-form label-width="70px" size="small">
         <el-form-item label="指标编码" required><el-input v-model.trim="defForm.metricCode" placeholder="如 KB.DELIVERY" /></el-form-item>
         <el-form-item label="名称" required><el-input v-model.trim="defForm.metricName" /></el-form-item>
         <el-form-item label="看板ID" required><el-input v-model.trim="defForm.boardId" /></el-form-item>

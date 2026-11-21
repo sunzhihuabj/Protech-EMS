@@ -74,7 +74,7 @@
 
     <!-- 事务弹窗 -->
     <el-dialog title="库存事务（幂等键必填）" :visible.sync="txnDialog" width="500px">
-      <el-form label-width="110px" size="small">
+      <el-form label-width="70px" size="small">
         <el-form-item label="事务类型" required>
           <el-select v-model="txnForm.txnType" style="width: 100%">
             <el-option value="IN_PURCHASE" label="采购入库" /><el-option value="OUT_ISSUE" label="生产领料" />
@@ -96,7 +96,7 @@
 
     <!-- 盘点弹窗 -->
     <el-dialog title="新建盘点单（CT 编号，A/B/C/FULL）" :visible.sync="countDialog" width="560px">
-      <el-form label-width="90px" size="small">
+      <el-form label-width="60px" size="small">
         <el-form-item label="类型" required>
           <el-select v-model="countForm.countType" style="width: 100%">
             <el-option value="A" label="A 类" /><el-option value="B" label="B 类" />
@@ -140,7 +140,7 @@
 
     <!-- 处置弹窗 -->
     <el-dialog title="发起处置（E-39，DP 编号）" :visible.sync="disposeDialog" width="460px">
-      <el-form label-width="110px" size="small">
+      <el-form label-width="70px" size="small">
         <el-form-item label="处置方式" required>
           <el-select v-model="disposeForm.method" style="width: 100%">
             <el-option v-for="m in methods" :key="m" :value="m" :label="m" />

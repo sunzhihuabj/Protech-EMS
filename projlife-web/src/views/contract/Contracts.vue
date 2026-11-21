@@ -39,7 +39,7 @@
 
     <!-- 起草 -->
     <el-dialog title="合同起草（FR-CT-01）" :visible.sync="dialog" width="680px">
-      <el-form label-width="110px" size="small">
+      <el-form label-width="130px" size="small">
         <el-form-item label="合同名称" required><el-input v-model.trim="form.contractName" placeholder="对方主体－项目/事项" /></el-form-item>
         <el-form-item label="性质（E-11）" required>
           <el-select v-model="form.nature" style="width: 100%" @change="form.businessType = ''">
@@ -103,7 +103,7 @@
     <!-- 用印 -->
     <el-dialog title="用印登记（FR-CT-17/18/19）" :visible.sync="sealDialog" width="420px">
       <p>将要生成的编号：<code>{{ numberPreview }}</code>（预览不占号）</p>
-      <el-form label-width="100px" size="small">
+      <el-form label-width="70px" size="small">
         <el-form-item label="正本份数" required><el-input-number v-model="sealForm.copyCount" :min="1" /></el-form-item>
       </el-form>
       <span slot="footer">
@@ -160,7 +160,7 @@
 
     <!-- 变更 -->
     <el-dialog title="发起变更（FR-CT-31）" :visible.sync="changeDialog" width="480px">
-      <el-form label-width="100px" size="small">
+      <el-form label-width="70px" size="small">
         <el-form-item label="变更类型">
           <el-select v-model="changeForm.changeType" style="width: 100%">
             <el-option value="AMOUNT" label="金额变更" /><el-option value="SCOPE" label="范围变更" />
@@ -179,7 +179,7 @@
 
     <!-- 收款 -->
     <el-dialog title="录入收款（FR-CT-36）" :visible.sync="receiptDialog" width="480px">
-      <el-form label-width="100px" size="small">
+      <el-form label-width="70px" size="small">
         <el-form-item label="计划行">
           <el-select v-model="receiptForm.paymentPlanId" style="width: 100%">
             <el-option v-for="p in plans" :key="p.id" :value="p.id"

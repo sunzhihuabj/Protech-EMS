@@ -28,7 +28,7 @@
     </el-card>
 
     <el-dialog :title="form.id ? '编辑部门' : '新增部门'" :visible.sync="dialog" width="480px">
-      <el-form label-width="90px" size="small">
+      <el-form label-width="70px" size="small">
         <el-form-item label="部门编码" required>
           <el-input v-model.trim="form.deptCode" :disabled="!!form.id" />
         </el-form-item>

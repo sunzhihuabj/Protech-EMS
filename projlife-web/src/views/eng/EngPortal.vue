@@ -52,7 +52,7 @@
 
     <!-- 派工弹窗 -->
     <el-dialog title="新建派工（缺项目 BR-03 / 缺风场 BR-04）" :visible.sync="dpDialog" width="480px">
-      <el-form label-width="100px" size="small">
+      <el-form label-width="75px" size="small">
         <el-form-item label="项目ID" required><el-input v-model.trim="dpForm.mdProjectId" /></el-form-item>
         <el-form-item label="风场ID" required><el-input v-model.trim="dpForm.farmId" /></el-form-item>
         <el-form-item label="负责人ID" required><el-input v-model.trim="dpForm.leaderId" /></el-form-item>
@@ -67,7 +67,7 @@
 
     <!-- 日志弹窗 -->
     <el-dialog title="记施工日志（AI-009 合规检查，降级不阻塞）" :visible.sync="logDialog" width="500px">
-      <el-form label-width="100px" size="small">
+      <el-form label-width="75px" size="small">
         <el-form-item label="派工单ID" required><el-input v-model.trim="logForm.dispatchId" /></el-form-item>
         <el-form-item label="项目ID" required><el-input v-model.trim="logForm.projectId" /></el-form-item>
         <el-form-item label="人员ID" required><el-input v-model.trim="logForm.workerId" /></el-form-item>
@@ -82,7 +82,7 @@
 
     <!-- 质检弹窗 -->
     <el-dialog title="质量检查（FAIL 必填缺陷描述）" :visible.sync="qcDialog" width="480px">
-      <el-form label-width="100px" size="small">
+      <el-form label-width="70px" size="small">
         <el-form-item label="机组ID" required><el-input v-model.trim="qcForm.unitId" /></el-form-item>
         <el-form-item label="检查项" required><el-input v-model.trim="qcForm.checkItem" /></el-form-item>
         <el-form-item label="结果" required>
@@ -102,7 +102,7 @@
 
     <!-- 领料弹窗 -->
     <el-dialog title="现场领料（退料累计不超领料）" :visible.sync="issueDialog" width="460px">
-      <el-form label-width="100px" size="small">
+      <el-form label-width="60px" size="small">
         <el-form-item label="项目ID" required><el-input v-model.trim="issueForm.projectId" /></el-form-item>
         <el-form-item label="物料ID" required><el-input v-model.trim="issueForm.materialId" /></el-form-item>
         <el-form-item label="数量" required><el-input v-model.trim="issueForm.issueQty" /></el-form-item>
@@ -115,7 +115,7 @@
 
     <!-- 报修弹窗 -->
     <el-dialog title="售后报修（WO 编号自动生成）" :visible.sync="woDialog" width="460px">
-      <el-form label-width="100px" size="small">
+      <el-form label-width="70px" size="small">
         <el-form-item label="项目ID" required><el-input v-model.trim="woForm.mdProjectId" /></el-form-item>
         <el-form-item label="故障类型"><el-input v-model.trim="woForm.faultType" placeholder="PITCH_FAULT/YAW_FAULT/..." /></el-form-item>
         <el-form-item label="紧急度">

@@ -41,7 +41,7 @@
 
     <!-- 新建：主行 + 行集 -->
     <el-dialog title="新建报价单（金额=数量×单价×(1+税率) 服务端计算）" :visible.sync="dialog" width="640px">
-      <el-form label-width="90px" size="small">
+      <el-form label-width="70px" size="small">
         <el-form-item label="客户主体" required>
           <el-select v-model="form.customerId" filterable style="width: 100%">
             <el-option v-for="c in customers" :key="c.id" :value="c.id" :label="c.customerName" />

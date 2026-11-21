@@ -2,7 +2,7 @@
   <!-- Hermes Agent 配置面板（V25 迁移）：唯一 AI 引擎的运行参数/输出规则/测试调用 -->
   <div class="pl-page">
     <pt-form-section title="Hermes Agent 引擎参数（保存后 30s 内热生效，无需重启网关）">
-      <el-form label-width="150px" size="small" :model="form">
+      <el-form label-width="140px" size="small" :model="form">
         <el-row :gutter="16">
           <el-col :span="12"><el-form-item label="推理模型">
             <el-input v-model.trim="form.model" placeholder="z-ai/glm-5.3-flash" />

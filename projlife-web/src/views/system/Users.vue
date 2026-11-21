@@ -42,7 +42,7 @@
 
     <!-- 新增/编辑 -->
     <el-dialog :title="form.id ? '编辑用户' : '新增用户'" :visible.sync="dialog" width="560px">
-      <el-form label-width="90px" size="small">
+      <el-form label-width="70px" size="small">
         <el-form-item label="工号" required>
           <el-input v-model.trim="form.userCode" :disabled="!!form.id" placeholder="如 E0101" />
         </el-form-item>

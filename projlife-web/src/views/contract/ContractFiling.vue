@@ -14,20 +14,20 @@
     <!-- 26 要素表单 -->
     <el-card shadow="never" :body-style="{ padding: '16px' }">
       <pt-form-section title="基本要素（缺失项点击跳转）" :error-count="missingCount">
-        <el-form label-width="120px" size="small">
+        <el-form label-width="90px" size="small">
           <el-row :gutter="16">
-            <el-col :span="12"><el-form-item label="合同名称" required><el-input v-model.trim="c.contractName" /></el-form-item></el-col>
-            <el-col :span="12"><el-form-item label="合同性质" required><el-input v-model.trim="c.nature" /></el-form-item></el-col>
-            <el-col :span="12"><el-form-item label="甲方" required><el-input v-model.trim="c.partyA" /></el-form-item></el-col>
-            <el-col :span="12"><el-form-item label="乙方" required><el-input v-model.trim="c.partyB" /></el-form-item></el-col>
-            <el-col :span="12"><el-form-item label="金额" required><el-input v-model.number="c.amount" /></el-form-item></el-col>
-            <el-col :span="12"><el-form-item label="税率" required><el-input v-model.number="c.taxRate" /></el-form-item></el-col>
-            <el-col :span="12"><el-form-item label="付款条件" required><el-input v-model.trim="c.paymentTerms" /></el-form-item></el-col>
-            <el-col :span="12"><el-form-item label="签订日" required><el-date-picker v-model="c.signDate" type="date" value-format="yyyy-MM-dd" style="width:100%" /></el-form-item></el-col>
-            <el-col :span="12"><el-form-item label="生效日" required><el-date-picker v-model="c.effectiveDate" type="date" value-format="yyyy-MM-dd" style="width:100%" /></el-form-item></el-col>
-            <el-col :span="12"><el-form-item label="交货地址"><el-input v-model.trim="c.deliveryAddr" /></el-form-item></el-col>
-            <el-col :span="12"><el-form-item label="质保期(月)"><el-input v-model.number="c.warrantyMonths" /></el-form-item></el-col>
-            <el-form-item label="联系人" required><el-input v-model.trim="c.contact" /></el-form-item>
+            <el-col :span="24"><el-form-item label="合同名称" required><el-input v-model.trim="c.contractName" /></el-form-item></el-col>
+            <el-col :span="8"><el-form-item label="合同性质" required><el-input v-model.trim="c.nature" /></el-form-item></el-col>
+            <el-col :span="8"><el-form-item label="甲方" required><el-input v-model.trim="c.partyA" /></el-form-item></el-col>
+            <el-col :span="8"><el-form-item label="乙方" required><el-input v-model.trim="c.partyB" /></el-form-item></el-col>
+            <el-col :span="8"><el-form-item label="金额" required><el-input v-model.number="c.amount" /></el-form-item></el-col>
+            <el-col :span="8"><el-form-item label="税率" required><el-input v-model.number="c.taxRate" /></el-form-item></el-col>
+            <el-col :span="8"><el-form-item label="质保期(月)"><el-input v-model.number="c.warrantyMonths" /></el-form-item></el-col>
+            <el-col :span="8"><el-form-item label="签订日" required><el-date-picker v-model="c.signDate" type="date" value-format="yyyy-MM-dd" style="width:100%" /></el-form-item></el-col>
+            <el-col :span="8"><el-form-item label="生效日" required><el-date-picker v-model="c.effectiveDate" type="date" value-format="yyyy-MM-dd" style="width:100%" /></el-form-item></el-col>
+            <el-col :span="8"><el-form-item label="付款条件" required><el-input v-model.trim="c.paymentTerms" /></el-form-item></el-col>
+            <el-col :span="16"><el-form-item label="交货地址"><el-input v-model.trim="c.deliveryAddr" /></el-form-item></el-col>
+            <el-col :span="8"><el-form-item label="联系人" required><el-input v-model.trim="c.contact" /></el-form-item></el-col>
           </el-row>
         </el-form>
       </pt-form-section>

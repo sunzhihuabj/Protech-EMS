@@ -36,7 +36,7 @@
     </el-tabs>
 
     <el-dialog title="新建客户（FR-MDM-01）" :visible.sync="custDialog" width="500px">
-      <el-form label-width="110px" size="small">
+      <el-form label-width="70px" size="small">
         <el-form-item label="规范全称" required><el-input v-model="custForm.customerName" placeholder="与营业执照一致" /></el-form-item>
         <el-form-item label="简称"><el-input v-model.trim="custForm.shortName" /></el-form-item>
         <el-form-item label="层级" required>
@@ -63,7 +63,7 @@
     </el-dialog>
 
     <el-dialog title="新建物料" :visible.sync="matDialog" width="480px">
-      <el-form label-width="100px" size="small">
+      <el-form label-width="70px" size="small">
         <el-form-item label="名称" required><el-input v-model.trim="matForm.materialName" /></el-form-item>
         <el-form-item label="规格"><el-input v-model.trim="matForm.spec" /></el-form-item>
         <el-form-item label="详细描述"><el-input v-model="matForm.description" type="textarea" :rows="2" placeholder="物料详细信息" /></el-form-item>

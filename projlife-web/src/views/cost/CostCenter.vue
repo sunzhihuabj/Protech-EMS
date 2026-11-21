@@ -46,7 +46,7 @@
     </el-tabs>
 
     <el-dialog title="归集成本（E-33 七项之一）" :visible.sync="itemDialog" width="460px">
-      <el-form label-width="110px" size="small">
+      <el-form label-width="60px" size="small">
         <el-form-item label="项目ID" required><el-input v-model.trim="itemForm.projectId" /></el-form-item>
         <el-form-item label="成本项" required>
           <el-select v-model="itemForm.costType" style="width: 100%">

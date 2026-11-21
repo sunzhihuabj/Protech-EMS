@@ -23,7 +23,7 @@
       <el-empty v-if="suppliers.length === 0 && !loading" description="暂无供应商（FR-SCM-01~04 五阶准入）" :image-size="50" />
     </el-card>
     <el-dialog title="注册供应商（五阶准入第 1 阶）" :visible.sync="registerDialog" width="460px">
-      <el-form label-width="140px" size="small">
+      <el-form label-width="130px" size="small">
         <el-form-item label="供应商名称" required><el-input v-model.trim="form.supplierName" /></el-form-item>
         <el-form-item label="统一社会信用代码" required><el-input v-model.trim="form.creditCode" /></el-form-item>
       </el-form>
