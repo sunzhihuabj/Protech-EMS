@@ -1,7 +1,9 @@
-第三批 L2 业务嵌入点落地（按 HERMES-DEEP-RESEARCH-PLAN.md）：
-L2-3 AGT-13 日报润色——AI-013 契约（要点→规范施工日报，300 字内不编造）+ EngPortal 日报表单"AI 润色成规范日报"按钮（/ai/draft-daily 代理）+ 引擎查询构造移除任务编号行（实测泄露进自由文本回答，ai_call_log 已承担审计）；
-L2-5 AGT-16 ChatBI——AI-016 契约（指标目录注入+禁止编造数值：数值类引导看板取数，口径/阈值/改善路径专业解读）+ AiChat 数据通道（channel=data → 控制器读 kb_metric_def 指标目录 16 项注入载荷）；实测交付及时率口径/目标/改善路径回答全部来自目录；
-L2-4 AGT-15 会议纪要 AI-015 契约就绪（会议记录→结构化 summary/decisions/actions，行动项完整提取不编造负责人期限）——UI 落点随 KB 纪要批次接线；
-对话页通道升级为三通道 radio（通用 AI-CHAT/知识 AI-KB/数据 AI-016）；
-修复冒烟测试桩路由（任务编号移出查询后桩按 payload stubAiCode 标记路由）；
+第四批 L3 平台级 + AGT UI 接线完成（按 HERMES-DEEP-RESEARCH-PLAN.md）：
+L3-4 fallback 供应商链——hermes config.yaml fallback_providers 配置（LM Studio 主 → NVIDIA z-ai/glm-5.3-flash 云备，限流/5xx/连接错误自动切换，fallback list 实证链在位）；
+L3-3 MOA 交叉验证——AI-001 合同风险双模型复核（面板 crossCheck 开关 + crossModel e4b，引擎 modelOverride 全参，双结论并陈 crossCheck.{model,risks,summary,tokens}，主结论不受影响）；实测：分支触发/超时保护/错误隔离全部正确——e4b 跨模型切换 LM Studio 首载超 180s 为运维约束（面板可调/默认关闭）；
+AGT-15 纪要解析 UI——MeetingMinutes"AI 解析原文"面板（粘贴原文→/ai/parse-minutes→结论/决策/行动项结构化展示）；实测提取 owner=采购部王强/deadline=本周五 零编造 conf=1.0；
+AGT-19 报表解读——CostCenter"AI 解读"按钮（summary+超支预警→AI-019 三句话：趋势/异常/建议，数字与报表 100% 一致）；
+AGT-06 物料模糊匹配——AI-006 契约 + /ai/material-match 代理（录入端前置查重，TOP3 相似候选）；
+AI-013 泄露修复——任务编号移出查询构造（ai_call_log 已承担审计，实测自由文本无泄露）；
+对话页三通道（通用/知识/数据）+ proxy 三端点（parse-minutes/explain-report/material-match）；
 回归：全反应堆 BUILD SUCCESS + verify-spec PASS + uid-acceptance PASS。

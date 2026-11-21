@@ -1,0 +1,46 @@
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] ------------------< com.projlife:projlife-ai-gateway >------------------
+[INFO] Building ProjLife AI 网关 1.0.0-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.2.0:resources (default-resources) @ projlife-ai-gateway ---
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] Using 'UTF-8' encoding to copy filtered properties files.
+[INFO] Copying 1 resource
+[INFO] Copying 0 resource
+[INFO] 
+[INFO] --- compiler:3.10.1:compile (default-compile) @ projlife-ai-gateway ---
+[INFO] Changes detected - recompiling the module!
+[INFO] Compiling 9 source files to D:\01、知识库文件\ProjLife-企业级管理平台\projlife-dev\projlife-ai-gateway\target\classes
+[INFO] 
+[INFO] --- resources:3.2.0:testResources (default-testResources) @ projlife-ai-gateway ---
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] Using 'UTF-8' encoding to copy filtered properties files.
+[INFO] Copying 2 resources
+[INFO] 
+[INFO] --- compiler:3.10.1:testCompile (default-testCompile) @ projlife-ai-gateway ---
+[INFO] Changes detected - recompiling the module!
+[INFO] Compiling 3 source files to D:\01、知识库文件\ProjLife-企业级管理平台\projlife-dev\projlife-ai-gateway\target\test-classes
+[INFO] /D:/01、知识库文件/ProjLife-企业级管理平台/projlife-dev/projlife-ai-gateway/src/test/java/com/projlife/aigateway/AiGatewaySmokeTest.java: D:\01、知识库文件\ProjLife-企业级管理平台\projlife-dev\projlife-ai-gateway\src\test\java\com\projlife\aigateway\AiGatewaySmokeTest.java使用了未经检查或不安全的操作。
+[INFO] /D:/01、知识库文件/ProjLife-企业级管理平台/projlife-dev/projlife-ai-gateway/src/test/java/com/projlife/aigateway/AiGatewaySmokeTest.java: 有关详细信息, 请使用 -Xlint:unchecked 重新编译。
+[INFO] 
+[INFO] --- surefire:2.22.2:test (default-test) @ projlife-ai-gateway ---
+[INFO] Tests are skipped.
+[INFO] 
+[INFO] --- jar:3.2.2:jar (default-jar) @ projlife-ai-gateway ---
+[INFO] Building jar: D:\01、知识库文件\ProjLife-企业级管理平台\projlife-dev\projlife-ai-gateway\target\projlife-ai-gateway.jar
+[INFO] 
+[INFO] --- spring-boot:2.7.18:repackage (repackage) @ projlife-ai-gateway ---
+[INFO] Replacing main artifact with repackaged archive
+[INFO] 
+[INFO] --- install:2.5.2:install (default-install) @ projlife-ai-gateway ---
+[INFO] Installing D:\01、知识库文件\ProjLife-企业级管理平台\projlife-dev\projlife-ai-gateway\target\projlife-ai-gateway.jar to C:\Users\sunzh\.m2\repository\com\projlife\projlife-ai-gateway\1.0.0-SNAPSHOT\projlife-ai-gateway-1.0.0-SNAPSHOT.jar
+[INFO] Installing D:\01、知识库文件\ProjLife-企业级管理平台\projlife-dev\projlife-ai-gateway\pom.xml to C:\Users\sunzh\.m2\repository\com\projlife\projlife-ai-gateway\1.0.0-SNAPSHOT\projlife-ai-gateway-1.0.0-SNAPSHOT.pom
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  4.133 s
+[INFO] Finished at: 2026-11-21T11:37:53+08:00
+[INFO] ------------------------------------------------------------------------

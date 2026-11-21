@@ -40,7 +40,9 @@ public class HermesConfigService {
                                @Value("${projlife.ai.hermes.cache-ttl-ms:30000}") long cacheTtlMs,
                                @Value("${projlife.ai.hermes.vision-url:http://localhost:1234/v1/chat/completions}") String visionUrl,
                                @Value("${projlife.ai.hermes.vision-model:google/gemma-4-e2b}") String visionModel,
-                               @Value("${projlife.ai.hermes.allow-hands:false}") boolean allowHands) {
+                               @Value("${projlife.ai.hermes.allow-hands:false}") boolean allowHands,
+                               @Value("${projlife.ai.hermes.cross-check:false}") boolean crossCheck,
+                               @Value("${projlife.ai.hermes.cross-model:google/gemma-4-e4b}") String crossModel) {
         this.sysConfigMapper = sysConfigMapper;
         this.objectMapper = objectMapper;
         this.cacheTtlMs = cacheTtlMs;
@@ -60,6 +62,8 @@ public class HermesConfigService {
         defaults.put("visionUrl", visionUrl);
         defaults.put("visionModel", visionModel);
         defaults.put("allowHands", allowHands);
+        defaults.put("crossCheck", crossCheck);
+        defaults.put("crossModel", crossModel);
     }
 
     /** 当前生效配置（缓存 30s）；库读失败回退默认值，绝不因配置读取阻塞业务 */

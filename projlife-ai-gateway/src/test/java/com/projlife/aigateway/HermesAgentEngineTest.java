@@ -27,7 +27,7 @@ class HermesAgentEngineTest {
         HermesConfigService cfg = new HermesConfigService(key -> null, om,
                 true, "Ubuntu", "/home/t/hermes", "z-ai/glm-5.3-flash", "minimal", "memory",
                 3, 150, 180000L, true, "", "ai.agent.hermes", 0,
-                "http://lm:1234/v1/chat/completions", "stub/vision-1", false);
+                "http://lm:1234/v1/chat/completions", "stub/vision-1", false, false, "stub/vision-e4b");
         return new HermesAgentEngine(cfg, om, runner);
     }
 
@@ -49,7 +49,7 @@ class HermesAgentEngineTest {
     @DisplayName("命令拼装：面板参数全量映射到 hermes CLI 旗标")
     void buildShellMapsAllParams() {
         HermesAgentEngine eng = engine((cmd, t) -> null);
-        String shell = eng.buildShell("/home/t/hermes", config(), "QkE2NA==", "/tmp/pl.txt", null, null);
+        String shell = eng.buildShell("/home/t/hermes", config(), "QkE2NA==", "/tmp/pl.txt", null, null, null);
         assertTrue(shell.contains("HERMES_DISABLE_LAZY_INSTALLS=1"), "禁用懒安装");
         assertTrue(shell.contains("printf %s 'QkE2NA==' | base64 -d > /tmp/pl.txt"), "载荷注入");
         assertTrue(shell.contains("-m 'stub/model-1'"), "模型");
@@ -125,7 +125,7 @@ class HermesAgentEngineTest {
         HermesConfigService cfg = new HermesConfigService(key -> "{\"enabled\":false}", om,
                 true, "Ubuntu", "/home/t/hermes", "m", "minimal", "memory",
                 3, 150, 1000L, true, "", "ai.agent.hermes", 0,
-                "http://lm:1234/v1/chat/completions", "stub/vision-1", false);
+                "http://lm:1234/v1/chat/completions", "stub/vision-1", false, false, "stub/vision-e4b");
         HermesAgentEngine eng = new HermesAgentEngine(cfg, om, (cmd, t) -> null);
         HermesAgentEngine.HermesInvocationException ex = assertThrows(
                 HermesAgentEngine.HermesInvocationException.class,

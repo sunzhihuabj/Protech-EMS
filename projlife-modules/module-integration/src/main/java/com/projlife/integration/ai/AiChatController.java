@@ -33,6 +33,27 @@ public class AiChatController {
         return ApiResponse.ok(gatewayClient.call("AI-013", "eng_daily_log", null, payload));
     }
 
+    /** AGT-15 会议纪要结构化解析（Ask 级，只读） */
+    @PostMapping("/parse-minutes")
+    public ApiResponse<Map<String, Object>> parseMinutes(@RequestBody Map<String, Object> body) {
+        Map<String, Object> payload = new HashMap<>(body);
+        return ApiResponse.ok(gatewayClient.call("AI-015", "kb_meeting", null, payload));
+    }
+
+    /** AGT-19 报表解读（Ask 级，只读；报表数据由前端从已加载报表传入） */
+    @PostMapping("/explain-report")
+    public ApiResponse<Map<String, Object>> explainReport(@RequestBody Map<String, Object> body) {
+        Map<String, Object> payload = new HashMap<>(body);
+        return ApiResponse.ok(gatewayClient.call("AI-019", "cost_report", null, payload));
+    }
+
+    /** AGT-06 物料模糊匹配（录入端前置查重；样本由前端从已加载列表传入） */
+    @PostMapping("/material-match")
+    public ApiResponse<Map<String, Object>> materialMatch(@RequestBody Map<String, Object> body) {
+        Map<String, Object> payload = new HashMap<>(body);
+        return ApiResponse.ok(gatewayClient.call("AI-006", "mdm_material", null, payload));
+    }
+
     @PostMapping("/chat")
     public ApiResponse<Map<String, Object>> chat(@RequestBody Map<String, Object> body) {
         String question = String.valueOf(body.getOrDefault("question", "")).trim();

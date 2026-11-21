@@ -44,6 +44,9 @@ projlife:
       vision-model: ${PROJLIFE_AI_HERMES_VISION_MODEL:google/gemma-4-e2b}
       # P5 手：动手模式总开关（面板 sys_config 可覆盖；false 时调用级 hands 档被拒）
       allow-hands: ${PROJLIFE_AI_HERMES_ALLOW_HANDS:false}
+      # L3 MOA：AI-001 合同风险交叉验证（第二模型独立复核，主模型失败走 fallback 链）
+      cross-check: ${PROJLIFE_AI_HERMES_CROSS_CHECK:false}
+      cross-model: ${PROJLIFE_AI_HERMES_CROSS_MODEL:google/gemma-4-e4b}
 
 logging:
   file:

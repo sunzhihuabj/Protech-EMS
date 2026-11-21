@@ -24,6 +24,13 @@
           <el-col :span="12"><el-form-item label="WSL 发行版">
             <el-input v-model.trim="form.wslDistro" placeholder="Ubuntu" />
           </el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="交叉验证">
+            <el-switch v-model="form.crossCheck" active-text="开启（AI-001 双模型复核）" inactive-text="关闭" />
+            <div style="font-size:12px;color:var(--ink-2)">开启后合同风险分析由 {{ form.crossModel }} 独立复核，结论并陈（tokens 翻倍）</div>
+          </el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="复核模型">
+            <el-input v-model.trim="form.crossModel" placeholder="google/gemma-4-e4b" />
+          </el-form-item></el-col>
           <el-col :span="12"><el-form-item label="动手模式">
             <el-switch v-model="form.allowHands" active-text="允许（对话页'动手'档才可用）" inactive-text="禁止" />
             <div style="font-size:12px;color:var(--ink-2)">开启后 AI 对话'动手'档可执行文件/终端操作（有审计与限额），默认禁止</div>
@@ -77,7 +84,7 @@ export default {
     return {
       form: {
         model: 'z-ai/glm-5.3-flash', reasoning: 'minimal', toolsets: 'memory',
-        maxTurns: 3, timeoutMs: 180000, allowHands: false,
+        maxTurns: 3, timeoutMs: 180000, allowHands: false, crossCheck: false, crossModel: 'google/gemma-4-e4b',
         outputRules: '', wslDistro: 'Ubuntu',
         hermesBinary: '/home/sunzhihua/.hermes-web-ui/desktop-runtime/hermes/0.22.5/linux-x64/python/venv/bin/hermes'
       },

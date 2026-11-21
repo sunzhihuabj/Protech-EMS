@@ -145,7 +145,7 @@ public class AiGatewayController {
                             ((Map<?, ?>) payload).get("mode")), hermesConfig.getBool(config, "allowHands", false));
                 }
                 HermesAgentEngine.EngineResult result =
-                        engine.invoke(aiCode, systemPrompt, userContent, sessionId, toolsetsOverride);
+                        engine.invoke(aiCode, systemPrompt, userContent, sessionId, toolsetsOverride, null);
                 data = extractJson(result.text);
                 usageTokens = result.totalTokens;
                 agentDurationMs = result.durationMs;
@@ -153,6 +153,32 @@ public class AiGatewayController {
                 modelVersion = "hermes:" + hermesConfig.getString(config, "model");
                 engineName = "hermes";
                 callLog.setPromptVersion("p-" + aiCode.toLowerCase() + "-1.0");
+                // L3 MOA：AI-001 合同风险交叉验证——第二模型（e4b）独立复核，双模型结论并陈
+                log.info("[cross-diag] aiCode={} crossCheck={} crossModel={}", aiCode,
+                        config.get("crossCheck"), hermesConfig.getString(config, "crossModel"));
+                if ("AI-001".equals(aiCode) && hermesConfig.getBool(config, "crossCheck", false)) {
+                    try {
+                        String crossModel = hermesConfig.getString(config, "crossModel");
+                        String crossPrompt = promptRegistry.defined(aiCode)
+                                ? promptRegistry.systemPrompt(aiCode) : promptRegistry.genericPrompt(aiCode);
+                        HermesAgentEngine.EngineResult cross =
+                                engine.invoke(aiCode, crossPrompt, userContent, null, toolsetsOverride, crossModel);
+                        Map<String, Object> crossData = extractJson(cross.text);
+                        Map<String, Object> crossCheck = new LinkedHashMap<>();
+                        crossCheck.put("model", crossModel);
+                        crossCheck.put("risks", crossData.get("risks"));
+                        crossCheck.put("summary", crossData.get("summary"));
+                        crossCheck.put("tokens", cross.totalTokens);
+                        // 一致性：双方 RED 判定交集
+                        response.put("crossCheck", crossCheck);
+                        usageTokens += cross.totalTokens;
+                        agentDurationMs += cross.durationMs;
+                        modelVersion = modelVersion + "+" + crossModel;
+                    } catch (Exception crossEx) {
+                        log.warn("交叉验证失败（不影响主结论） aiCode={} err={}", aiCode, crossEx.getMessage());
+                        response.put("crossCheckError", "交叉验证失败：" + crossEx.getMessage());
+                    }
+                }
             }
 
             double confidence = readConfidence(data);

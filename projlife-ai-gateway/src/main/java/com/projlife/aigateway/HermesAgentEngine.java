@@ -63,21 +63,22 @@ public class HermesAgentEngine {
      * @param userContent  业务载荷文本
      */
     public EngineResult invoke(String aiCode, String systemPrompt, String userContent) {
-        return invoke(aiCode, systemPrompt, userContent, null, null);
+        return invoke(aiCode, systemPrompt, userContent, null, null, null);
     }
 
     /**
      * 带会话续聊的重载（P1 会话记忆）：sessionId 非空 → --resume 真记忆续聊。
      */
     public EngineResult invoke(String aiCode, String systemPrompt, String userContent, String sessionId) {
-        return invoke(aiCode, systemPrompt, userContent, sessionId, null);
+        return invoke(aiCode, systemPrompt, userContent, sessionId, null, null);
     }
 
     /**
-     * 全参重载（P5 手）：toolsetsOverride 非空 → 覆写面板工具集（分级授权三档）。
+     * 全参重载（P5 手 + MOA 交叉验证）：toolsetsOverride 覆写工具集（分级授权三档）；
+     * modelOverride 非空 → -m 换模型（交叉验证用第二模型独立复核）。
      */
     public EngineResult invoke(String aiCode, String systemPrompt, String userContent,
-                               String sessionId, String toolsetsOverride) {
+                               String sessionId, String toolsetsOverride, String modelOverride) {
         Map<String, Object> config = configService.current();
         if (!configService.getBool(config, "enabled", true)) {
             throw new HermesInvocationException("Hermes 引擎已被面板停用（enabled=false）");
@@ -102,7 +103,7 @@ public class HermesAgentEngine {
         command.add("-e");
         command.add("bash");
         command.add("-lc");
-        command.add(buildShell(binary, config, b64, queryFile, sessionId, toolsetsOverride));
+        command.add(buildShell(binary, config, b64, queryFile, sessionId, toolsetsOverride, modelOverride));
 
         RunOutput out;
         try {
@@ -139,12 +140,13 @@ public class HermesAgentEngine {
      * --safe-mode（强制走 OpenRouter 白名单，与 custom: provider 冲突）均不进命令行。
      * P1 会话记忆：sessionId 非空 → --resume 续聊（调用方须先校验字符集防注入）。 */
     String buildShell(String binary, Map<String, Object> config, String b64, String queryFile,
-                      String sessionId, String toolsetsOverride) {
+                      String sessionId, String toolsetsOverride, String modelOverride) {
         StringBuilder shell = new StringBuilder();
         shell.append("export HERMES_DISABLE_LAZY_INSTALLS=1; ");
         shell.append("printf %s ").append(quote(b64)).append(" | base64 -d > ").append(queryFile).append("; ");
         shell.append(quote(binary)).append(" chat --oneshot --cli --format stream-json");
-        String model = configService.getString(config, "model");
+        // MOA 交叉验证：调用级模型覆写（第二模型独立复核）优先于面板模型
+        String model = notBlank(modelOverride) ? modelOverride : configService.getString(config, "model");
         if (notBlank(model)) {
             shell.append(" -m ").append(quote(model));
         }
