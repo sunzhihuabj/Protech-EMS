@@ -24,6 +24,10 @@
           <el-col :span="12"><el-form-item label="WSL 发行版">
             <el-input v-model.trim="form.wslDistro" placeholder="Ubuntu" />
           </el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="动手模式">
+            <el-switch v-model="form.allowHands" active-text="允许（对话页'动手'档才可用）" inactive-text="禁止" />
+            <div style="font-size:12px;color:var(--ink-2)">开启后 AI 对话'动手'档可执行文件/终端操作（有审计与限额），默认禁止</div>
+          </el-form-item></el-col>
           <el-col :span="24"><el-form-item label="hermes 路径">
             <el-input v-model.trim="form.hermesBinary" placeholder="/home/.../venv/bin/hermes" />
           </el-form-item></el-col>
@@ -73,7 +77,7 @@ export default {
     return {
       form: {
         model: 'z-ai/glm-5.3-flash', reasoning: 'minimal', toolsets: 'memory',
-        maxTurns: 3, timeoutMs: 180000,
+        maxTurns: 3, timeoutMs: 180000, allowHands: false,
         outputRules: '', wslDistro: 'Ubuntu',
         hermesBinary: '/home/sunzhihua/.hermes-web-ui/desktop-runtime/hermes/0.22.5/linux-x64/python/venv/bin/hermes'
       },

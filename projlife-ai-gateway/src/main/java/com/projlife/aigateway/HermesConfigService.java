@@ -37,7 +37,10 @@ public class HermesConfigService {
                                @Value("${projlife.ai.hermes.safe-mode:true}") boolean safeMode,
                                @Value("${projlife.ai.hermes.output-rules:}") String outputRules,
                                @Value("${projlife.ai.hermes.sys-config-key:ai.agent.hermes}") String sysConfigKey,
-                               @Value("${projlife.ai.hermes.cache-ttl-ms:30000}") long cacheTtlMs) {
+                               @Value("${projlife.ai.hermes.cache-ttl-ms:30000}") long cacheTtlMs,
+                               @Value("${projlife.ai.hermes.vision-url:http://localhost:1234/v1/chat/completions}") String visionUrl,
+                               @Value("${projlife.ai.hermes.vision-model:google/gemma-4-e2b}") String visionModel,
+                               @Value("${projlife.ai.hermes.allow-hands:false}") boolean allowHands) {
         this.sysConfigMapper = sysConfigMapper;
         this.objectMapper = objectMapper;
         this.cacheTtlMs = cacheTtlMs;
@@ -54,6 +57,9 @@ public class HermesConfigService {
         defaults.put("safeMode", safeMode);
         defaults.put("outputRules", outputRules);
         defaults.put("sysConfigKey", sysConfigKey);
+        defaults.put("visionUrl", visionUrl);
+        defaults.put("visionModel", visionModel);
+        defaults.put("allowHands", allowHands);
     }
 
     /** 当前生效配置（缓存 30s）；库读失败回退默认值，绝不因配置读取阻塞业务 */

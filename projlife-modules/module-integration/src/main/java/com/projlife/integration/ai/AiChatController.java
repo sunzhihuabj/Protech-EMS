@@ -34,6 +34,15 @@ public class AiChatController {
         Map<String, Object> payload = new HashMap<>();
         payload.put("question", question);
         payload.put("history", history instanceof List ? history : List.of());
+        if (body.get("sessionId") != null && !String.valueOf(body.get("sessionId")).isEmpty()) {
+            payload.put("sessionId", String.valueOf(body.get("sessionId")));
+        }
+        if (body.get("imageBase64") != null && !String.valueOf(body.get("imageBase64")).isEmpty()) {
+            payload.put("imageBase64", String.valueOf(body.get("imageBase64")));
+        }
+        if (body.get("mode") != null && !String.valueOf(body.get("mode")).isEmpty()) {
+            payload.put("mode", String.valueOf(body.get("mode")));
+        }
         return ApiResponse.ok(gatewayClient.call("AI-CHAT", "ai_chat", null, payload));
     }
 }

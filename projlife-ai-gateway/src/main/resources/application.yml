@@ -39,6 +39,11 @@ projlife:
       output-rules: ${PROJLIFE_AI_HERMES_OUTPUT_RULES:}
       sys-config-key: ${PROJLIFE_AI_HERMES_CONFIG_KEY:ai.agent.hermes}
       cache-ttl-ms: ${PROJLIFE_AI_HERMES_CACHE_TTL:30000}
+      # 视觉通道（P2 眼睛）：hermes CLI one-shot 不支持 --image（0.22.5 限制）→ 多模态走 LM Studio 直连
+      vision-url: ${PROJLIFE_AI_HERMES_VISION_URL:http://localhost:1234/v1/chat/completions}
+      vision-model: ${PROJLIFE_AI_HERMES_VISION_MODEL:google/gemma-4-e2b}
+      # P5 手：动手模式总开关（面板 sys_config 可覆盖；false 时调用级 hands 档被拒）
+      allow-hands: ${PROJLIFE_AI_HERMES_ALLOW_HANDS:false}
 
 logging:
   file:

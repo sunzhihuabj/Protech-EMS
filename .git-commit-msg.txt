@@ -1,7 +1,7 @@
-AI 对话工作台上线（回答"AI 聊天界面在哪里"）：
-①V26 迁移 menu:ai「AI 助手」菜单（id=155，全 19 个启用角色授权，已直导 MySQL + 权限缓存驱逐）；
-②PromptRegistry 补 AI-CHAT 自然对话契约（中文直接回答不强制 JSON）；
-③AiChatController 代理端点 POST /api/v1/ai/chat（登录即可问，Ask 级只读，近 6 轮历史随载荷透传）；
-④前端 AiChat.vue（气泡对话/快捷问题/思考态/Hermes 元信息展示/降级提示/清空对话，Enter 发送 Shift+Enter 换行）+ 路由 /ai/chat + 侧栏 chat-dot-round 图标；
-实测：AI-CHAT 全链路（前端→主应用→网关→WSL Hermes→gemma-4-e2b）SUCCESS 14.6s conf=0.85 自然语言回答；
-vite build ✓；git-bash curl 中文载荷需文件体（GBK 化致 5001 假阳性坑再现）。
+第一批 L1 四感官实施（按 HERMES-DEEP-RESEARCH-PLAN.md）：
+P1 会话记忆：引擎 invoke 全参重载（sessionId→--resume 真记忆续聊；续聊轮只发问题，重发系统提示词会被模型当成新指令——实测踩坑修复）+ 网关 AI-CHAT 会话透传 + 前端锁存 sessionId 每轮更新；实测两轮召回暗号成功（会话上下文+memory 工具长记忆双通道）；
+P2 眼睛：VisionEngine（LM Studio OpenAI 兼容 image_url 直连，独立 150s 读超时）+ AI-VISION 契约 + 网关路由（AI-CHAT+imageBase64→视觉，4MB 上限）+ 前端传图/粘贴/预览/压缩提示；实测读出图中文字 PROTECH-2026（engine=hermes-vision）；
+P3 耳朵：Web Speech Recognition zh-CN 语音输入（Chrome/Edge，不支持浏览器自动隐藏）；
+P4 嘴巴：speechSynthesis 朗读（每条回复🔊+全局开关）；
+P5 手三档分级：readonly(面板默认)/assistant(+skills,todo)/hands(+file,terminal,code_execution 需面板 allowHands 总开关，未启用实测 165ms 快速拒绝)——resolveToolsets 网关门禁 + 面板开关 + UI 三档选择；
+面板补 allowHands/allowHands 开关；AiChat.vue 全量重写（会话标签/工具集档位/图片/语音/朗读/清空）；引擎测试同步更新；vite build ✓。

@@ -36,6 +36,7 @@ public class AgentConfigController {
     private static final Map<String, String[]> SPEC = new LinkedHashMap<>();
     static {
         SPEC.put("enabled", new String[]{"bool", null, null});
+        SPEC.put("allowHands", new String[]{"bool", null, null});
         SPEC.put("model", new String[]{"string", "1", "100"});
         SPEC.put("reasoning", new String[]{"enum:none|minimal|low|medium|high", null, null});
         SPEC.put("toolsets", new String[]{"string", "0", "200"});
@@ -120,6 +121,7 @@ public class AgentConfigController {
     private Map<String, Object> readConfig() {
         Map<String, Object> config = new LinkedHashMap<>();
         config.put("enabled", true);
+        config.put("allowHands", false);
         config.put("model", defaultModel);
         config.put("reasoning", "minimal");
         config.put("toolsets", "memory");

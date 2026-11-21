@@ -63,6 +63,21 @@ public class HermesAgentEngine {
      * @param userContent  业务载荷文本
      */
     public EngineResult invoke(String aiCode, String systemPrompt, String userContent) {
+        return invoke(aiCode, systemPrompt, userContent, null, null);
+    }
+
+    /**
+     * 带会话续聊的重载（P1 会话记忆）：sessionId 非空 → --resume 真记忆续聊。
+     */
+    public EngineResult invoke(String aiCode, String systemPrompt, String userContent, String sessionId) {
+        return invoke(aiCode, systemPrompt, userContent, sessionId, null);
+    }
+
+    /**
+     * 全参重载（P5 手）：toolsetsOverride 非空 → 覆写面板工具集（分级授权三档）。
+     */
+    public EngineResult invoke(String aiCode, String systemPrompt, String userContent,
+                               String sessionId, String toolsetsOverride) {
         Map<String, Object> config = configService.current();
         if (!configService.getBool(config, "enabled", true)) {
             throw new HermesInvocationException("Hermes 引擎已被面板停用（enabled=false）");
@@ -71,7 +86,11 @@ public class HermesAgentEngine {
         String distro = configService.getString(config, "wslDistro");
         long timeoutMs = configService.getLong(config, "timeoutMs", 180000L);
 
-        String query = systemPrompt + "\n\n【任务编号】" + aiCode + "\n【业务数据】\n" + userContent;
+        // P1 会话记忆：续聊轮（sessionId 非空）不再拼系统提示词——会话已携带首轮上下文，
+        // 重发会被模型当成新的设定消息（实测致"请提出您的问题"误答）
+        String query = (sessionId != null && !sessionId.trim().isEmpty())
+                ? userContent
+                : systemPrompt + "\n\n【任务编号】" + aiCode + "\n【业务数据】\n" + userContent;
         String b64 = Base64.getEncoder().encodeToString(query.getBytes(StandardCharsets.UTF_8));
         String queryFile = "/tmp/pl-ai-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12) + ".txt";
 
@@ -82,7 +101,7 @@ public class HermesAgentEngine {
         command.add("-e");
         command.add("bash");
         command.add("-lc");
-        command.add(buildShell(binary, config, b64, queryFile));
+        command.add(buildShell(binary, config, b64, queryFile, sessionId, toolsetsOverride));
 
         RunOutput out;
         try {
@@ -116,8 +135,10 @@ public class HermesAgentEngine {
 
     /** 组装 WSL 内 shell 片段：写载荷 → 跑 agent → 清理。
      * 注：--run-budget（gateway CLI 不支持，改用 hermes config.yaml 原生 agent.run_budget_seconds）与
-     * --safe-mode（强制走 OpenRouter 白名单，与 custom: provider 冲突）均不进命令行。 */
-    String buildShell(String binary, Map<String, Object> config, String b64, String queryFile) {
+     * --safe-mode（强制走 OpenRouter 白名单，与 custom: provider 冲突）均不进命令行。
+     * P1 会话记忆：sessionId 非空 → --resume 续聊（调用方须先校验字符集防注入）。 */
+    String buildShell(String binary, Map<String, Object> config, String b64, String queryFile,
+                      String sessionId, String toolsetsOverride) {
         StringBuilder shell = new StringBuilder();
         shell.append("export HERMES_DISABLE_LAZY_INSTALLS=1; ");
         shell.append("printf %s ").append(quote(b64)).append(" | base64 -d > ").append(queryFile).append("; ");
@@ -130,13 +151,18 @@ public class HermesAgentEngine {
         if (notBlank(reasoning)) {
             shell.append(" --reasoning ").append(quote(reasoning));
         }
-        String toolsets = configService.getString(config, "toolsets");
+        // P5 手：调用级工具集覆写（分级授权）优先于面板配置
+        String toolsets = toolsetsOverride != null && !toolsetsOverride.trim().isEmpty()
+                ? toolsetsOverride : configService.getString(config, "toolsets");
         if (notBlank(toolsets)) {
             shell.append(" -t ").append(quote(toolsets));
         }
         int maxTurns = configService.getInt(config, "maxTurns", 3);
         if (maxTurns > 0) {
             shell.append(" --max-turns ").append(maxTurns);
+        }
+        if (sessionId != null && !sessionId.trim().isEmpty() && sessionId.matches("[A-Za-z0-9_-]+")) {
+            shell.append(" --resume ").append(quote(sessionId.trim()));
         }
         shell.append(" --query-file ").append(queryFile).append("; ");
         shell.append("rm -f ").append(queryFile);
