@@ -63,7 +63,10 @@ public class FileService {
         String relPath = Paths.get(LocalDate.now().toString().replace("-", "/"),
                 UUID.randomUUID().toString().replace("-", "") + "." + ext).toString();
         Path target = Paths.get(storageRoot, "original", relPath);
-        Files.createDirectories(target.getParent());
+        // SEC-R25：getParent() 显式判空（路径结构性保证有父目录，防御式消除 SpotBugs NP_NULL）
+        if (target.getParent() != null) {
+            Files.createDirectories(target.getParent());
+        }
         Files.write(target, content);
 
         SysAttachment attachment = new SysAttachment();
@@ -99,7 +102,9 @@ public class FileService {
             try (InputStream in = Files.newInputStream(original)) {
                 byte[] watermarked = watermarkService.watermarkPdf(in, realName, userCode);
                 Path w2 = Paths.get(storageRoot, "watermarked", attachment.getFilePath());
-                Files.createDirectories(w2.getParent());
+                if (w2.getParent() != null) {
+                    Files.createDirectories(w2.getParent());
+                }
                 Files.write(w2, watermarked);
                 attachment.setIsWatermarked(1);
                 attachment.setWatermarkType("W2");
@@ -117,7 +122,9 @@ public class FileService {
                 if (!w3.startsWith(w3Base)) {
                     throw BizException.of(ErrorCode.PARAM_INVALID, "非法路径");
                 }
-                Files.createDirectories(w3.getParent());
+                if (w3.getParent() != null) {
+                    Files.createDirectories(w3.getParent());
+                }
                 Files.write(w3, watermarked);
                 Files.deleteIfExists(original);
                 attachment.setIsWatermarked(1);

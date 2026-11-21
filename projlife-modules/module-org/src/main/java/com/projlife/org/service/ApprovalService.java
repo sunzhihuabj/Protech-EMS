@@ -212,7 +212,8 @@ public class ApprovalService {
             throw BizException.conflict("该节点已处理（" + node.getStatus() + "）");
         }
         SysApproval approval = mustApproval(node.getApprovalId());
-        if (approval.getCurrentNode() != node.getNodeSeq()) {
+        // SEC-R25：装箱 Integer 用 equals 比较——原 != 引用比较依赖 IntegerCache≤127 的巧合，属 SpotBugs RC_REF_COMPARISON
+        if (!java.util.Objects.equals(approval.getCurrentNode(), node.getNodeSeq())) {
             throw BizException.conflict("非当前节点（当前 " + approval.getCurrentNode() + "，本节点 " + node.getNodeSeq() + "）");
         }
     }

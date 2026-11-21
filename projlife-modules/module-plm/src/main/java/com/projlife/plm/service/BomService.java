@@ -177,7 +177,7 @@ public class BomService {
      * 06 册 §5.1 BOM 数据质量 13 条校验（保存实时 1-7/12；发布前全量）。
      */
     public List<Map<String, Object>> validate(Long bomId) {
-        BomHeader header = mustGet(bomId);
+        mustGet(bomId); // 仅存在性校验（SEC-R25：13 条规则不读 header，原局部变量未读，消除 SpotBugs DLS）
         List<BomLine> lines = linesOf(bomId);
         List<Map<String, Object>> issues = new ArrayList<>();
         Set<Long> materialIds = new HashSet<>();

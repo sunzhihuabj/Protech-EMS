@@ -26,8 +26,8 @@ public class TraceIdFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        String traceId = request.getHeader(HEADER);
-        if (traceId == null || traceId.isEmpty()) {
+        String traceId = sanitize(request.getHeader(HEADER));
+        if (traceId == null) {
             traceId = UUID.randomUUID().toString().replace("-", "").substring(0, 32);
         }
         MDC.put(MDC_KEY, traceId);
@@ -37,5 +37,17 @@ public class TraceIdFilter extends OncePerRequestFilter {
         } finally {
             MDC.remove(MDC_KEY);
         }
+    }
+
+    /**
+     * SEC-R25：入站 traceId 白名单净化（SpotBugs CWE-113 HRS_REQUEST_PARAMETER_TO_HTTP_HEADER）。
+     * 客户端传入的 X-Trace-Id 原样回写响应头存在 CRLF 注入面；只放行 [A-Za-z0-9._-] 且 ≤64 字符，
+     * 其余一律重新生成。
+     */
+    private static String sanitize(String raw) {
+        if (raw == null || raw.isEmpty() || raw.length() > 64) {
+            return null;
+        }
+        return raw.matches("[A-Za-z0-9._\\-]+") ? raw : null;
     }
 }

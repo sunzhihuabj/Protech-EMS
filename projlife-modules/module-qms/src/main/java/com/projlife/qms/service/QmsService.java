@@ -247,7 +247,9 @@ public class QmsService {
         return resp;
     }
 
-    /** 验收要点：量具超期锁定（下拉不可选） */
+    /** 验收要点：量具超期锁定（下拉不可选）。
+     * SEC-R25：超期锁定为循环多写，补 @Transactional——中断不再留下"部分锁定"的半截状态 */
+    @Transactional
     public List<QmsGauge> usableGauges() {
         List<QmsGauge> all = gaugeMapper.selectList(new LambdaQueryWrapper<QmsGauge>()
                 .eq(QmsGauge::getStatus, "ACTIVE"));

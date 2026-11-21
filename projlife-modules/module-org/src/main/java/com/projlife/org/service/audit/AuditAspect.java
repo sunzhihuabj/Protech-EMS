@@ -106,8 +106,10 @@ public class AuditAspect {
     }
 
     private String currentIp() {
-        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes) {
-            HttpServletRequest request = ((ServletRequestAttributes) RequestContextHolder.getRequestAttributes()).getRequest();
+        // SEC-R25：取局部变量单次判定——原实现两次调用 getRequestAttributes()，二次调用可返回 null（SpotBugs NP_NULL）
+        Object attrs = RequestContextHolder.getRequestAttributes();
+        if (attrs instanceof ServletRequestAttributes) {
+            HttpServletRequest request = ((ServletRequestAttributes) attrs).getRequest();
             String forwarded = request.getHeader("X-Forwarded-For");
             return forwarded == null ? request.getRemoteAddr() : forwarded.split(",")[0].trim();
         }

@@ -202,19 +202,25 @@ public class ShbClient {
         return best;
     }
 
-    /** 读接口节流：保证距上次读取 ≥600ms（2 QPS） */
+    /**
+     * 读接口节流：保证距上次读取 ≥600ms（2 QPS）。
+     * SEC-R25：锁内只预约单调时间槽，锁外再 sleep——修正 SpotBugs SWL_SLEEP_WITH_LOCK_HELD，
+     * 休眠不再占住节流锁阻塞其他调用方；时间槽预约保证并发下间隔语义不变。
+     */
     private void throttle() {
+        long slot;
         synchronized (this) {
             long now = System.currentTimeMillis();
-            long wait = lastReadAt + READ_INTERVAL_MS - now;
-            if (wait > 0) {
-                try {
-                    Thread.sleep(wait);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
+            slot = Math.max(lastReadAt + READ_INTERVAL_MS, now);
+            lastReadAt = slot;
+        }
+        long wait = slot - System.currentTimeMillis();
+        if (wait > 0) {
+            try {
+                Thread.sleep(wait);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
             }
-            lastReadAt = System.currentTimeMillis();
         }
     }
 

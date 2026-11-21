@@ -321,7 +321,8 @@ public class ContractService {
             java.lang.reflect.Method getter = CtContract.class.getMethod(
                     "get" + Character.toUpperCase(field.charAt(0)) + field.substring(1));
             return getter.invoke(c);
-        } catch (Exception ex) {
+        } catch (ReflectiveOperationException ex) {
+            // getter 不存在/不可访问/内部异常 → 视为该要素缺失（SEC-R25：原 catch(Exception) 过宽，SpotBugs REC）
             return null;
         }
     }

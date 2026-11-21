@@ -1,6 +1,7 @@
 package com.projlife.contract.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.projlife.common.context.UserContextHolder;
 import com.projlife.common.exception.BizException;
 import com.projlife.common.exception.ErrorCode;
@@ -75,7 +76,13 @@ public class ContractFinanceService {
     @Audited(module = "contract", action = "apply_invoice", targetType = "ct_invoice", targetId = "{0.invoiceNo}")
     @Transactional
     public Long applyInvoice(CtInvoice invoice) {
-        CtContract contract = mustGet(invoice.getContractId());
+        // SEC-R25：行锁（FOR UPDATE）串行化同一合同的开票累计校验——并发下 BR-CT-07 超额校验不被击穿
+        CtContract contract = contractMapper.selectOne(new LambdaQueryWrapper<CtContract>()
+                .eq(CtContract::getId, invoice.getContractId())
+                .last("FOR UPDATE"));
+        if (contract == null) {
+            throw BizException.notFound("合同不存在");
+        }
         enforceFilingDeadline(contract);
         if (invoice.getAmount() == null || invoice.getAmount().signum() <= 0) {
             throw BizException.badRequest("开票金额必填且 >0");
@@ -103,10 +110,16 @@ public class ContractFinanceService {
         if (invoice == null) {
             throw BizException.notFound("发票不存在");
         }
-        invoice.setStatus("CONFIRMED");
-        invoice.setConfirmBy(UserContextHolder.currentUserId());
-        invoice.setTPlusRef(tPlusRef);
-        invoiceMapper.updateById(invoice);
+        // SEC-R25：CAS 守卫（状态条件更新）——并发/重复确认只放行一次（状态机不允许 CONFIRMED→CONFIRMED）
+        int updated = invoiceMapper.update(null, new LambdaUpdateWrapper<CtInvoice>()
+                .eq(CtInvoice::getId, invoiceId)
+                .ne(CtInvoice::getStatus, "CONFIRMED")
+                .set(CtInvoice::getStatus, "CONFIRMED")
+                .set(CtInvoice::getConfirmBy, UserContextHolder.currentUserId())
+                .set(CtInvoice::getTPlusRef, tPlusRef));
+        if (updated == 0) {
+            throw BizException.badRequest("发票已确认，禁止重复确认");
+        }
     }
 
     /** FR-CT-36：收款录入（商务） */
@@ -135,12 +148,15 @@ public class ContractFinanceService {
         if (receipt == null) {
             throw BizException.notFound("回款单不存在");
         }
-        if ("CONFIRMED".equals(receipt.getStatus())) {
+        // SEC-R25：CAS 守卫（状态条件更新）——并发双确认只有一个通过，杜绝计划行 actualAmount 被重复累加
+        int updated = receiptMapper.update(null, new LambdaUpdateWrapper<CtReceipt>()
+                .eq(CtReceipt::getId, receiptId)
+                .ne(CtReceipt::getStatus, "CONFIRMED")
+                .set(CtReceipt::getStatus, "CONFIRMED")
+                .set(CtReceipt::getConfirmBy, UserContextHolder.currentUserId()));
+        if (updated == 0) {
             throw BizException.badRequest("回款单已确认，禁止重复确认");
         }
-        receipt.setStatus("CONFIRMED");
-        receipt.setConfirmBy(UserContextHolder.currentUserId());
-        receiptMapper.updateById(receipt);
         if (receipt.getPaymentPlanId() != null) {
             CtContractPaymentPlan plan = planMapper.selectById(receipt.getPaymentPlanId());
             if (plan != null) {

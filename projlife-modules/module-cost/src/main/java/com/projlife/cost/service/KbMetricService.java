@@ -23,7 +23,7 @@ import java.util.Map;
  * 指标口径定义 + 快照落库 + 阈值灯色判定 + 期间趋势下钻。
  *
  * <p>灯色口径（A-35）：target 存在时按完成率 value/target 判定——≥1 GREEN、
- * ≥yellowRatio(默认 0.9) YELLOW、其余 RED；threshold_json 可覆盖 yellowRatio/redRatio。</p>
+ * ≥yellowRatio(默认 0.9) YELLOW、其余 RED；threshold_json 可覆盖 yellowRatio。</p>
  */
 @Service
 public class KbMetricService {
@@ -117,16 +117,12 @@ public class KbMetricService {
             return "GREEN"; // 无目标值不判灯（口径未定义不误报）
         }
         BigDecimal yellowRatio = new BigDecimal("0.9");
-        BigDecimal redRatio = new BigDecimal("0.8");
         if (def.getThresholdJson() != null && def.getThresholdJson().contains("yellowRatio")) {
             try {
                 Map<?, ?> thresholds = new com.fasterxml.jackson.databind.ObjectMapper()
                         .readValue(def.getThresholdJson(), Map.class);
                 if (thresholds.get("yellowRatio") != null) {
                     yellowRatio = new BigDecimal(String.valueOf(thresholds.get("yellowRatio")));
-                }
-                if (thresholds.get("redRatio") != null) {
-                    redRatio = new BigDecimal(String.valueOf(thresholds.get("redRatio")));
                 }
             } catch (Exception ignore) {
                 // 口径 JSON 非法时用默认比例

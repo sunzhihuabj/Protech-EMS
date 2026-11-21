@@ -1,6 +1,7 @@
 package com.projlife.eng.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.projlife.common.exception.BizException;
 import com.projlife.common.exception.ErrorCode;
 import com.projlife.common.context.UserContextHolder;
@@ -162,10 +163,24 @@ public class EngRecordService {
                     "累计退料不得超领料数量（已退 " + returned + "，本次 " + qty + "，领料 " + issue.getIssueQty() + "）",
                     "请核对现场余料后重新登记");
         }
-        issue.setReturnQty(returned.add(qty));
-        issue.setStatus(issue.getReturnQty().compareTo(issue.getIssueQty()) == 0 ? "RETURNED" : "ISSUED");
-        materialIssueMapper.updateById(issue);
-        return issue;
+        // SEC-R25：CAS 条件更新——并发退料在 DB 行内原子判定"累计不超领料"，杜绝读-改-写丢失更新导致超退
+        int updated = materialIssueMapper.update(null, new LambdaUpdateWrapper<EngMaterialIssue>()
+                .eq(EngMaterialIssue::getId, id)
+                .apply("IFNULL(return_qty,0) + {0} <= issue_qty", qty)
+                .setSql("return_qty = IFNULL(return_qty,0) + " + qty.toPlainString()));
+        if (updated == 0) {
+            throw BizException.blocked("ENG-RETURN-OVER",
+                    "累计退料不得超领料数量（并发校验拦截）", "请核对现场余料后重新登记");
+        }
+        EngMaterialIssue after = materialIssueMapper.selectById(id);
+        String nextStatus = after.getReturnQty().compareTo(after.getIssueQty()) == 0 ? "RETURNED" : "ISSUED";
+        if (!nextStatus.equals(after.getStatus())) {
+            materialIssueMapper.update(null, new LambdaUpdateWrapper<EngMaterialIssue>()
+                    .eq(EngMaterialIssue::getId, id)
+                    .set(EngMaterialIssue::getStatus, nextStatus));
+            after.setStatus(nextStatus);
+        }
+        return after;
     }
 
     /** 售后工单：WO 编号 + TO_DISPATCH */

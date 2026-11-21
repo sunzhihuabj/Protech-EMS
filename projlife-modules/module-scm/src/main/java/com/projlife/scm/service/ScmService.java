@@ -1,6 +1,7 @@
 package com.projlife.scm.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.projlife.common.api.PageReq;
 import com.projlife.common.api.PageResp;
@@ -244,11 +245,14 @@ public class ScmService {
         // 需求合并标记（FR-SCM-13）
         if (requirementIds != null) {
             for (Long reqId : requirementIds) {
-                ScmPurchaseRequirement requirement = requirementMapper.selectById(reqId);
-                if (requirement != null) {
-                    requirement.setStatus("MERGED");
-                    requirement.setMergePoId(order.getId());
-                    requirementMapper.updateById(requirement);
+                // SEC-R25：CAS 抢占合并——并发创建 PO 时同一需求只允许并入一单，杜绝双 PO 并吞同一需求
+                int updated = requirementMapper.update(null, new LambdaUpdateWrapper<ScmPurchaseRequirement>()
+                        .eq(ScmPurchaseRequirement::getId, reqId)
+                        .ne(ScmPurchaseRequirement::getStatus, "MERGED")
+                        .set(ScmPurchaseRequirement::getStatus, "MERGED")
+                        .set(ScmPurchaseRequirement::getMergePoId, order.getId()));
+                if (updated == 0) {
+                    throw BizException.badRequest("采购需求 " + reqId + " 已并入其他采购单，不可重复合并");
                 }
             }
         }

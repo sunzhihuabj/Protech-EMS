@@ -106,7 +106,7 @@ public class DictService {
     @Audited(module = "system", action = "create_dict_item", targetType = "sys_dict_item", targetId = "{0.itemCode}")
     @Transactional
     public Long createItem(DictItemReq req) {
-        SysDictType type = mustGet(req.typeId);
+        mustGet(req.typeId); // 仅存在性校验（SEC-R25：原局部变量未读，消除 SpotBugs DLS）
         if (itemMapper.selectCount(new LambdaQueryWrapper<SysDictItem>()
                 .eq(SysDictItem::getTypeId, req.typeId)
                 .eq(SysDictItem::getItemCode, req.itemCode)) > 0) {

@@ -38,7 +38,7 @@ public class ApprovalController {
         String targetDesc = (String) body.get("targetDesc");
         List<Map<String, Object>> chainRaw = (List<Map<String, Object>>) body.get("chain");
         List<long[]> chain = chainRaw.stream()
-                .map(n -> new long[]{ 0, Long.valueOf(String.valueOf(n.get("approverId"))) })
+                .map(n -> new long[]{ 0, Long.parseLong(String.valueOf(n.get("approverId"))) })
                 .collect(java.util.stream.Collectors.toList());
         return ApiResponse.ok(approvalService.submit(type, targetId, targetDesc, chain));
     }
