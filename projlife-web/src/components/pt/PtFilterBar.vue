@@ -6,13 +6,13 @@
       <el-form inline size="small" @submit.native.prevent>
         <el-form-item v-for="f in visibleFields" :key="f.prop" :label="f.label">
           <el-select v-if="f.type === 'select'" v-model="model[f.prop]" clearable filterable
-                     :placeholder="f.label" style="width: 160px" @change="$emit('search', model)">
+                     :placeholder="f.label" style="min-width: 160px; flex: 0 1 auto" @change="$emit('search', model)">
             <el-option v-for="o in f.options || []" :key="o.value" :value="o.value" :label="o.label" />
           </el-select>
           <el-date-picker v-else-if="f.type === 'date'" v-model="model[f.prop]" type="date"
-                          value-format="yyyy-MM-dd" :placeholder="f.label" style="width: 150px"
+                          value-format="yyyy-MM-dd" :placeholder="f.label" style="min-width: 150px; flex: 0 1 auto"
                           @change="$emit('search', model)" />
-          <el-input v-else v-model.trim="model[f.prop]" :placeholder="f.label" style="width: 200px"
+          <el-input v-else v-model.trim="model[f.prop]" :placeholder="f.label" style="min-width: 200px; flex: 0 1 auto"
                     @keyup.enter.native="$emit('search', model)" />
         </el-form-item>
       </el-form>

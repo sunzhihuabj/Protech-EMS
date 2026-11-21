@@ -1,0 +1,189 @@
+<template>
+  <div>
+    <div class="pl-toolbar">
+      <el-button v-permission="'inv:slow:manage'" size="small" type="primary" icon="el-icon-plus" @click="slowDialog = true">登记呆滞</el-button>
+      <el-button size="small" icon="el-icon-refresh" @click="loadSlow">刷新</el-button>
+    </div>
+    <el-table :data="slowList" v-loading="slowLoading" size="small">
+      <el-table-column prop="id" label="ID" width="60" />
+      <el-table-column prop="materialId" label="物料" width="90" />
+      <el-table-column prop="qty" label="数量" width="90" />
+      <el-table-column prop="ageDays" label="库龄" width="80" />
+      <el-table-column prop="responsibility" label="责任(E-38)" width="140" />
+      <el-table-column prop="status" label="状态" width="120">
+        <template slot-scope="{ row }">
+          <el-tag size="mini" :type="row.status === 'DISPOSED' ? 'info' : row.status === 'CANDIDATE' ? 'warning' : ''">{{ row.status }}</el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="操作" width="240">
+        <template slot-scope="{ row }">
+          <el-button v-if="row.status === 'CANDIDATE'" size="mini" type="text" @click="confirmSlow(row)">确认（需归因）</el-button>
+          <el-button v-if="row.status === 'CONFIRMED'" size="mini" type="text" @click="dispose(row)">发起处置</el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+
+    <!-- SPRINT-UID-R15：处置单台账（审批 L1/L2/L3 + 完成回填）——修复"发起后无审批/完成入口"断链 -->
+    <h4 class="inv-sub">处置单（DP 编号 · E-39 方式 · A-31 分级审批）</h4>
+    <el-table :data="disposalList" v-loading="disposalLoading" size="small" border>
+      <el-table-column prop="id" label="ID" width="60" />
+      <el-table-column prop="disposalNo" label="处置单号" width="150" />
+      <el-table-column prop="slowMovingId" label="呆滞ID" width="80" />
+      <el-table-column prop="method" label="处置方式" width="110" />
+      <el-table-column prop="qty" label="数量" width="90" />
+      <el-table-column prop="expectAmount" label="预计金额" width="100" align="right" />
+      <el-table-column prop="actualAmount" label="实际金额" width="100" align="right">
+        <template slot-scope="{ row }">{{ row.actualAmount == null ? '—' : row.actualAmount }}</template>
+      </el-table-column>
+      <el-table-column prop="approvalLevel" label="审批级" width="90">
+        <template slot-scope="{ row }">{{ row.approvalLevel || '—' }}</template>
+      </el-table-column>
+      <el-table-column label="状态" width="96">
+        <template slot-scope="{ row }">
+          <el-tag v-if="row.disposedAt" size="mini" type="success">已完成</el-tag>
+          <el-tag v-else-if="row.approvedAt" size="mini" type="warning">待完成</el-tag>
+          <el-tag v-else size="mini" type="danger">待审批</el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="操作" width="150" fixed="right">
+        <template slot-scope="{ row }">
+          <el-button v-if="!row.approvedAt" size="mini" type="text" class="inv-act"
+                     v-permission="'inv:slow:manage'" @click="approveDisposal(row)">审批</el-button>
+          <el-button v-if="row.approvedAt && !row.disposedAt" size="mini" type="text" class="inv-act"
+                     v-permission="'inv:slow:manage'" @click="completeDisposal(row)">完成</el-button>
+          <span v-if="row.disposedAt" class="pl-empty-val">—</span>
+        </template>
+      </el-table-column>
+    </el-table>
+
+    <!-- 呆滞登记弹窗（简化：E-38 归因在确认时落库） -->
+    <el-dialog title="登记呆滞（CANDIDATE，AI 扫描亦可产出）" :visible.sync="slowDialog" width="460px">
+      <el-form label-width="110px" size="small">
+        <el-form-item label="物料ID" required><el-input v-model.trim="slowForm.materialId" /></el-form-item>
+        <el-form-item label="数量" required><el-input v-model.trim="slowForm.qty" /></el-form-item>
+        <el-form-item label="责任(E-38)">
+          <el-select v-model="slowForm.responsibility" style="width: 100%">
+            <el-option v-for="r in responsibilities" :key="r" :value="r" :label="r" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <div slot="footer">
+        <el-button size="small" @click="slowDialog = false">取消</el-button>
+        <el-button size="small" type="primary" @click="registerSlow">登记</el-button>
+      </div>
+    </el-dialog>
+
+    <!-- 处置弹窗 -->
+    <el-dialog title="发起处置（E-39，DP 编号）" :visible.sync="disposeDialog" width="460px">
+      <el-form label-width="110px" size="small">
+        <el-form-item label="处置方式" required>
+          <el-select v-model="disposeForm.method" style="width: 100%">
+            <el-option v-for="m in methods" :key="m" :value="m" :label="m" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="数量" required><el-input v-model.trim="disposeForm.qty" /></el-form-item>
+        <el-form-item label="预期金额"><el-input v-model.trim="disposeForm.expectAmount" /></el-form-item>
+        <el-form-item label="备注"><el-input v-model="disposeForm.remark" /></el-form-item>
+      </el-form>
+      <div slot="footer">
+        <el-button size="small" @click="disposeDialog = false">取消</el-button>
+        <el-button size="small" type="primary" @click="createDisposal">发起</el-button>
+      </div>
+    </el-dialog>
+  </div>
+</template>
+
+<script>
+import http from '@/api/request'
+import { showError } from '@/api/request'
+
+const METHODS = ['REUSE', 'SERVICE', 'REMODEL', 'SELL', 'SCRAP', 'CUSTOMER']
+const RESPONSIBILITIES = ['DESIGN', 'PURCHASE_OVER', 'PRODUCTION_LEFT', 'ORDER_CANCEL', 'QUALITY', 'HISTORY']
+
+export default {
+  name: 'InvSlowTab',
+  data() {
+    return {
+      methods: METHODS, responsibilities: RESPONSIBILITIES,
+      slowList: [], slowLoading: false, slowDialog: false,
+      slowForm: { responsibility: 'DESIGN' }, disposeDialog: false, disposeForm: {}, disposeRow: null,
+      // SPRINT-UID-R15：处置单台账
+      disposalList: [], disposalLoading: false
+    }
+  },
+  mounted() {
+    this.loadSlow()
+    this.loadDisposals()
+  },
+  methods: {
+    /** SPRINT-UID-R15：处置单审批（L1/L2/L3 分级） */
+    loadDisposals() {
+      this.disposalLoading = true
+      http.get('/inv/slow-moving/disposals').then(body => { this.disposalList = body.data || [] })
+        .catch(showError).finally(() => { this.disposalLoading = false })
+    },
+    approveDisposal(row) {
+      this.$prompt('审批级别（L1 主管 / L2 部门 / L3 总经理，按金额分级 A-31）', `审批处置单 ${row.disposalNo}`, {
+        inputPattern: /^L[123]$/, inputErrorMessage: '请输入 L1 / L2 / L3',
+        confirmButtonText: '通过', cancelButtonText: '取消'
+      }).then(({ value }) => {
+        http.post(`/inv/slow-moving/disposals/${row.id}/approve`, { level: value }).then(() => {
+          this.$message.success(`已按 ${value} 级审批通过`)
+          this.loadDisposals()
+        }).catch(showError)
+      }).catch(() => {})
+    },
+    completeDisposal(row) {
+      this.$prompt('实际处置金额（回填，元）', `完成处置单 ${row.disposalNo}`, {
+        inputPattern: /^\d+(\.\d{1,2})?$/, inputErrorMessage: '请输入金额（最多两位小数）',
+        confirmButtonText: '完成', cancelButtonText: '取消'
+      }).then(({ value }) => {
+        http.post(`/inv/slow-moving/disposals/${row.id}/complete`, { actualAmount: value }).then(() => {
+          this.$message.success('处置已完成（呆滞台账置 DISPOSED）')
+          this.loadDisposals()
+          this.loadSlow()
+        }).catch(showError)
+      }).catch(() => {})
+    },
+    loadSlow() {
+      this.slowLoading = true
+      http.get('/inv/slow-moving').then(body => {
+        this.slowList = body.data || []
+      }).catch(showError).finally(() => { this.slowLoading = false })
+    },
+    registerSlow() {
+      http.post('/inv/slow-moving', this.slowForm).then(() => {
+        this.$message.success('呆滞已登记（CANDIDATE）')
+        this.slowDialog = false
+        this.loadSlow()
+      }).catch(showError)
+    },
+    confirmSlow(row) {
+      // E-38 归因在建档时落库，确认仅做状态推进（无归因服务端 422+INV-NO-RESPONSIBILITY）
+      http.post(`/inv/slow-moving/${row.id}/confirm`).then(() => {
+        this.$message.success('呆滞已确认')
+        this.loadSlow()
+      }).catch(showError)
+    },
+    dispose(row) {
+      this.disposeRow = row
+      this.disposeForm = { method: 'SELL', qty: row.qty }
+      this.disposeDialog = true
+    },
+    createDisposal() {
+      http.post(`/inv/slow-moving/${this.disposeRow.id}/disposals`, this.disposeForm).then(body => {
+        const d = body.data || {}
+        this.$message.success('处置单 ' + d.disposalNo + '（' + d.approvalLevel + '）已发起，待审批')
+        this.disposeDialog = false
+        this.loadSlow()
+      }).catch(showError)
+    }
+  }
+}
+</script>
+
+<style scoped>
+.inv-sub { margin: 16px 0 8px; font-size: 14px; color: var(--ink); }
+.inv-act { color: var(--pri-500, #1F7B8C); font-weight: 600; }
+.inv-act:hover { color: var(--pri-700, #155E6C); }
+</style>

@@ -136,3 +136,9 @@ R16 下批候选清掉 3 组功能 + 审核识别的审计遗留三项，详见 
 - **P1-3.4 表单校验模式升级（两入口）**：Projects 手动立项（五字段 rules+validate，planEnd 配对保留）；MdmConsole 新建客户/新建物料弹窗（rules 化+validate 包装，unit prop 补位）——错误落位+自动聚焦，替换整页 toast；历史查询类表单不迁移（意见书口径）
 - **P1-3.2 批量操作（两场景）**：Contracts 批量提交评审（selectable+批量条+仅 DRAFT+>50 导出引导+循环汇总+失败明细）；Inspection 批量录入结论（selectable+弹窗 PASS/FAIL+循环 correct，PROCESS 联动 MES 语义不变）——复用单条接口循环零后端新增
 - 详见 docs/SPRINT-R22.md
+
+## 十四、R23 · 上帝页拆分 + P2 快速项（2026-11-21，codebuddy 意见书 P1-3.3/P2-2，SPRINT-R23）
+
+- **P1-3.3 上帝页拆分（三个 30KB+ 单文件 → 12 个异步子组件）**：EngPortal（5 tab）/MdmConsole（3 tab）/Inventory（4 tab）各自拆为 portal//console//inventory/ 子组件目录——业务逻辑逐行原样迁移（零改动），子组件自包含自行加载数据；父框架 = tabs 骨架 + 异步组件注册 + keep-alive + v-if 挂载（首访才加载 chunk）；跨 tab 数据通知走事件；主文件 113KB → 4.96KB，EngPortal chunk 37.65KB → 1.71KB
+- **P2-2 PtFilterBar 宽度弹性化**：三处固定 width → min-width + flex（不单独立项，随拆分顺带）
+- 详见 docs/SPRINT-R23.md（含拆分纪律与余项清单）
