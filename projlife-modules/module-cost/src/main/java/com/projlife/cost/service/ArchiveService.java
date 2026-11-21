@@ -72,7 +72,13 @@ public class ArchiveService {
     @RequirePermission("arc:manage")
     @Transactional
     public ArcBorrow borrow(ArcBorrow borrow) {
-        ArcArchive archive = mustArchive(borrow.getArchiveId());
+        // SEC-R27：档案行 FOR UPDATE——同档案并发借出串行化（第二个事务在行锁上等待，
+        // 获锁后的在借计数快照能看到先借者已提交的 OUT 记录，重复借出消除）
+        ArcArchive archive = archiveMapper.selectOne(new LambdaQueryWrapper<ArcArchive>()
+                .eq(ArcArchive::getId, borrow.getArchiveId()).last("FOR UPDATE"));
+        if (archive == null) {
+            throw BizException.notFound("档案不存在: " + borrow.getArchiveId());
+        }
         if (!"IN".equals(archive.getStatus())) {
             throw BizException.blocked("ARC-NOT-IN",
                     "档案当前状态 " + archive.getStatus() + " 不可借出", "请先归还或在档案台账确认状态");

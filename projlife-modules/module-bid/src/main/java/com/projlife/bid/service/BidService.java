@@ -171,7 +171,20 @@ public class BidService {
         raw.setHttpStatus(200);
         raw.setContentHash(contentHash);
         raw.setFetchedAt(LocalDateTime.now());
-        rawMapper.insert(raw);
+        try {
+            rawMapper.insert(raw);
+        } catch (org.springframework.dao.DuplicateKeyException ex) {
+            // SEC-R27：并发同内容抓取撞 uniq_bid_raw_hash——幂等短路回查公告（层 2 语义等价，查后插竞态窗口消除）
+            BidNotice dupRaw = noticeMapper.selectOne(new LambdaQueryWrapper<BidNotice>()
+                    .eq(BidNotice::getContentHash, contentHash).last("LIMIT 1"));
+            if (dupRaw != null) {
+                result.put("dedup", "HASH_DUPLICATE");
+                result.put("noticeId", dupRaw.getId());
+                result.put("noticeCode", dupRaw.getNoticeCode());
+                return result;
+            }
+            throw ex;
+        }
 
         // 层 3：跨源合并——同业主同项目同标段视为同一标的
         if (ownerId != null && projectName != null) {
@@ -221,7 +234,21 @@ public class BidService {
                 noticeMapper.updateById(parent);
             }
         }
-        noticeMapper.insert(notice);
+        try {
+            noticeMapper.insert(notice);
+        } catch (org.springframework.dao.DuplicateKeyException ex) {
+            // SEC-R27：并发撞 uniq_bid_notice_hash——幂等短路（URL 归一去重为层 1 应用层预检：
+            // url varchar(1000) 超唯一键 3072 字节上限，前缀键语义失真不加键）
+            BidNotice dupNotice = noticeMapper.selectOne(new LambdaQueryWrapper<BidNotice>()
+                    .eq(BidNotice::getContentHash, contentHash).last("LIMIT 1"));
+            if (dupNotice != null) {
+                result.put("dedup", "HASH_DUPLICATE");
+                result.put("noticeId", dupNotice.getId());
+                result.put("noticeCode", dupNotice.getNoticeCode());
+                return result;
+            }
+            throw ex;
+        }
         source.setLastWatermark(LocalDateTime.now());
         sourceMapper.updateById(source);
 
@@ -320,26 +347,41 @@ public class BidService {
         String level = score.compareTo(new BigDecimal(70)) >= 0 ? "HIGH"
                 : score.compareTo(new BigDecimal(50)) >= 0 ? "MEDIUM" : "ARCHIVED";
 
-        BidMatch existing = matchMapper.selectOne(new LambdaQueryWrapper<BidMatch>()
-                .eq(BidMatch::getNoticeId, notice.getId())
-                .eq(BidMatch::getRuleVersion, ruleVersion).last("LIMIT 1"));
-        if (existing == null) {
-            existing = new BidMatch();
-            existing.setNoticeId(notice.getId());
-            existing.setRuleVersion(ruleVersion);
-        }
-        existing.setScore(score);
-        existing.setLevel(level);
         // JSON 列要求合法 JSON（HashMap.toString 不是 JSON，MySQL 会拒收）
+        String breakdownJson;
         try {
-            existing.setBreakdown(new com.fasterxml.jackson.databind.ObjectMapper()
-                    .writeValueAsString(breakdown));
+            breakdownJson = new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(breakdown);
         } catch (Exception e) {
             throw new IllegalStateException("breakdown 序列化失败", e);
         }
-        if (existing.getId() == null) {
+        // SEC-R27：查后插/upsert 收敛——先条件更新（uniq_bid_match notice_id+rule_version），无行再插入，
+        // 并发撞键回查更新（insert-first 竞态窗口消除）
+        int updated = matchMapper.update(null, new LambdaUpdateWrapper<BidMatch>()
+                .eq(BidMatch::getNoticeId, notice.getId())
+                .eq(BidMatch::getRuleVersion, ruleVersion)
+                .set(BidMatch::getScore, score)
+                .set(BidMatch::getLevel, level)
+                .set(BidMatch::getBreakdown, breakdownJson));
+        if (updated > 0) {
+            return matchMapper.selectOne(new LambdaQueryWrapper<BidMatch>()
+                    .eq(BidMatch::getNoticeId, notice.getId())
+                    .eq(BidMatch::getRuleVersion, ruleVersion).last("LIMIT 1"));
+        }
+        BidMatch existing = new BidMatch();
+        existing.setNoticeId(notice.getId());
+        existing.setRuleVersion(ruleVersion);
+        existing.setScore(score);
+        existing.setLevel(level);
+        existing.setBreakdown(breakdownJson);
+        try {
             matchMapper.insert(existing);
-        } else {
+        } catch (org.springframework.dao.DuplicateKeyException ex) {
+            existing = matchMapper.selectOne(new LambdaQueryWrapper<BidMatch>()
+                    .eq(BidMatch::getNoticeId, notice.getId())
+                    .eq(BidMatch::getRuleVersion, ruleVersion).last("LIMIT 1"));
+            existing.setScore(score);
+            existing.setLevel(level);
+            existing.setBreakdown(breakdownJson);
             matchMapper.updateById(existing);
         }
         return existing;
@@ -391,7 +433,15 @@ public class BidService {
             subscribe.setId(existing.getId());
             subscribeMapper.updateById(subscribe);
         } else {
-            subscribeMapper.insert(subscribe);
+            try {
+                subscribeMapper.insert(subscribe);
+            } catch (org.springframework.dao.DuplicateKeyException ex) {
+                // SEC-R27：并发首订撞 uniq_bid_sub_user——回查改更新（每用户一条语义不变）
+                BidSubscribe winner = subscribeMapper.selectOne(new LambdaQueryWrapper<BidSubscribe>()
+                        .eq(BidSubscribe::getUserId, subscribe.getUserId()).last("LIMIT 1"));
+                subscribe.setId(winner.getId());
+                subscribeMapper.updateById(subscribe);
+            }
         }
         return subscribe;
     }

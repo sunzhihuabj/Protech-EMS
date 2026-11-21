@@ -97,7 +97,16 @@ public class UserService {
         user.setMustChangePwd(1);
         user.setPwdUpdatedAt(LocalDateTime.now());
         user.setRemark(req.remark);
-        userMapper.insert(user);
+        try {
+            userMapper.insert(user);
+        } catch (org.springframework.dao.DuplicateKeyException ex) {
+            // SEC-R27：并发建档撞 uniq_user_name/uniq_user_code——按实际冲突列回原文案（查重预检的 DB 兜底）
+            if (userMapper.selectCount(new LambdaQueryWrapper<SysUser>()
+                    .eq(SysUser::getUsername, req.username)) > 0) {
+                throw BizException.badRequest("登录名已存在：" + req.username);
+            }
+            throw BizException.badRequest("工号已存在：" + req.userCode);
+        }
         assignRoles(user.getId(), req.roleIds);
         return user.getId();
     }

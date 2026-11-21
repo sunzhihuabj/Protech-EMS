@@ -101,7 +101,12 @@ public class ScmService {
         onboarding.setCurrentStage("REGISTERED");
         onboarding.setStageStatus("PASSED");
         onboarding.setApplyBy(UserContextHolder.currentUserId());
-        onboardingMapper.insert(onboarding);
+        try {
+            onboardingMapper.insert(onboarding);
+        } catch (org.springframework.dao.DuplicateKeyException ex) {
+            // SEC-R27：并发注册撞 uniq_onboarding_supplier——回原文案（查后插竞态窗口消除）
+            throw BizException.badRequest("该供应商已有准入档案");
+        }
         return onboarding.getId();
     }
 

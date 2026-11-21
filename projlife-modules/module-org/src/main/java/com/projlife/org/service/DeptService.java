@@ -114,16 +114,18 @@ public class DeptService {
     @Audited(module = "org", action = "delete_dept", targetType = "sys_department", targetId = "{0}")
     @Transactional
     public void delete(Long id) {
-        long childCount = deptMapper.selectCount(new LambdaQueryWrapper<SysDepartment>()
-                .eq(SysDepartment::getParentId, id));
-        if (childCount > 0) {
-            throw BizException.badRequest("存在下级部门，不可删除");
-        }
-        long userCount = userMapper.selectCount(new LambdaQueryWrapper<SysUser>()
-                .eq(SysUser::getDeptId, id).eq(SysUser::getStatus, "ACTIVE"));
-        if (userCount > 0) {
+        // SEC-R27：守卫与删除原子化（JOIN-UPDATE 绕 MySQL 1093 自表子查询限制），消除查后删 TOCTOU
+        int rows = deptMapper.deleteIfVacant(id);
+        if (rows == 0) {
+            SysDepartment current = deptMapper.selectById(id);
+            if (current == null || (current.getDeleted() != null && current.getDeleted() == 1)) {
+                return; // 不存在或已删——保持原 deleteById 的静默语义
+            }
+            if (deptMapper.selectCount(new LambdaQueryWrapper<SysDepartment>()
+                    .eq(SysDepartment::getParentId, id)) > 0) {
+                throw BizException.badRequest("存在下级部门，不可删除");
+            }
             throw BizException.badRequest("部门下存在在职用户，不可删除");
         }
-        deptMapper.deleteById(id);
     }
 }

@@ -169,6 +169,15 @@ eng_ok = "SEC-R26：AI 网关调用移出事务" in eng
 check("D15 短事务在位（AI/导入/库存 TransactionTemplate ×3）+ dailyLog 事务移除标记",
       len(tx_missing) == 0 and eng_ok, "missing=%s" % tx_missing)
 
+# D16 查后插收敛（SEC-R27）：DuplicateKeyException 捕获 + FOR UPDATE 行锁串行化的体量下限
+dk = fu = 0
+for p in java_paths:
+    src = open(p, encoding="utf-8", errors="replace").read()
+    dk += src.count("DuplicateKeyException")
+    fu += src.count("FOR UPDATE")
+check("D16 查后插收敛（DuplicateKeyException ≥4）+ 行锁串行化（FOR UPDATE ≥4）",
+      dk >= 4 and fu >= 4, "dup=%d forUpdate=%d" % (dk, fu))
+
 print()
 if failures:
     print("deep-audit 门禁: FAIL（%d/%d 项未过）：%s" % (len(failures), total_checks[0], "、".join(failures)))

@@ -214,10 +214,13 @@ public class SlowMovingService {
     @Transactional
     public int autoScanFromBatches(int ageThresholdDays) {
         LocalDate cutoff = LocalDate.now().minusDays(ageThresholdDays);
+        // SEC-R27：FOR UPDATE 锁定候选批次行——并发双跑串行化（后跑者获锁后其快照读才建立，
+        // 能看到先跑者已提交的未闭环台账，"同物料重复登记"消除）
         List<InvBatch> batches = batchMapper.selectList(new LambdaQueryWrapper<InvBatch>()
                 .le(InvBatch::getReceiptDate, cutoff)
                 .gt(InvBatch::getQty, 0)
-                .eq(InvBatch::getDeleted, 0));
+                .eq(InvBatch::getDeleted, 0)
+                .last("FOR UPDATE"));
         int created = 0;
         for (InvBatch batch : batches) {
             // 同物料已有未闭环台账（CANDIDATE/CONFIRMED/DISPOSING）则跳过，避免重复登记
