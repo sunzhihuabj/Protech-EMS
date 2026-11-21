@@ -39,12 +39,17 @@ public class InventoryService {
     private final TPlusAdapter tPlusAdapter;
     private final CodeSequenceService codeSequenceService;
 
+    private final org.springframework.transaction.support.TransactionTemplate txTemplate;
+
     public InventoryService(InvTransactionMapper transactionMapper, InvStockCacheMapper stockCacheMapper,
-                            TPlusAdapter tPlusAdapter, CodeSequenceService codeSequenceService) {
+                            TPlusAdapter tPlusAdapter, CodeSequenceService codeSequenceService,
+                            org.springframework.transaction.PlatformTransactionManager transactionManager) {
         this.transactionMapper = transactionMapper;
         this.stockCacheMapper = stockCacheMapper;
         this.tPlusAdapter = tPlusAdapter;
         this.codeSequenceService = codeSequenceService;
+        // SEC-R26：T+ 推送移出事务——落库/回写改编程式短事务（适配器切真实 API 后 HTTP 不占连接池）
+        this.txTemplate = new org.springframework.transaction.support.TransactionTemplate(transactionManager);
     }
 
     public InvTransaction byIdempotencyKey(String idempotencyKey) {
@@ -61,7 +66,6 @@ public class InventoryService {
      * ④ 推 T+（MOCK 恒成功）→ 回写凭证号 SYNCED / 失败 EXCEPTION
      */
     @Audited(module = "inv", action = "submit_transaction", targetType = "inv_transaction", targetId = "{0.txnNo}")
-    @Transactional
     public InvTransaction submit(InvTransaction txn) {
         if (txn.getIdempotencyKey() == null || txn.getIdempotencyKey().isEmpty()) {
             throw BizException.badRequest("幂等键必填（来源单号+行号+动作，BR-INV-03）");
@@ -87,68 +91,89 @@ public class InventoryService {
         // BR-INV-02：出库校验可用量——SPRINT-SEC1 F4 原子条件扣减根除 TOCTOU：
         // 先 UPDATE ... WHERE qty_available >= ? 原子预扣（并发两笔出库不可能同时通过）；
         // 无行时回退台账推算校验（冷键首笔，refreshCache 将建行）。
-        boolean preDeducted = false;
-        if ("ISSUE".equals(txn.getTxnType()) || (txn.getQty().signum() < 0
-                && !"COUNT_ADJ".equals(txn.getTxnType()) && !"ADJUST".equals(txn.getTxnType()))) {
-            BigDecimal need = txn.getQty().abs();
-            int deducted = stockCacheMapper.deductIfAvailable(
-                    txn.getLegalEntityId(), txn.getWarehouseCode(), txn.getMaterialId(), need);
-            if (deducted == 1) {
-                preDeducted = true;
-            } else {
-                InvStockCache row = stockCacheMapper.selectOne(new LambdaQueryWrapper<InvStockCache>()
-                        .eq(InvStockCache::getLegalEntityId, txn.getLegalEntityId())
-                        .eq(InvStockCache::getWarehouseCode, txn.getWarehouseCode())
-                        .eq(InvStockCache::getMaterialId, txn.getMaterialId())
-                        .last("LIMIT 1"));
-                if (row != null) {
-                    throw BizException.badRequest("可用量不足：当前可用 " + row.getQtyAvailable()
-                            + "，本次出库 " + need + "（BR-INV-02 不允许负库存）");
-                }
-                BigDecimal available = availableQty(txn.getLegalEntityId(), txn.getWarehouseCode(), txn.getMaterialId());
-                if (available.add(txn.getQty()).signum() < 0) {
-                    throw BizException.badRequest("可用量不足：当前可用 " + available + "，本次出库 " + need
-                            + "（BR-INV-02 不允许负库存）");
+        // SEC-R26：短事务①=预扣+落库+缓存联动（异常整体回滚）；T+ 推送在事务外；短事务②=同步状态定向回写
+        Boolean preDeductedFlag = txTemplate.execute(tx -> {
+            boolean preDeducted = false;
+            if ("ISSUE".equals(txn.getTxnType()) || (txn.getQty().signum() < 0
+                    && !"COUNT_ADJ".equals(txn.getTxnType()) && !"ADJUST".equals(txn.getTxnType()))) {
+                BigDecimal need = txn.getQty().abs();
+                int deducted = stockCacheMapper.deductIfAvailable(
+                        txn.getLegalEntityId(), txn.getWarehouseCode(), txn.getMaterialId(), need);
+                if (deducted == 1) {
+                    preDeducted = true;
+                } else {
+                    InvStockCache row = stockCacheMapper.selectOne(new LambdaQueryWrapper<InvStockCache>()
+                            .eq(InvStockCache::getLegalEntityId, txn.getLegalEntityId())
+                            .eq(InvStockCache::getWarehouseCode, txn.getWarehouseCode())
+                            .eq(InvStockCache::getMaterialId, txn.getMaterialId())
+                            .last("LIMIT 1"));
+                    if (row != null) {
+                        throw BizException.badRequest("可用量不足：当前可用 " + row.getQtyAvailable()
+                                + "，本次出库 " + need + "（BR-INV-02 不允许负库存）");
+                    }
+                    BigDecimal available = availableQty(txn.getLegalEntityId(), txn.getWarehouseCode(), txn.getMaterialId());
+                    if (available.add(txn.getQty()).signum() < 0) {
+                        throw BizException.badRequest("可用量不足：当前可用 " + available + "，本次出库 " + need
+                                + "（BR-INV-02 不允许负库存）");
+                    }
                 }
             }
-        }
-        final boolean preDeductedFlag = preDeducted;
+            txn.setTxnNo(codeSequenceService.next(new com.projlife.org.service.code.CodeTypes.CodeRequest(
+                    "TX:" + LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd")),
+                    "TX-" + LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd")) + "-", 6)));
+            if (txn.getSyncStatus() == null) {
+                txn.setSyncStatus("PENDING_SYNC");
+            }
+            if (txn.getOccurredAt() == null) {
+                txn.setOccurredAt(LocalDateTime.now());
+            }
+            txn.setOperatorId(UserContextHolder.currentUserId() == null ? 0L : UserContextHolder.currentUserId());
+            transactionMapper.insert(txn);
+            refreshCache(txn, preDeducted);
+            return preDeducted;
+        });
 
-        txn.setTxnNo(codeSequenceService.next(new com.projlife.org.service.code.CodeTypes.CodeRequest(
-                "TX:" + LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd")),
-                "TX-" + LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd")) + "-", 6)));
-        if (txn.getSyncStatus() == null) {
-            txn.setSyncStatus("PENDING_SYNC");
-        }
-        if (txn.getOccurredAt() == null) {
-            txn.setOccurredAt(LocalDateTime.now());
-        }
-        txn.setOperatorId(UserContextHolder.currentUserId() == null ? 0L : UserContextHolder.currentUserId());
-        transactionMapper.insert(txn);
-
-        // 推 T+（业务不中断：失败置 EXCEPTION 留待重试，07 册异常处理表）
+        // 推 T+（业务不中断：失败置 EXCEPTION 留待重试，07 册异常处理表）——SEC-R26 移出事务
+        boolean pushOk = false;
+        String voucherNo = null;
+        String pushError = null;
         try {
             Map<String, Object> push = tPlusAdapter.pushTransaction(txnOf(txn));
             if (Boolean.TRUE.equals(push.get("success"))) {
-                txn.setSyncStatus("SYNCED");
-                txn.setTPlusVoucherNo(String.valueOf(push.get("voucherNo")));
-                BusinessLogHelper.transition("库存事务", txn.getTxnNo(), "PENDING_SYNC", "SYNCED", "system");
+                pushOk = true;
+                voucherNo = String.valueOf(push.get("voucherNo"));
             } else {
-                txn.setSyncStatus("EXCEPTION");
-                txn.setSyncError(String.valueOf(push.get("error")));
+                pushError = String.valueOf(push.get("error"));
             }
         } catch (Exception ex) {
             log.warn("T+ 推送异常，事务转 EXCEPTION txnNo={}", txn.getTxnNo(), ex);
-            txn.setSyncStatus("EXCEPTION");
-            txn.setSyncError(ex.getMessage() == null ? "未知异常" : ex.getMessage());
+            pushError = ex.getMessage() == null ? "未知异常" : ex.getMessage();
         }
-        transactionMapper.updateById(txn);
-        refreshCache(txn, preDeductedFlag);
+        final boolean ok = pushOk;
+        final String voucher = voucherNo;
+        final String error = pushError;
+        txTemplate.executeWithoutResult(tx -> {
+            if (ok) {
+                txn.setSyncStatus("SYNCED");
+                txn.setTPlusVoucherNo(voucher);
+            } else {
+                txn.setSyncStatus("EXCEPTION");
+                txn.setSyncError(error);
+            }
+            transactionMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<InvTransaction>()
+                    .eq(InvTransaction::getId, txn.getId())
+                    .set(InvTransaction::getSyncStatus, txn.getSyncStatus())
+                    .set(InvTransaction::getTPlusVoucherNo, txn.getTPlusVoucherNo())
+                    .set(InvTransaction::getSyncError, txn.getSyncError()));
+        });
+        if (ok) {
+            BusinessLogHelper.transition("库存事务", txn.getTxnNo(), "PENDING_SYNC", "SYNCED", "system");
+        }
         return txn;
     }
 
-    /** 重试 EXCEPTION 事务（接口监控页批量重试入口） */
-    @Transactional
+    /** 重试 EXCEPTION 事务（接口监控页批量重试入口）。
+     * SEC-R26：T+ 推送移出事务——逐条"事务外推送 + 定向 CAS 回写"（并发重试防双推）。 */
     public int retryExceptions() {
         List<InvTransaction> exceptions = transactionMapper.selectList(new LambdaQueryWrapper<InvTransaction>()
                 .eq(InvTransaction::getSyncStatus, "EXCEPTION"));
@@ -157,9 +182,11 @@ public class InventoryService {
             try {
                 Map<String, Object> push = tPlusAdapter.pushTransaction(txnOf(txn));
                 if (Boolean.TRUE.equals(push.get("success"))) {
-                    txn.setSyncStatus("SYNCED");
-                    txn.setTPlusVoucherNo(String.valueOf(push.get("voucherNo")));
-                    transactionMapper.updateById(txn);
+                    transactionMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<InvTransaction>()
+                            .eq(InvTransaction::getId, txn.getId())
+                            .eq(InvTransaction::getSyncStatus, "EXCEPTION")
+                            .set(InvTransaction::getSyncStatus, "SYNCED")
+                            .set(InvTransaction::getTPlusVoucherNo, String.valueOf(push.get("voucherNo"))));
                     recovered++;
                 }
             } catch (Exception ex) {

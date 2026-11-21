@@ -1,6 +1,7 @@
 package com.projlife.cost.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.projlife.common.api.PageReq;
 import com.projlife.common.api.PageResp;
@@ -98,9 +99,13 @@ public class KbCardService {
                     .with("blockCode", "SYS-KB-BLOCK-REASON");
         }
         String from = card.getStatus();
-        card.setStatus("BLOCKED");
-        card.setBlockReason(blockReason);
-        cardMapper.updateById(card);
+        // SEC-R26：定点条件更新——仅写目标列并带乐观锁版本（原整行 updateById 会以旧读快照覆盖并发变更）；
+        // 卡片无"旧状态守卫"（任意状态可红灯），故以 id+version 为并发条件
+        KbCard patch = new KbCard();
+        patch.setStatus("BLOCKED");
+        patch.setBlockReason(blockReason);
+        patch.setVersion(card.getVersion());
+        cardMapper.update(patch, new LambdaUpdateWrapper<KbCard>().eq(KbCard::getId, cardId));
         logTransition(cardId, from, "BLOCKED", blockReason);
     }
 
@@ -113,8 +118,16 @@ public class KbCardService {
                 .lt(KbCard::getUpdatedAt, LocalDateTime.now().minusDays(3)));
         int count = 0;
         for (KbCard card : reds) {
-            card.setStatus("ESCALATED");
-            cardMapper.updateById(card);
+            // SEC-R26：CAS 守卫（BLOCKED→ESCALATED 条件更新）——并发已处理/已解除红灯时行数=0，跳过不重复升级
+            KbCard patch = new KbCard();
+            patch.setStatus("ESCALATED");
+            patch.setVersion(card.getVersion());
+            int rows = cardMapper.update(patch, new LambdaUpdateWrapper<KbCard>()
+                    .eq(KbCard::getId, card.getId())
+                    .eq(KbCard::getStatus, "BLOCKED"));
+            if (rows == 0) {
+                continue;
+            }
             logTransition(card.getId(), "BLOCKED", "ESCALATED", "红灯超 3 天自动升级上总板");
             KbEscalation escalation = new KbEscalation();
             escalation.setCardId(card.getId());
@@ -135,9 +148,12 @@ public class KbCardService {
             throw BizException.badRequest("三问过堂：卡在哪/谁解决/何时解决——未填写视为未闭环（UC-KB-06）");
         }
         String from = card.getStatus();
-        card.setStatus("DONE");
-        card.setBlockReason(solution);
-        cardMapper.updateById(card);
+        // SEC-R26：定点条件更新——仅写目标列并带乐观锁版本（原整行 updateById 会以旧读快照覆盖并发变更）
+        KbCard patch = new KbCard();
+        patch.setStatus("DONE");
+        patch.setBlockReason(solution);
+        patch.setVersion(card.getVersion());
+        cardMapper.update(patch, new LambdaUpdateWrapper<KbCard>().eq(KbCard::getId, cardId));
         logTransition(cardId, from, "DONE", solution);
     }
 

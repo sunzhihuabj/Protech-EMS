@@ -114,29 +114,51 @@ public class ScmService {
             throw BizException.notFound("准入档案不存在，请先注册");
         }
         if (!passed) {
+            // SEC-R26：CAS 驳回（仅五阶内可驳回，防驳回与推进并发互相回写）；REJECTED 终态幂等跳过
+            int updated = onboardingMapper.update(null, new LambdaUpdateWrapper<ScmSupplierOnboarding>()
+                    .eq(ScmSupplierOnboarding::getId, onboarding.getId())
+                    .in(ScmSupplierOnboarding::getCurrentStage, STAGES)
+                    .set(ScmSupplierOnboarding::getCurrentStage, "REJECTED")
+                    .set(ScmSupplierOnboarding::getStageStatus, "FAILED")
+                    .set(ScmSupplierOnboarding::getAuditResult, auditResult));
+            if (updated == 0) {
+                onboardingMapper.updateById(onboarding);
+            }
             onboarding.setStageStatus("FAILED");
             onboarding.setCurrentStage("REJECTED");
             onboarding.setAuditResult(auditResult);
-            onboardingMapper.updateById(onboarding);
             return onboarding;
         }
         int idx = STAGES.indexOf(onboarding.getCurrentStage());
         if (idx < 0 || idx >= STAGES.size() - 1) {
             throw BizException.badRequest("当前阶段不可推进（" + onboarding.getCurrentStage() + "）");
         }
-        onboarding.setCurrentStage(STAGES.get(idx + 1));
+        String nextStage = STAGES.get(idx + 1);
+        // SEC-R26：CAS 守卫（当前阶段→下一阶）——并发双推进只放行一次
+        LambdaUpdateWrapper<ScmSupplierOnboarding> uw = new LambdaUpdateWrapper<ScmSupplierOnboarding>()
+                .eq(ScmSupplierOnboarding::getId, onboarding.getId())
+                .eq(ScmSupplierOnboarding::getCurrentStage, onboarding.getCurrentStage())
+                .set(ScmSupplierOnboarding::getCurrentStage, nextStage)
+                .set(ScmSupplierOnboarding::getStageStatus, "PASSED")
+                .set(ScmSupplierOnboarding::getAuditResult, auditResult);
+        if ("APPROVED".equals(nextStage)) {
+            uw.set(ScmSupplierOnboarding::getFinalLevel, "QUALIFIED");
+        }
+        int updated = onboardingMapper.update(null, uw);
+        if (updated == 0) {
+            throw BizException.badRequest("当前阶段不可推进（" + onboarding.getCurrentStage() + "）");
+        }
+        onboarding.setCurrentStage(nextStage);
         onboarding.setStageStatus("PASSED");
         onboarding.setAuditResult(auditResult);
-        if ("APPROVED".equals(onboarding.getCurrentStage())) {
+        if ("APPROVED".equals(nextStage)) {
             onboarding.setFinalLevel("QUALIFIED");
-            // 准入完成 → md_supplier 置合格
-            MdSupplier supplier = supplierMapper.selectById(supplierId);
-            if (supplier != null) {
-                supplier.setStatus("QUALIFIED");
-                supplierMapper.updateById(supplier);
-            }
+            // 准入完成 → md_supplier 置合格（SEC-R26：条件更新幂等落位，替代读-改-写整行覆盖）
+            supplierMapper.update(null, new LambdaUpdateWrapper<MdSupplier>()
+                    .eq(MdSupplier::getId, supplierId)
+                    .ne(MdSupplier::getStatus, "QUALIFIED")
+                    .set(MdSupplier::getStatus, "QUALIFIED"));
         }
-        onboardingMapper.updateById(onboarding);
         return onboarding;
     }
 
@@ -270,8 +292,14 @@ public class ScmService {
         if (!"DRAFT".equals(order.getStatus())) {
             throw BizException.badRequest("仅草稿可下发（BR-SCM-02 下发后不可改）");
         }
-        order.setStatus("DISPATCHED");
-        order.setDispatchedAt(LocalDateTime.now());
-        orderMapper.updateById(order);
+        // SEC-R26：CAS 守卫（DRAFT→DISPATCHED）——并发重复下发只放行一次
+        int rows = orderMapper.update(null, new LambdaUpdateWrapper<ScmPurchaseOrder>()
+                .eq(ScmPurchaseOrder::getId, poId)
+                .eq(ScmPurchaseOrder::getStatus, "DRAFT")
+                .set(ScmPurchaseOrder::getStatus, "DISPATCHED")
+                .set(ScmPurchaseOrder::getDispatchedAt, LocalDateTime.now()));
+        if (rows == 0) {
+            throw BizException.badRequest("仅草稿可下发（BR-SCM-02 下发后不可改）");
+        }
     }
 }

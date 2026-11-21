@@ -1,6 +1,7 @@
 package com.projlife.inventory.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.projlife.common.exception.BizException;
 import com.projlife.common.exception.ErrorCode;
 import com.projlife.common.context.UserContextHolder;
@@ -88,17 +89,28 @@ public class InventoryCountService {
         if (!"CREATED".equals(count.getStatus())) {
             throw BizException.of(ErrorCode.PARAM_INVALID, "仅 CREATED 可开始盘点");
         }
-        count.setStatus("COUNTING");
-        count.setStartedAt(LocalDateTime.now());
-        countMapper.updateById(count);
-        return count;
+        // SEC-R26：CAS 守卫（CREATED→COUNTING）——并发重复开始只放行一次
+        int rows = countMapper.update(null, new LambdaUpdateWrapper<InvCount>()
+                .eq(InvCount::getId, id)
+                .eq(InvCount::getStatus, "CREATED")
+                .set(InvCount::getStatus, "COUNTING")
+                .set(InvCount::getStartedAt, LocalDateTime.now()));
+        if (rows == 0) {
+            throw BizException.of(ErrorCode.PARAM_INVALID, "仅 CREATED 可开始盘点");
+        }
+        return countMapper.selectById(id);
     }
 
     /** 录入实盘：diff = actual - book（BR-06：仓储侧不见价格，diff_amount 0 由财务回填） */
     @RequirePermission("inv:count:manage")
     @Transactional
     public int entry(Long countId, List<InvCountLine> actuals) {
-        InvCount count = mustGet(countId);
+        // SEC-R26：行锁（FOR UPDATE）串行化录入与复核——COUNTING 断言后不被并发复核抢先翻转为 DIFF_PROCESS
+        InvCount count = countMapper.selectOne(new LambdaQueryWrapper<InvCount>()
+                .eq(InvCount::getId, countId).last("FOR UPDATE"));
+        if (count == null) {
+            throw BizException.notFound("盘点单不存在: " + countId);
+        }
         if (!"COUNTING".equals(count.getStatus())) {
             throw BizException.of(ErrorCode.PARAM_INVALID, "仅 COUNTING 可录入实盘");
         }
@@ -160,9 +172,15 @@ public class InventoryCountService {
             diffMapper.insert(diff);
             created.add(diff);
         }
-        count.setStatus("DIFF_PROCESS");
-        count.setFinishedAt(LocalDateTime.now());
-        countMapper.updateById(count);
+        // SEC-R26：CAS 守卫（COUNTING→DIFF_PROCESS）——并发重复复核只放行一次，杜绝差异单重复生成
+        int rows = countMapper.update(null, new LambdaUpdateWrapper<InvCount>()
+                .eq(InvCount::getId, countId)
+                .eq(InvCount::getStatus, "COUNTING")
+                .set(InvCount::getStatus, "DIFF_PROCESS")
+                .set(InvCount::getFinishedAt, LocalDateTime.now()));
+        if (rows == 0) {
+            throw BizException.of(ErrorCode.PARAM_INVALID, "仅 COUNTING 可复核");
+        }
         return created;
     }
 
@@ -198,12 +216,18 @@ public class InventoryCountService {
         if (diff.getApprovedAt() != null) {
             throw BizException.of(ErrorCode.PARAM_INVALID, "差异单已审批");
         }
-        diff.setApprovedBy(UserContextHolder.currentUserId());
-        diff.setApprovedAt(LocalDateTime.now());
-        diff.setClosedAt(LocalDateTime.now());
-        diff.setCloseDays(0);
-        diffMapper.updateById(diff);
-        return diff;
+        // SEC-R26：CAS 守卫（approved_at 为空才可审批）——并发重复审批只放行一次
+        int rows = diffMapper.update(null, new LambdaUpdateWrapper<InvDiff>()
+                .eq(InvDiff::getId, diffId)
+                .isNull(InvDiff::getApprovedAt)
+                .set(InvDiff::getApprovedBy, UserContextHolder.currentUserId())
+                .set(InvDiff::getApprovedAt, LocalDateTime.now())
+                .set(InvDiff::getClosedAt, LocalDateTime.now())
+                .set(InvDiff::getCloseDays, 0));
+        if (rows == 0) {
+            throw BizException.of(ErrorCode.PARAM_INVALID, "差异单已审批");
+        }
+        return diffMapper.selectById(diffId);
     }
 
     private InvCount mustGet(Long id) {

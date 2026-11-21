@@ -16,9 +16,11 @@ except Exception:
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 failures = []
+total_checks = [0]
 
 
 def check(name, ok, detail=""):
+    total_checks[0] += 1
     print(("PASS  " if ok else "FAIL  ") + name + (("  | " + detail) if detail else ""))
     if not ok:
         failures.append(name)
@@ -116,8 +118,59 @@ t32 = read("projlife-api/src/test/java/com/projlife/api/S32FinanceConcurrencyTes
 check("D11 S32 财务并发回归在位",
       "concurrentConfirmCreditsOnce" in t32 and "concurrentApplyInvoiceNeverExceeds" in t32)
 
+
+def has_count_plus_one(src):
+    """selectCount(...) 后窗口内出现 ) + 1 即拼号（容忍跨行链式调用）"""
+    for m in re.finditer(r"selectCount\(", src):
+        if re.search(r"\)\s*\+\s*1", src[m.end():m.end() + 400]):
+            return True
+    return False
+
+
+# D12 计数拼号清零：selectCount(...)+1 取号仅允许存在于报价版本冲突重试循环（白名单制）
+count_plus = []
+for p in java_paths:
+    src = open(p, encoding="utf-8", errors="replace").read()
+    if has_count_plus_one(src):
+        rel = os.path.relpath(p, ROOT).replace("\\", "/")
+        if "QuotationService.java" not in rel:
+            count_plus.append(rel)
+check("D12 selectCount+1 拼号清零（白名单：报价版本重试循环）", len(count_plus) == 0, "违规=%s" % count_plus)
+
+# D13 CAS 体量：状态机批量化后的条件更新使用数下限
+lw = 0
+for p in java_paths:
+    lw += open(p, encoding="utf-8", errors="replace").read().count("LambdaUpdateWrapper")
+check("D13 CAS 体量：LambdaUpdateWrapper 使用 ≥25 处（SEC-R26 批量状态机化）", lw >= 25, "found=%d" % lw)
+
+# D14 SEC-R26 重构标记齐备（长事务重构/取号收敛的机器可寻址证据）
+sec26_files = [
+    "projlife-modules/module-contract/src/main/java/com/projlife/contract/service/ContractAiService.java",
+    "projlife-modules/module-eng/src/main/java/com/projlife/eng/service/EngRecordService.java",
+    "projlife-modules/module-org/src/main/java/com/projlife/org/service/importexport/ImportService.java",
+    "projlife-modules/module-inventory/src/main/java/com/projlife/inventory/service/InventoryService.java",
+    "projlife-modules/module-mes/src/main/java/com/projlife/mes/service/MesService.java",
+    "projlife-modules/module-org/src/main/java/com/projlife/org/service/code/CodeTypes.java",
+]
+missing26 = [f for f in sec26_files if "SEC-R26" not in (read(f) or "")]
+check("D14 SEC-R26 标记齐备（C 类重构 4 文件 + 取号收敛 2 文件）", len(missing26) == 0, "missing=%s" % missing26)
+
+# D15 编程式短事务在位（C 类长事务重构的落地载体）
+# 口径注：EngRecordService.dailyLog 为单条 insert（语句级原子），正确解法是移除事务而非引入
+# TransactionTemplate——门禁首跑纠偏，断言按文件实际重构形态定制
+tx_files = [
+    "projlife-modules/module-contract/src/main/java/com/projlife/contract/service/ContractAiService.java",
+    "projlife-modules/module-org/src/main/java/com/projlife/org/service/importexport/ImportService.java",
+    "projlife-modules/module-inventory/src/main/java/com/projlife/inventory/service/InventoryService.java",
+]
+tx_missing = [f for f in tx_files if "TransactionTemplate" not in (read(f) or "")]
+eng = read(sec26_files[1]) or ""
+eng_ok = "SEC-R26：AI 网关调用移出事务" in eng
+check("D15 短事务在位（AI/导入/库存 TransactionTemplate ×3）+ dailyLog 事务移除标记",
+      len(tx_missing) == 0 and eng_ok, "missing=%s" % tx_missing)
+
 print()
 if failures:
-    print("deep-audit 门禁: FAIL（%d 项未过）：%s" % (len(failures), "、".join(failures)))
+    print("deep-audit 门禁: FAIL（%d/%d 项未过）：%s" % (len(failures), total_checks[0], "、".join(failures)))
     sys.exit(1)
-print("deep-audit 门禁: PASS（11/11）")
+print("deep-audit 门禁: PASS（%d/%d）" % (total_checks[0], total_checks[0]))

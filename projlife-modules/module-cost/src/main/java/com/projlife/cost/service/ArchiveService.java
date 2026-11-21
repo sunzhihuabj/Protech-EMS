@@ -1,6 +1,7 @@
 package com.projlife.cost.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.projlife.cost.entity.ArcArchive;
 import com.projlife.cost.entity.ArcBorrow;
 import com.projlife.cost.entity.ArcDestroy;
@@ -118,13 +119,16 @@ public class ArchiveService {
         if (borrow == null) {
             throw BizException.notFound("借阅单不存在: " + borrowId);
         }
-        if (!"OUT".equals(borrow.getStatus()) && !"OVERDUE".equals(borrow.getStatus())) {
+        // SEC-R26：CAS 守卫（OUT/OVERDUE→RETURNED 条件更新）——并发双归还只落位一次
+        int rows = borrowMapper.update(null, new LambdaUpdateWrapper<ArcBorrow>()
+                .eq(ArcBorrow::getId, borrowId)
+                .in(ArcBorrow::getStatus, "OUT", "OVERDUE")
+                .set(ArcBorrow::getStatus, "RETURNED")
+                .set(ArcBorrow::getReturnDate, LocalDate.now()));
+        if (rows == 0) {
             throw BizException.of(ErrorCode.PARAM_INVALID, "仅 OUT/OVERDUE 可归还");
         }
-        borrow.setStatus("RETURNED");
-        borrow.setReturnDate(LocalDate.now());
-        borrowMapper.updateById(borrow);
-        return borrow;
+        return borrowMapper.selectById(borrowId);
     }
 
     /** 销毁：鉴定意见必填（04 册档案鉴定）；在借档案不得销毁 */
@@ -159,9 +163,19 @@ public class ArchiveService {
                 LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMM")))));
         destroyMapper.insert(destroy);
         for (String idText : destroy.getArchiveIds().split(",")) {
-            ArcArchive archive = mustArchive(Long.valueOf(idText.trim()));
-            archive.setStatus("DESTROYED");
-            archiveMapper.updateById(archive);
+            Long archiveId = Long.valueOf(idText.trim());
+            // SEC-R26：CAS 守卫（status != DESTROYED 条件更新）——并发双销毁只落位一次
+            int rows = archiveMapper.update(null, new LambdaUpdateWrapper<ArcArchive>()
+                    .eq(ArcArchive::getId, archiveId)
+                    .ne(ArcArchive::getStatus, "DESTROYED")
+                    .set(ArcArchive::getStatus, "DESTROYED"));
+            if (rows == 0) {
+                ArcArchive current = archiveMapper.selectById(archiveId);
+                if (current != null && "DESTROYED".equals(current.getStatus())) {
+                    throw BizException.of(ErrorCode.PARAM_INVALID, "档案已销毁: " + idText);
+                }
+                throw BizException.notFound("档案不存在: " + archiveId);
+            }
         }
         return destroy;
     }
@@ -188,15 +202,21 @@ public class ArchiveService {
         if (transfer == null) {
             throw BizException.notFound("移交单不存在: " + id);
         }
-        if (!"PENDING".equals(transfer.getStatus())) {
+        // SEC-R26：CAS 守卫（PENDING→DONE 条件更新）——并发双确认只落位一次，杜绝档案被重复归入接收部门
+        int rows = transferMapper.update(null, new LambdaUpdateWrapper<ArcTransfer>()
+                .eq(ArcTransfer::getId, id)
+                .eq(ArcTransfer::getStatus, "PENDING")
+                .set(ArcTransfer::getStatus, "DONE"));
+        if (rows == 0) {
             throw BizException.of(ErrorCode.PARAM_INVALID, "移交单已确认");
         }
         transfer.setStatus("DONE");
-        transferMapper.updateById(transfer);
         for (String idText : transfer.getArchiveIds().split(",")) {
-            ArcArchive archive = mustArchive(Long.valueOf(idText.trim()));
-            archive.setDeptId(transfer.getToDept());
-            archiveMapper.updateById(archive);
+            Long archiveId = Long.valueOf(idText.trim());
+            mustArchive(archiveId); // 存在性校验（文案不变）；定点写 deptId，不再整行覆盖
+            archiveMapper.update(null, new LambdaUpdateWrapper<ArcArchive>()
+                    .eq(ArcArchive::getId, archiveId)
+                    .set(ArcArchive::getDeptId, transfer.getToDept()));
         }
         return transfer;
     }

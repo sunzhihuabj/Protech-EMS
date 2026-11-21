@@ -1,6 +1,7 @@
 package com.projlife.project.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.projlife.common.api.PageReq;
 import com.projlife.common.api.PageResp;
@@ -133,9 +134,15 @@ public class TaskService {
                 throw BizException.badRequest("前置任务「" + pre.getTaskName() + "」未完成，不可开工（BR-PRJ-02）");
             }
         }
-        task.setStatus("DOING");
-        task.setActualStart(LocalDateTime.now());
-        taskMapper.updateById(task);
+        // SEC-R26：CAS 守卫——TODO/DELAYED → DOING 条件迁移，实际开工时间随 CAS 原子落位
+        int rows = taskMapper.update(null, new LambdaUpdateWrapper<PrjTask>()
+                .eq(PrjTask::getId, taskId)
+                .in(PrjTask::getStatus, "TODO", "DELAYED")
+                .set(PrjTask::getStatus, "DOING")
+                .set(PrjTask::getActualStart, LocalDateTime.now()));
+        if (rows == 0) {
+            throw BizException.badRequest("仅未开始/已延期任务可开工（当前 " + task.getStatus() + "）");
+        }
         projectService.markInProgress(task.getProjectId());
     }
 
@@ -153,12 +160,22 @@ public class TaskService {
         }
         task.setFinishNote(finishNote);
         if (task.getApprovalRequired() == 1) {
-            task.setStatus("PENDING_APPROVAL");
-            if (outputFileIds != null) {
-                task.setOutputFileIds(toJsonArray(outputFileIds));
+            // SEC-R26：CAS 守卫——DOING → PENDING_APPROVAL 条件迁移，备注/产出物/审批人随 CAS 原子落位
+            LambdaUpdateWrapper<PrjTask> uw = new LambdaUpdateWrapper<PrjTask>()
+                    .eq(PrjTask::getId, taskId)
+                    .eq(PrjTask::getStatus, "DOING")
+                    .set(PrjTask::getStatus, "PENDING_APPROVAL")
+                    .set(PrjTask::getApproveBy, UserContextHolder.currentUserId());
+            if (finishNote != null) {
+                uw.set(PrjTask::getFinishNote, finishNote);
             }
-            task.setApproveBy(UserContextHolder.currentUserId());
-            taskMapper.updateById(task);
+            if (outputFileIds != null) {
+                uw.set(PrjTask::getOutputFileIds, toJsonArray(outputFileIds));
+            }
+            int rows = taskMapper.update(null, uw);
+            if (rows == 0) {
+                throw BizException.badRequest("仅进行中任务可完工");
+            }
             return;
         }
         complete(task, outputFileIds);
@@ -178,20 +195,37 @@ public class TaskService {
             if (reason == null || reason.length() < 4) {
                 throw BizException.badRequest("驳回必须填理由（FR-PRJ-17）");
             }
-            task.setStatus("DOING");
-            task.setPauseReason("驳回：" + reason);
-            taskMapper.updateById(task);
+            // SEC-R26：CAS 守卫——PENDING_APPROVAL → DOING 驳回回退条件迁移
+            int rows = taskMapper.update(null, new LambdaUpdateWrapper<PrjTask>()
+                    .eq(PrjTask::getId, taskId)
+                    .eq(PrjTask::getStatus, "PENDING_APPROVAL")
+                    .set(PrjTask::getStatus, "DOING")
+                    .set(PrjTask::getPauseReason, "驳回：" + reason));
+            if (rows == 0) {
+                throw BizException.badRequest("仅待审批任务可审");
+            }
         }
     }
 
     private void complete(PrjTask task, List<Long> outputFileIds) {
-        task.setStatus("DONE");
-        task.setActualEnd(LocalDateTime.now());
-        task.setProgressPct(new java.math.BigDecimal("100"));
-        if (outputFileIds != null && !outputFileIds.isEmpty()) {
-            task.setOutputFileIds(toJsonArray(outputFileIds));
+        // SEC-R26：CAS 守卫——以读到旧状态为比较值（finish=DOING / reviewTask=PENDING_APPROVAL），
+        // 完工时间/进度/备注/产出物随迁移原子落位
+        LambdaUpdateWrapper<PrjTask> uw = new LambdaUpdateWrapper<PrjTask>()
+                .eq(PrjTask::getId, task.getId())
+                .eq(PrjTask::getStatus, task.getStatus())
+                .set(PrjTask::getStatus, "DONE")
+                .set(PrjTask::getActualEnd, LocalDateTime.now())
+                .set(PrjTask::getProgressPct, new java.math.BigDecimal("100"));
+        if (task.getFinishNote() != null) {
+            uw.set(PrjTask::getFinishNote, task.getFinishNote());
         }
-        taskMapper.updateById(task);
+        if (outputFileIds != null && !outputFileIds.isEmpty()) {
+            uw.set(PrjTask::getOutputFileIds, toJsonArray(outputFileIds));
+        }
+        int rows = taskMapper.update(null, uw);
+        if (rows == 0) {
+            throw BizException.badRequest("仅进行中/待审批任务可完工");
+        }
     }
 
     /** FR-PRJ-18：逾期标记（job 每日调用入口） */
@@ -202,10 +236,12 @@ public class TaskService {
                 .in(PrjTask::getStatus, "TODO", "DOING"));
         int count = 0;
         for (PrjTask task : overdue) {
-            task.setStatus("DELAYED");
-            task.setDelayDays((int) (LocalDate.now().toEpochDay() - task.getPlanEnd().toEpochDay()));
-            taskMapper.updateById(task);
-            count++;
+            // SEC-R26：CAS 守卫——条件迁移防并发 job 双跑重复标记，计数只统计真正落位的行
+            count += taskMapper.update(null, new LambdaUpdateWrapper<PrjTask>()
+                    .eq(PrjTask::getId, task.getId())
+                    .in(PrjTask::getStatus, "TODO", "DOING")
+                    .set(PrjTask::getStatus, "DELAYED")
+                    .set(PrjTask::getDelayDays, (int) (LocalDate.now().toEpochDay() - task.getPlanEnd().toEpochDay())));
         }
         return count;
     }
@@ -217,11 +253,14 @@ public class TaskService {
         PrjTask task = mustGet(taskId);
         projectService.assertVisible(task.getProjectId());
         int shift = (int) (newEnd.toEpochDay() - task.getPlanEnd().toEpochDay());
-        task.setPlanEnd(newEnd);
+        // SEC-R26：收窄写入面——仅日期字段条件更新，杜绝整实体 updateById 把陈旧 status 等字段回写
+        LambdaUpdateWrapper<PrjTask> uw = new LambdaUpdateWrapper<PrjTask>()
+                .eq(PrjTask::getId, taskId)
+                .set(PrjTask::getPlanEnd, newEnd);
         if (shift > 0) {
-            task.setPlanStart(task.getPlanStart().plusDays(shift));
+            uw.set(PrjTask::getPlanStart, task.getPlanStart().plusDays(shift));
         }
-        taskMapper.updateById(task);
+        taskMapper.update(null, uw);
         if (shift != 0) {
             return shiftDependents(task.getId(), shift, new HashSet<>());
         }
@@ -239,9 +278,11 @@ public class TaskService {
             if (next == null) {
                 continue;
             }
-            next.setPlanStart(next.getPlanStart().plusDays(shift));
-            next.setPlanEnd(next.getPlanEnd().plusDays(shift));
-            taskMapper.updateById(next);
+            // SEC-R26：收窄写入面——仅顺延日期字段条件更新，防陈旧实体状态回写
+            taskMapper.update(null, new LambdaUpdateWrapper<PrjTask>()
+                    .eq(PrjTask::getId, next.getId())
+                    .set(PrjTask::getPlanStart, next.getPlanStart().plusDays(shift))
+                    .set(PrjTask::getPlanEnd, next.getPlanEnd().plusDays(shift)));
             count++;
             count += shiftDependents(next.getId(), shift, visited);
         }

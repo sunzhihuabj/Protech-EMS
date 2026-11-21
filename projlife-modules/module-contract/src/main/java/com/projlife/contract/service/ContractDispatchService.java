@@ -1,6 +1,7 @@
 package com.projlife.contract.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.projlife.common.exception.BizException;
 import com.projlife.contract.entity.CtContract;
 import com.projlife.contract.entity.CtContractDispatch;
@@ -76,8 +77,11 @@ public class ContractDispatchService {
             throw BizException.forbidden("只能确认自己的交底");
         }
         if (dispatch.getReadAt() == null) {
-            dispatch.setReadAt(LocalDateTime.now());
-            dispatchMapper.updateById(dispatch);
+            // SEC-R26：CAS 守卫（read_at 为空才落已阅）——并发/重复确认只落一次时间戳，幂等无冲突报错
+            dispatchMapper.update(null, new LambdaUpdateWrapper<CtContractDispatch>()
+                    .eq(CtContractDispatch::getId, dispatchId)
+                    .isNull(CtContractDispatch::getReadAt)
+                    .set(CtContractDispatch::getReadAt, LocalDateTime.now()));
         }
     }
 

@@ -160,7 +160,16 @@ public class MesService {
         process.setStatus("DOING");
         process.setStartTime(LocalDateTime.now());
         process.setOperatorId(UserContextHolder.currentUserId());
-        processOrderMapper.updateById(process);
+        // SEC-R26：CAS——TODO→DOING 并发只放行一次（原查后写可双开工双报工）
+        int updated = processOrderMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<MesProcessOrder>()
+                .eq(MesProcessOrder::getId, processOrderId)
+                .eq(MesProcessOrder::getStatus, "TODO")
+                .set(MesProcessOrder::getStatus, "DOING")
+                .set(MesProcessOrder::getStartTime, process.getStartTime())
+                .set(MesProcessOrder::getOperatorId, process.getOperatorId()));
+        if (updated == 0) {
+            throw BizException.badRequest("仅待开工工序可开工（当前 " + process.getStatus() + "）");
+        }
 
         MesProcessReport report = new MesProcessReport();
         report.setProcessOrderId(processOrderId);
@@ -207,14 +216,36 @@ public class MesService {
         if (process.getNeedInspection() == 1) {
             process.setStatus("WAIT_QC");
             process.setEndTime(LocalDateTime.now());
-            processOrderMapper.updateById(process);
+            // SEC-R26：CAS——DOING→WAIT_QC 并发只放行一次（防双报工）
+            int updatedQc = processOrderMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<MesProcessOrder>()
+                    .eq(MesProcessOrder::getId, processOrderId)
+                    .eq(MesProcessOrder::getStatus, "DOING")
+                    .set(MesProcessOrder::getStatus, "WAIT_QC")
+                    .set(MesProcessOrder::getEndTime, process.getEndTime())
+                    .set(MesProcessOrder::getGoodQty, process.getGoodQty())
+                    .set(MesProcessOrder::getDefectQty, process.getDefectQty())
+                    .set(MesProcessOrder::getScrapQty, process.getScrapQty()));
+            if (updatedQc == 0) {
+                throw BizException.badRequest("仅生产中工序可报工完工");
+            }
             result.put("status", "WAIT_QC");
             result.put("message", "已触发报检，等待质量部检验放行（FR-MES-15）");
             return result;
         }
         process.setStatus("DONE");
         process.setEndTime(LocalDateTime.now());
-        processOrderMapper.updateById(process);
+        // SEC-R26：CAS——DOING→DONE 并发只放行一次（防双报工双流转）
+        int updatedDone = processOrderMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<MesProcessOrder>()
+                .eq(MesProcessOrder::getId, processOrderId)
+                .eq(MesProcessOrder::getStatus, "DOING")
+                .set(MesProcessOrder::getStatus, "DONE")
+                .set(MesProcessOrder::getEndTime, process.getEndTime())
+                .set(MesProcessOrder::getGoodQty, process.getGoodQty())
+                .set(MesProcessOrder::getDefectQty, process.getDefectQty())
+                .set(MesProcessOrder::getScrapQty, process.getScrapQty()));
+        if (updatedDone == 0) {
+            throw BizException.badRequest("仅生产中工序可报工完工");
+        }
         // FR-MES-14：自动流转下一道
         int notified = notifyNext(process);
         result.put("status", "DONE");
@@ -231,16 +262,31 @@ public class MesService {
             throw BizException.badRequest("仅待检工序可放行");
         }
         if (passed) {
+            // SEC-R26：CAS——WAIT_QC→DONE 并发只放行一次
+            int updatedPass = processOrderMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<MesProcessOrder>()
+                    .eq(MesProcessOrder::getId, processOrderId)
+                    .eq(MesProcessOrder::getStatus, "WAIT_QC")
+                    .set(MesProcessOrder::getStatus, "DONE"));
+            if (updatedPass == 0) {
+                throw BizException.badRequest("仅待检工序可放行");
+            }
             process.setStatus("DONE");
-            processOrderMapper.updateById(process);
             notifyNext(process);
         } else {
             if (rejectReason == null || rejectReason.length() < 4) {
                 throw BizException.badRequest("REJECT 必须填原因");
             }
+            // SEC-R26：CAS——WAIT_QC→LOCKED 并发只放行一次（防双锁定双 Andon）
+            int updatedLock = processOrderMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<MesProcessOrder>()
+                    .eq(MesProcessOrder::getId, processOrderId)
+                    .eq(MesProcessOrder::getStatus, "WAIT_QC")
+                    .set(MesProcessOrder::getStatus, "LOCKED")
+                    .set(MesProcessOrder::getLockedReason, rejectReason));
+            if (updatedLock == 0) {
+                throw BizException.badRequest("仅待检工序可放行");
+            }
             process.setStatus("LOCKED");
             process.setLockedReason(rejectReason);
-            processOrderMapper.updateById(process);
             // FR-MES-26：不良锁定触发 Andon（质量类）
             raiseAndon(process.getProductionOrderId(), processOrderId, "QUALITY",
                     "检验不合格锁定：" + rejectReason);
@@ -252,10 +298,9 @@ public class MesService {
     @Transactional
     public MesAndon raiseAndon(Long productionOrderId, Long processOrderId, String alertType, String content) {
         MesAndon andon = new MesAndon();
-        andon.setAndonNo("AD-" + LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd")) + "-"
-                + String.format("%03d", andonMapper.selectCount(new LambdaQueryWrapper<MesAndon>()
-                .likeRight(MesAndon::getAndonNo,
-                        "AD-" + LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"))) ) + 1));
+        // SEC-R26：取号收敛走编码引擎（upsert 行锁），替换 selectCount+1 拼号（违反"禁止绕过本服务拼编码"铁律）
+        andon.setAndonNo(codeSequenceService.next(com.projlife.org.service.code.CodeTypes.andon(
+                LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd")))));
         andon.setProductionOrderId(productionOrderId);
         andon.setProcessOrderId(processOrderId);
         andon.setAlertType(alertType);
@@ -278,10 +323,15 @@ public class MesService {
             long minutes = java.time.Duration.between(andon.getAndonNo() == null ? now : createdAtOf(andon), now).toMinutes();
             int targetLevel = minutes >= 30 ? 3 : minutes >= 15 ? 2 : 0;
             if (targetLevel > andon.getAlertLevel()) {
-                andon.setAlertLevel(targetLevel);
-                andon.setEscalateAt(now);
-                andonMapper.updateById(andon);
-                escalated++;
+                // SEC-R26：CAS——等级条件更新防并发 job 双升级（防重复置锁/重复通知）
+                int rows = andonMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<MesAndon>()
+                        .eq(MesAndon::getId, andon.getId())
+                        .lt(MesAndon::getAlertLevel, targetLevel)
+                        .set(MesAndon::getAlertLevel, targetLevel)
+                        .set(MesAndon::getEscalateAt, now));
+                if (rows > 0) {
+                    escalated++;
+                }
             }
         }
         return escalated;

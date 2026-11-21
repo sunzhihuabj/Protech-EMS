@@ -161,6 +161,9 @@ class S12SlowDisposalTest {
         Resp done = post("/api/v1/inv/slow-moving/disposals/" + disposalId + "/complete",
                 Map.of("actualAmount", "7500"));
         assertEquals(0, done.code(), done.body().toString());
-        assertEquals("7500", String.valueOf(((Map<?, ?>) done.data()).get("actualAmount")));
+        // SEC-R26：CAS 后返回 DB 回读实体，DECIMAL 标度致 JSON 反序列化为浮点（7500.0）——
+        // 断言改数值比较（业务语义不变，去掉对序列化标度的假约束）
+        assertEquals(0, new java.math.BigDecimal("7500").compareTo(new java.math.BigDecimal(
+                String.valueOf(((Map<?, ?>) done.data()).get("actualAmount")))), "处置完成回显金额");
     }
 }

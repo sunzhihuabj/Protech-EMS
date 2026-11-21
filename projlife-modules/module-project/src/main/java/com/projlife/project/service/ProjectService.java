@@ -1,6 +1,7 @@
 package com.projlife.project.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.projlife.common.api.PageReq;
 import com.projlife.common.api.PageResp;
@@ -198,9 +199,15 @@ public class ProjectService implements PrjApi {
         if ("PM".equals(member.getRoleCode())) {
             throw BizException.badRequest("项目经理移交需 R02 审批（FR-PRJ-30），不可直接移除");
         }
-        member.setIsActive(0);
-        member.setLeaveDate(LocalDate.now());
-        memberMapper.updateById(member);
+        // SEC-R26：CAS 守卫——isActive 条件更新，并发双移除只有一个落位（离场日期不被重复改写）
+        int rows = memberMapper.update(null, new LambdaUpdateWrapper<PrjMember>()
+                .eq(PrjMember::getId, member.getId())
+                .eq(PrjMember::getIsActive, 1)
+                .set(PrjMember::getIsActive, 0)
+                .set(PrjMember::getLeaveDate, LocalDate.now()));
+        if (rows == 0) {
+            throw BizException.notFound("成员不在项目中");
+        }
     }
 
     public List<PrjMember> membersOf(Long projectId) {
@@ -240,21 +247,28 @@ public class ProjectService implements PrjApi {
             throw BizException.notFound("阶段任务不存在");
         }
         assertVisible(stage.getProjectId());
-        stage.setStatus("DONE");
-        stage.setActualEnd(java.time.LocalDateTime.now());
-        taskMapper.updateById(stage);
+        // SEC-R26：CAS 守卫——状态条件更新（DONE 为阶段终态，并发双门控只有一个落位，重复门控幂等）
+        taskMapper.update(null, new LambdaUpdateWrapper<PrjTask>()
+                .eq(PrjTask::getId, stageTaskId)
+                .ne(PrjTask::getStatus, "DONE")
+                .set(PrjTask::getStatus, "DONE")
+                .set(PrjTask::getActualEnd, java.time.LocalDateTime.now()));
     }
 
     /** 首个任务开工时联动：执行项目与项目档案状态推进（02 册 §7.2） */
     @Transactional
     public void markInProgress(Long projectId) {
         PrjProject project = mustGet(projectId);
-        if ("NOT_STARTED".equals(project.getStatus())) {
-            project.setStatus("IN_PROGRESS");
-            project.setActualStart(LocalDate.now());
-            projectMapper.updateById(project);
-            mdmApi.markMdProjectInProgress(project.getMdProjectId());
+        // SEC-R26：CAS 守卫——NOT_STARTED → IN_PROGRESS 条件迁移，并发首开工只有一次推进（档案联动随之仅触发一次）
+        int rows = projectMapper.update(null, new LambdaUpdateWrapper<PrjProject>()
+                .eq(PrjProject::getId, projectId)
+                .eq(PrjProject::getStatus, "NOT_STARTED")
+                .set(PrjProject::getStatus, "IN_PROGRESS")
+                .set(PrjProject::getActualStart, LocalDate.now()));
+        if (rows == 0) {
+            return;
         }
+        mdmApi.markMdProjectInProgress(project.getMdProjectId());
     }
 
     private PrjProject mustGet(Long id) {

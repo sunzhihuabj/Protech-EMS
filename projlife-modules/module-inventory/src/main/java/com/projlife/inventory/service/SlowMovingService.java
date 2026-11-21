@@ -1,6 +1,7 @@
 package com.projlife.inventory.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.projlife.common.context.UserContextHolder;
 import com.projlife.common.exception.BizException;
 import com.projlife.common.exception.ErrorCode;
@@ -73,9 +74,15 @@ public class SlowMovingService {
                     "呆滞确认必须指定 E-38 六类责任归因（DESIGN/PURCHASE_OVER/PRODUCTION_LEFT/ORDER_CANCEL/QUALITY/HISTORY）",
                     "请先明确责任归属再确认呆滞（呆滞损失进成本口径）");
         }
-        slow.setStatus("CONFIRMED");
-        slowMapper.updateById(slow);
-        return slow;
+        // SEC-R26：CAS 守卫（CANDIDATE→CONFIRMED）——并发重复确认只放行一次
+        int rows = slowMapper.update(null, new LambdaUpdateWrapper<InvSlowMoving>()
+                .eq(InvSlowMoving::getId, id)
+                .eq(InvSlowMoving::getStatus, "CANDIDATE")
+                .set(InvSlowMoving::getStatus, "CONFIRMED"));
+        if (rows == 0) {
+            throw BizException.of(ErrorCode.PARAM_INVALID, "仅 CANDIDATE 可确认");
+        }
+        return slowMapper.selectById(id);
     }
 
     /** 发起处置：E-39 六类方式；数量不得超呆滞余量；审批级按预期金额 A-31 */
@@ -103,8 +110,15 @@ public class SlowMovingService {
         disposal.setApprovalLevel(abs.compareTo(new BigDecimal(10000)) < 0 ? "L1"
                 : abs.compareTo(new BigDecimal(100000)) < 0 ? "L2" : "L3");
         disposalMapper.insert(disposal);
-        slow.setStatus("DISPOSING");
-        slowMapper.updateById(slow);
+        // SEC-R26：CAS 守卫（CONFIRMED→DISPOSING）——并发发起处置只放行一次
+        int rows = slowMapper.update(null, new LambdaUpdateWrapper<InvSlowMoving>()
+                .eq(InvSlowMoving::getId, slowId)
+                .eq(InvSlowMoving::getStatus, "CONFIRMED")
+                .set(InvSlowMoving::getStatus, "DISPOSING"));
+        if (rows == 0) {
+            throw BizException.blocked("INV-SLOW-NOT-CONFIRMED",
+                    "呆滞台账未确认，不得发起处置", "请先完成呆滞确认（E-38 责任归因）");
+        }
         return disposal;
     }
 
@@ -122,10 +136,16 @@ public class SlowMovingService {
         if (disposal.getApprovedAt() != null) {
             throw BizException.of(ErrorCode.PARAM_INVALID, "处置单已审批");
         }
-        disposal.setApprovedBy(UserContextHolder.currentUserId());
-        disposal.setApprovedAt(LocalDateTime.now());
-        disposalMapper.updateById(disposal);
-        return disposal;
+        // SEC-R26：CAS 守卫（approved_at 为空才可审批）——并发重复审批只放行一次
+        int rows = disposalMapper.update(null, new LambdaUpdateWrapper<InvDisposal>()
+                .eq(InvDisposal::getId, disposalId)
+                .isNull(InvDisposal::getApprovedAt)
+                .set(InvDisposal::getApprovedBy, UserContextHolder.currentUserId())
+                .set(InvDisposal::getApprovedAt, LocalDateTime.now()));
+        if (rows == 0) {
+            throw BizException.of(ErrorCode.PARAM_INVALID, "处置单已审批");
+        }
+        return disposalMapper.selectById(disposalId);
     }
 
     /** 处置完成：回填实际金额，台账 DISPOSED */
@@ -140,13 +160,22 @@ public class SlowMovingService {
         if (disposal.getDisposedAt() != null) {
             throw BizException.of(ErrorCode.PARAM_INVALID, "处置单已完成");
         }
-        disposal.setActualAmount(actualAmount == null ? BigDecimal.ZERO : actualAmount);
-        disposal.setDisposedAt(LocalDateTime.now());
-        disposalMapper.updateById(disposal);
+        // SEC-R26：CAS 守卫（disposed_at 为空才可完成）——并发重复完成只放行一次
+        int rows = disposalMapper.update(null, new LambdaUpdateWrapper<InvDisposal>()
+                .eq(InvDisposal::getId, disposalId)
+                .isNull(InvDisposal::getDisposedAt)
+                .set(InvDisposal::getActualAmount, actualAmount == null ? BigDecimal.ZERO : actualAmount)
+                .set(InvDisposal::getDisposedAt, LocalDateTime.now()));
+        if (rows == 0) {
+            throw BizException.of(ErrorCode.PARAM_INVALID, "处置单已完成");
+        }
         InvSlowMoving slow = mustGet(disposal.getSlowMovingId());
-        slow.setStatus("DISPOSED");
-        slowMapper.updateById(slow);
-        return disposal;
+        // SEC-R26：台账状态 CAS 落位（DISPOSING/DISPOSED→DISPOSED，幂等；不匹配则跳过，保持原无条件落位语义）
+        slowMapper.update(null, new LambdaUpdateWrapper<InvSlowMoving>()
+                .eq(InvSlowMoving::getId, slow.getId())
+                .in(InvSlowMoving::getStatus, "DISPOSING", "DISPOSED")
+                .set(InvSlowMoving::getStatus, "DISPOSED"));
+        return disposalMapper.selectById(disposalId);
     }
 
     /** 台账查询（状态/物料过滤） */

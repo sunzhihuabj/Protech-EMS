@@ -1,6 +1,7 @@
 package com.projlife.eng.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.projlife.common.context.UserContextHolder;
 import com.projlife.common.exception.BizException;
 import com.projlife.common.exception.ErrorCode;
@@ -104,10 +105,17 @@ public class ThdPortalService {
         if (grant == null) {
             throw BizException.notFound("授权记录不存在: " + id);
         }
-        grant.setStatus("REVOKED");
-        grant.setFrozenReason(reason == null ? "人工撤销" : reason);
-        workerProjectMapper.updateById(grant);
-        return grant;
+        // SEC-R26：CAS 守卫——状态条件更新，并发双撤销只有一个落位（REVOKED 为终态，重复撤销幂等返回）
+        workerProjectMapper.update(null, new LambdaUpdateWrapper<ThdWorkerProject>()
+                .eq(ThdWorkerProject::getId, id)
+                .ne(ThdWorkerProject::getStatus, "REVOKED")
+                .set(ThdWorkerProject::getStatus, "REVOKED")
+                .set(ThdWorkerProject::getFrozenReason, reason == null ? "人工撤销" : reason));
+        ThdWorkerProject after = workerProjectMapper.selectById(id);
+        if (after == null) {
+            throw BizException.notFound("授权记录不存在: " + id);
+        }
+        return after;
     }
 
     /** 到期扫描（job 入口）：GRANTED 且 auth_end 已过 → EXPIRED */
@@ -214,10 +222,17 @@ public class ThdPortalService {
         if (blacklist == null) {
             throw BizException.notFound("黑名单记录不存在: " + id);
         }
-        blacklist.setStatus("RELEASED");
-        blacklist.setReleaseDate(LocalDate.now());
-        blacklistMapper.updateById(blacklist);
-        return blacklist;
+        // SEC-R26：CAS 守卫——状态条件更新，并发双解除只有一个落位（RELEASED 为终态，重复解除幂等返回）
+        blacklistMapper.update(null, new LambdaUpdateWrapper<ThdBlacklist>()
+                .eq(ThdBlacklist::getId, id)
+                .ne(ThdBlacklist::getStatus, "RELEASED")
+                .set(ThdBlacklist::getStatus, "RELEASED")
+                .set(ThdBlacklist::getReleaseDate, LocalDate.now()));
+        ThdBlacklist after = blacklistMapper.selectById(id);
+        if (after == null) {
+            throw BizException.notFound("黑名单记录不存在: " + id);
+        }
+        return after;
     }
 
     public boolean isBlacklisted(String targetType, Long targetId) {

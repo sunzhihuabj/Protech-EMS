@@ -1,6 +1,7 @@
 package com.projlife.contract.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.projlife.common.api.PageReq;
 import com.projlife.common.api.PageResp;
@@ -184,13 +185,25 @@ public class ContractService {
             // R8 审批流：两级（工程主管 → 总经理），末节点回调置 REVIEWED
             List<long[]> chain = List.of(new long[]{0, 4}, new long[]{0, 1});
             approvalService.submit("CONTRACT_REVIEW", id, contract.getContractName(), chain);
-            contract.setReviewerId(UserContextHolder.currentUserId());
-            contractMapper.updateById(contract);
+            // SEC-R26：CAS 守卫（仅 DRAFT 可提交评审）——并发提交只放行一次
+            int rows = contractMapper.update(null, new LambdaUpdateWrapper<CtContract>()
+                    .eq(CtContract::getId, id)
+                    .eq(CtContract::getStatus, "DRAFT")
+                    .set(CtContract::getReviewerId, UserContextHolder.currentUserId()));
+            if (rows == 0) {
+                throw BizException.badRequest("仅编辑中的合同可提交评审（02 册 §7.1）");
+            }
         } else {
             // 旧流程直达（测试兼容开关，生产置 projlife.approval.enabled=true）
-            contract.setStatus("REVIEWED");
-            contract.setReviewerId(UserContextHolder.currentUserId());
-            contractMapper.updateById(contract);
+            // SEC-R26：CAS 守卫（DRAFT→REVIEWED）——并发提交只放行一次
+            int rows = contractMapper.update(null, new LambdaUpdateWrapper<CtContract>()
+                    .eq(CtContract::getId, id)
+                    .eq(CtContract::getStatus, "DRAFT")
+                    .set(CtContract::getStatus, "REVIEWED")
+                    .set(CtContract::getReviewerId, UserContextHolder.currentUserId()));
+            if (rows == 0) {
+                throw BizException.badRequest("仅编辑中的合同可提交评审（02 册 §7.1）");
+            }
         }
     }
 
@@ -234,12 +247,24 @@ public class ContractService {
         }
         MdLegalEntity entity = legalEntityMapper.selectById(contract.getLegalEntityId());
         String entityCode = entity == null ? "TLD" : entity.getEntityCode();
-        contract.setContractNo(codeSequenceService.next(CodeTypes.contract(entityCode,
-                String.valueOf(contract.getSignDate().getYear()), contract.getNature(), contract.getBusinessType())));
+        String contractNo = codeSequenceService.next(CodeTypes.contract(entityCode,
+                String.valueOf(contract.getSignDate().getYear()), contract.getNature(), contract.getBusinessType()));
+        LocalDate filingDeadline = addBusinessDays(contract.getSignDate(), 3);
+        // SEC-R26：CAS 守卫（REVIEWED→SIGNED，唯一取号点）——并发双用印只放行一次（落败方事务回滚，号段留空档可接受）
+        int rows = contractMapper.update(null, new LambdaUpdateWrapper<CtContract>()
+                .eq(CtContract::getId, id)
+                .eq(CtContract::getStatus, "REVIEWED")
+                .set(CtContract::getContractNo, contractNo)
+                .set(CtContract::getCopyCount, copyCount)
+                .set(CtContract::getStatus, "SIGNED")
+                .set(CtContract::getFilingDeadline, filingDeadline));
+        if (rows == 0) {
+            throw BizException.badRequest("仅已评审合同可用印（02 册 §7.1）");
+        }
+        contract.setContractNo(contractNo);
         contract.setCopyCount(copyCount);
         contract.setStatus("SIGNED");
-        contract.setFilingDeadline(addBusinessDays(contract.getSignDate(), 3));
-        contractMapper.updateById(contract);
+        contract.setFilingDeadline(filingDeadline);
         return contract;
     }
 
@@ -269,10 +294,22 @@ public class ContractService {
         if (!missing.isEmpty()) {
             throw BizException.badRequest("档案完整度不足（FR-CT-22），缺失 " + missing.size() + " 项：" + String.join("、", missing));
         }
-        contract.setFiledAt(java.time.LocalDateTime.now());
+        // 26 要素回填先落库（状态字段不动，经下方 CAS 落位）
+        contractMapper.updateById(contract);
+        // SEC-R26：CAS 守卫（SIGNED→PERFORMING + filed_at + 自动解冻）——并发重复建档只放行一次
+        java.time.LocalDateTime filedAt = java.time.LocalDateTime.now();
+        int rows = contractMapper.update(null, new LambdaUpdateWrapper<CtContract>()
+                .eq(CtContract::getId, id)
+                .eq(CtContract::getStatus, "SIGNED")
+                .set(CtContract::getFiledAt, filedAt)
+                .set(CtContract::getStatus, "PERFORMING")
+                .set(CtContract::getInvoiceFrozen, 0));
+        if (rows == 0) {
+            throw BizException.badRequest("仅已签署合同可建档（02 册 §7.1）");
+        }
+        contract.setFiledAt(filedAt);
         contract.setStatus("PERFORMING");
         contract.setInvoiceFrozen(0);
-        contractMapper.updateById(contract);
 
         // FR-PRJ-01 自动立项：合同建档即生成执行项目（120 天默认工期，A-15）
         Long prjId = null;

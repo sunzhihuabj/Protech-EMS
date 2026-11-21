@@ -193,6 +193,11 @@ public final class CodeTypes {
         return new CodeRequest("SK:" + date, "SK-" + date + "-", 4);
     }
 
+    /** 30. Andon 安灯：AD-{YYYYMMDD}-{3位}，按日（SEC-R26：收敛取号走引擎，替换 selectCount+1 拼号） */
+    public static CodeRequest andon(String date) {
+        return new CodeRequest("ANDON:" + date, "AD-" + date + "-", 3);
+    }
+
     /** 编码请求载体：scope_key + 展示前缀 + 流水位数 */
     public static class CodeRequest {
 

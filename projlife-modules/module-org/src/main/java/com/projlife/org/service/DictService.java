@@ -95,12 +95,18 @@ public class DictService {
     @Audited(module = "system", action = "delete_dict_type", targetType = "sys_dict_type", targetId = "{0}")
     @Transactional
     public void deleteType(Long id) {
-        SysDictType type = mustGet(id);
-        if (type.getIsSystem() != null && type.getIsSystem() == 1) {
-            throw BizException.of(ErrorCode.BLOCKED, "系统内置枚举不可删除").with("blockCode", "SYS-DICT-FROZEN");
+        mustGet(id); // 存在性校验（原文案"字典类型不存在"）
+        // SEC-R26：条件删除（is_system=0 守卫原子化）——行数=0 时区分"系统内置"与"并发已删"；先删类型再清项，任一失败整体回滚
+        int rows = typeMapper.delete(new LambdaQueryWrapper<SysDictType>()
+                .eq(SysDictType::getId, id)
+                .eq(SysDictType::getIsSystem, 0));
+        if (rows == 0) {
+            if (typeMapper.selectById(id) != null) {
+                throw BizException.of(ErrorCode.BLOCKED, "系统内置枚举不可删除").with("blockCode", "SYS-DICT-FROZEN");
+            }
+            return; // 并发下已被删除，与原 deleteById 对不存在 id 的静默语义一致
         }
         itemMapper.delete(new LambdaQueryWrapper<SysDictItem>().eq(SysDictItem::getTypeId, id));
-        typeMapper.deleteById(id);
     }
 
     @Audited(module = "system", action = "create_dict_item", targetType = "sys_dict_item", targetId = "{0.itemCode}")

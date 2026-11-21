@@ -1,6 +1,7 @@
 package com.projlife.crm.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.projlife.common.api.PageReq;
 import com.projlife.common.api.PageResp;
@@ -126,12 +127,15 @@ public class OpportunityService {
     @Transactional
     public Long convert(Long id, Long contractId) {
         CrmOpportunity opp = mustGet(id);
-        if (!"TRACKING".equals(opp.getStatus())) {
+        // SEC-R26：CAS 守卫（TRACKING→WON 条件更新）——并发双转只有一个通过，杜绝漏斗重复进入 CONTRACT 阶段
+        int rows = opportunityMapper.update(null, new LambdaUpdateWrapper<CrmOpportunity>()
+                .eq(CrmOpportunity::getId, id)
+                .eq(CrmOpportunity::getStatus, "TRACKING")
+                .set(CrmOpportunity::getStatus, "WON")
+                .set(CrmOpportunity::getConvertedContractId, contractId));
+        if (rows == 0) {
             throw BizException.badRequest("仅跟踪中的商机可转合同");
         }
-        opp.setStatus("WON");
-        opp.setConvertedContractId(contractId);
-        opportunityMapper.updateById(opp);
         exitFunnel(id, "OPPORTUNITY");
         enterFunnel(id, "CONTRACT", opp.getExpectAmount());
         return opp.getId();
@@ -144,13 +148,16 @@ public class OpportunityService {
         if (lostReason == null || lostReason.length() < 4) {
             throw BizException.badRequest("丢单原因必填（价格过高/竞对优势/预算取消/其他+说明）");
         }
-        CrmOpportunity opp = mustGet(id);
-        if (!"TRACKING".equals(opp.getStatus())) {
+        mustGet(id); // 存在性校验（原文案"商机不存在"）
+        // SEC-R26：CAS 守卫（TRACKING→LOST 条件更新）——并发丢单/转合同只有一个落位，杜绝漏斗状态错乱
+        int rows = opportunityMapper.update(null, new LambdaUpdateWrapper<CrmOpportunity>()
+                .eq(CrmOpportunity::getId, id)
+                .eq(CrmOpportunity::getStatus, "TRACKING")
+                .set(CrmOpportunity::getStatus, "LOST")
+                .set(CrmOpportunity::getLostReason, lostReason));
+        if (rows == 0) {
             throw BizException.badRequest("仅跟踪中的商机可标记丢单");
         }
-        opp.setStatus("LOST");
-        opp.setLostReason(lostReason);
-        opportunityMapper.updateById(opp);
         exitFunnel(id, "OPPORTUNITY");
     }
 
@@ -159,12 +166,15 @@ public class OpportunityService {
     @Transactional
     public void reopen(Long id) {
         CrmOpportunity opp = mustGet(id);
-        if (!"LOST".equals(opp.getStatus())) {
+        // SEC-R26：CAS 守卫（LOST→TRACKING 条件更新）；lost_reason 显式置空（原 updateById 受 NOT_NULL 策略影响实际未清空）
+        int rows = opportunityMapper.update(null, new LambdaUpdateWrapper<CrmOpportunity>()
+                .eq(CrmOpportunity::getId, id)
+                .eq(CrmOpportunity::getStatus, "LOST")
+                .set(CrmOpportunity::getStatus, "TRACKING")
+                .set(CrmOpportunity::getLostReason, null));
+        if (rows == 0) {
             throw BizException.badRequest("仅已关闭商机可重新激活");
         }
-        opp.setStatus("TRACKING");
-        opp.setLostReason(null);
-        opportunityMapper.updateById(opp);
         enterFunnel(id, "OPPORTUNITY", opp.getExpectAmount());
     }
 
@@ -204,11 +214,16 @@ public class OpportunityService {
                 .isNull(CrmSalesFunnel::getExitTime)
                 .orderByDesc(CrmSalesFunnel::getId)
                 .last("LIMIT 1"));
-        if (node != null) {
-            node.setExitTime(LocalDateTime.now());
-            node.setStayDays((int) ChronoUnit.DAYS.between(node.getEnterTime(), node.getExitTime()));
-            funnelMapper.updateById(node);
+        if (node == null) {
+            return;
         }
+        LocalDateTime now = LocalDateTime.now();
+        // SEC-R26：CAS 守卫（exit_time IS NULL 条件更新）——并发退出同一节点只落位一次，杜绝 stayDays 被覆盖
+        funnelMapper.update(null, new LambdaUpdateWrapper<CrmSalesFunnel>()
+                .eq(CrmSalesFunnel::getId, node.getId())
+                .isNull(CrmSalesFunnel::getExitTime)
+                .set(CrmSalesFunnel::getExitTime, now)
+                .set(CrmSalesFunnel::getStayDays, (int) ChronoUnit.DAYS.between(node.getEnterTime(), now)));
     }
 
     private CrmOpportunity mustGet(Long id) {

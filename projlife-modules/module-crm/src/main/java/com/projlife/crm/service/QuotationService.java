@@ -98,12 +98,10 @@ public class QuotationService {
             throw BizException.notFound("商机不存在");
         }
         // R3：一商机多版报价，版本号自动递增（V1/V2…）
-        long nextVersion = quotationMapper.selectCount(new LambdaQueryWrapper<CrmQuotation>()
-                .eq(CrmQuotation::getOpportunityId, quotation.getOpportunityId())) + 1;
-        quotation.setVersion("V" + nextVersion);
-        quotation.setQuotationNo(codeSequenceService.next(new com.projlife.org.service.code.CodeTypes.CodeRequest(
-                "QT:" + LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMM")),
-                "QT-" + LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMM")) + "-", 4)));
+        // SEC-R26：版本并发收敛——uniq_quotation_opp_ver(opportunity_id,version) 兜底 + 冲突重取重插（≤3 次），
+        // 替换 selectCount+1 拼号；取号收敛走 CodeTypes.quotation 工厂（禁手拼 CodeRequest）
+        quotation.setQuotationNo(codeSequenceService.next(com.projlife.org.service.code.CodeTypes.quotation(
+                LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMM")))));
         quotation.setTaxRate(quotation.getTaxRate() == null ? new BigDecimal("0.13") : quotation.getTaxRate());
         // 金额 = 数量×单价×(1+税率)，服务端计算（M01 §3）
         BigDecimal amount = quotation.getQty().multiply(quotation.getUnitPrice())
@@ -111,7 +109,20 @@ public class QuotationService {
                 .setScale(2, RoundingMode.HALF_UP);
         quotation.setAmount(amount);
         quotation.setStatus("DRAFT");
-        quotationMapper.insert(quotation);
+        // SEC-R26：版本冲突重试（并发建版撞 uniq_quotation_opp_ver 时重取版本号，最多 3 次）
+        for (int attempt = 1; ; attempt++) {
+            long nextVersion = quotationMapper.selectCount(new LambdaQueryWrapper<CrmQuotation>()
+                    .eq(CrmQuotation::getOpportunityId, quotation.getOpportunityId())) + 1;
+            quotation.setVersion("V" + nextVersion);
+            try {
+                quotationMapper.insert(quotation);
+                break;
+            } catch (org.springframework.dao.DuplicateKeyException ex) {
+                if (attempt >= 3) {
+                    throw BizException.conflict("报价版本并发冲突，请重试");
+                }
+            }
+        }
         // 行表：行金额 = qty×price
         BigDecimal lineTotal = BigDecimal.ZERO;
         if (lines != null) {

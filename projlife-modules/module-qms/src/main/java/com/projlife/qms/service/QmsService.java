@@ -1,6 +1,7 @@
 package com.projlife.qms.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.projlife.common.api.PageReq;
 import com.projlife.common.api.PageResp;
@@ -133,12 +134,15 @@ public class QmsService {
     @Transactional
     public void correct(Long inspectionId, String newResult, String remark) {
         QmsInspection inspection = mustGet(inspectionId);
-        inspection.setResult(newResult);
-        inspection.setHumanCorrected(1);
+        // SEC-R26：改判为覆写语义、无状态守卫——改按列定向更新，消除读-改-写整行覆盖
+        LambdaUpdateWrapper<QmsInspection> uw = new LambdaUpdateWrapper<QmsInspection>()
+                .eq(QmsInspection::getId, inspectionId)
+                .set(QmsInspection::getResult, newResult)
+                .set(QmsInspection::getHumanCorrected, 1);
         if (remark != null) {
-            inspection.setRemark(remark);
+            uw.set(QmsInspection::getRemark, remark);
         }
-        inspectionMapper.updateById(inspection);
+        inspectionMapper.update(null, uw);
         // 联动 MES：来源为工序的检验放行
         if ("PROCESS".equals(inspection.getSourceType()) && inspection.getSourceId() != null) {
             mesService.qcRelease(inspection.getSourceId(), "PASS".equals(newResult), remark);
@@ -185,9 +189,27 @@ public class QmsService {
         if (isBlank(report.getD1Team()) || isBlank(report.getD4RootCause()) || isBlank(report.getD6Verify())) {
             throw BizException.badRequest("D1 团队/D4 根因/D6（效果验证）未填写不可关闭（09 册验收要点 3）");
         }
-        report.setStatus("CLOSED");
-        report.setClosedAt(LocalDateTime.now());
-        eightDMapper.updateById(report);
+        // SEC-R26：关闭无状态守卫（重复关闭原语义为幂等覆写，不新增拒绝分支）——改按列定向更新消除整行覆盖
+        LambdaUpdateWrapper<Qms8d> uw = new LambdaUpdateWrapper<Qms8d>()
+                .eq(Qms8d::getId, reportId)
+                .set(Qms8d::getStatus, "CLOSED")
+                .set(Qms8d::getClosedAt, LocalDateTime.now());
+        setIfNotBlank(uw, report.getD1Team(), Qms8d::getD1Team);
+        setIfNotBlank(uw, report.getD2Problem(), Qms8d::getD2Problem);
+        setIfNotBlank(uw, report.getD3Containment(), Qms8d::getD3Containment);
+        setIfNotBlank(uw, report.getD4RootCause(), Qms8d::getD4RootCause);
+        setIfNotBlank(uw, report.getD5Corrective(), Qms8d::getD5Corrective);
+        setIfNotBlank(uw, report.getD6Verify(), Qms8d::getD6Verify);
+        setIfNotBlank(uw, report.getD7Preventive(), Qms8d::getD7Preventive);
+        setIfNotBlank(uw, report.getD8Congratulate(), Qms8d::getD8Congratulate);
+        eightDMapper.update(null, uw);
+    }
+
+    private void setIfNotBlank(LambdaUpdateWrapper<Qms8d> uw, String value,
+                               com.baomidou.mybatisplus.core.toolkit.support.SFunction<Qms8d, ?> column) {
+        if (!isBlank(value)) {
+            uw.set(column, value);
+        }
     }
 
     private void applyIfPresent(Map<String, String> steps, String key, java.util.function.Consumer<String> setter) {
@@ -205,12 +227,15 @@ public class QmsService {
         if (gauge == null) {
             throw BizException.notFound("量具不存在");
         }
-        gauge.setLastCalibrateDate(LocalDate.now());
-        gauge.setNextCalibrateDate(nextDate);
+        // SEC-R26：校准无状态守卫（FROZEN 复校即解锁为设计语义，不新增拒绝分支）——改按列定向更新消除整行覆盖
+        LambdaUpdateWrapper<QmsGauge> uw = new LambdaUpdateWrapper<QmsGauge>()
+                .eq(QmsGauge::getId, gaugeId)
+                .set(QmsGauge::getLastCalibrateDate, LocalDate.now())
+                .set(QmsGauge::getNextCalibrateDate, nextDate);
         if (nextDate != null && nextDate.isAfter(LocalDate.now())) {
-            gauge.setStatus("ACTIVE");
+            uw.set(QmsGauge::getStatus, "ACTIVE");
         }
-        gaugeMapper.updateById(gauge);
+        gaugeMapper.update(null, uw);
     }
 
     /** FR-QMS-08：量具分页台账（含超期锁定态） */

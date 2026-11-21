@@ -1,6 +1,7 @@
 package com.projlife.inventory.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.projlife.common.api.PageReq;
 import com.projlife.common.api.PageResp;
@@ -159,8 +160,15 @@ public class ReplenishService {
             path = "L1-L2-L3";
         }
         replenish.setApprovalPath(path);
-        replenish.setStatus("APPROVED");
-        replenishMapper.updateById(replenish);
+        // SEC-R26：CAS 守卫（PENDING→APPROVED）——并发重复审批只放行一次
+        int rows = replenishMapper.update(null, new LambdaUpdateWrapper<InvReplenish>()
+                .eq(InvReplenish::getId, replenishId)
+                .eq(InvReplenish::getStatus, "PENDING")
+                .set(InvReplenish::getStatus, "APPROVED")
+                .set(InvReplenish::getApprovalPath, path));
+        if (rows == 0) {
+            throw BizException.badRequest("仅待审批可审批");
+        }
         return path;
     }
 
@@ -171,11 +179,18 @@ public class ReplenishService {
         if (!"APPROVED".equals(replenish.getStatus())) {
             throw BizException.badRequest("仅已审批可出库");
         }
-        replenish.setStatus("ISSUED");
+        // SEC-R26：CAS 守卫（APPROVED→ISSUED）——并发重复出库只放行一次
+        LambdaUpdateWrapper<InvReplenish> uw = new LambdaUpdateWrapper<InvReplenish>()
+                .eq(InvReplenish::getId, replenishId)
+                .eq(InvReplenish::getStatus, "APPROVED")
+                .set(InvReplenish::getStatus, "ISSUED");
         if (replenish.getNeedBackfill() == 1) {
-            replenish.setBackfillDeadline(LocalDateTime.now().plusHours(BACKFILL_HOURS));
+            uw.set(InvReplenish::getBackfillDeadline, LocalDateTime.now().plusHours(BACKFILL_HOURS));
         }
-        replenishMapper.updateById(replenish);
+        int rows = replenishMapper.update(null, uw);
+        if (rows == 0) {
+            throw BizException.badRequest("仅已审批可出库");
+        }
     }
 
     /** FR-INV-36：补签 */
@@ -186,9 +201,16 @@ public class ReplenishService {
         if (!"ISSUED".equals(replenish.getStatus()) || replenish.getNeedBackfill() != 1) {
             throw BizException.badRequest("仅安全件已出库单可补签");
         }
-        replenish.setStatus("BACKFILLED");
-        replenish.setBackfilledAt(LocalDateTime.now());
-        replenishMapper.updateById(replenish);
+        // SEC-R26：CAS 守卫（ISSUED+安全件→BACKFILLED）——并发重复补签只放行一次
+        int rows = replenishMapper.update(null, new LambdaUpdateWrapper<InvReplenish>()
+                .eq(InvReplenish::getId, replenishId)
+                .eq(InvReplenish::getStatus, "ISSUED")
+                .eq(InvReplenish::getNeedBackfill, 1)
+                .set(InvReplenish::getStatus, "BACKFILLED")
+                .set(InvReplenish::getBackfilledAt, LocalDateTime.now()));
+        if (rows == 0) {
+            throw BizException.badRequest("仅安全件已出库单可补签");
+        }
         keyValStore.remove(LOCK_KEY_PREFIX + replenish.getApplicantId());
     }
 

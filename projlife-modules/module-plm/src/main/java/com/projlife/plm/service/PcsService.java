@@ -1,6 +1,7 @@
 package com.projlife.plm.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.projlife.common.api.PageReq;
 import com.projlife.common.api.PageResp;
@@ -112,10 +113,14 @@ public class PcsService {
                 throw BizException.badRequest("正式发布前必须有对应 BOM 已发布（BR-PCS-02）");
             }
         }
-        doc.setStatus("PUBLISHED");
-        doc.setPublishedAt(java.time.LocalDateTime.now());
-        doc.setApprovedBy(UserContextHolder.currentUserId());
-        docMapper.updateById(doc);
+        // SEC-R26：CAS 守卫——状态条件更新（.ne PUBLISHED 防重复发布），发布时间/审批人随 CAS 原子落位；
+        // 并发双发布只有一个落位，后者幂等返回
+        docMapper.update(null, new LambdaUpdateWrapper<PcsProcessDoc>()
+                .eq(PcsProcessDoc::getId, docId)
+                .ne(PcsProcessDoc::getStatus, "PUBLISHED")
+                .set(PcsProcessDoc::getStatus, "PUBLISHED")
+                .set(PcsProcessDoc::getPublishedAt, java.time.LocalDateTime.now())
+                .set(PcsProcessDoc::getApprovedBy, UserContextHolder.currentUserId()));
     }
 
     /** FR-PCS-13：暂停发布 */
@@ -125,8 +130,14 @@ public class PcsService {
         if (doc == null || !"PUBLISHED".equals(doc.getStatus())) {
             throw BizException.badRequest("仅已发布文件可暂停");
         }
-        doc.setStatus("PAUSED");
-        docMapper.updateById(doc);
+        // SEC-R26：CAS 守卫——状态条件更新，并发发布/暂停只有一个方向胜出
+        int rows = docMapper.update(null, new LambdaUpdateWrapper<PcsProcessDoc>()
+                .eq(PcsProcessDoc::getId, docId)
+                .eq(PcsProcessDoc::getStatus, "PUBLISHED")
+                .set(PcsProcessDoc::getStatus, "PAUSED"));
+        if (rows == 0) {
+            throw BizException.badRequest("仅已发布文件可暂停");
+        }
     }
 
     /** FR-PCS-08/09：工艺路线 + 工序步骤 */

@@ -32,16 +32,20 @@ public class ImportService {
     private static final Logger log = LoggerFactory.getLogger(ImportService.class);
 
     private final SysImportBatchMapper batchMapper;
+    private final org.springframework.transaction.support.TransactionTemplate txTemplate;
 
-    public ImportService(SysImportBatchMapper batchMapper) {
+    public ImportService(SysImportBatchMapper batchMapper,
+                         org.springframework.transaction.PlatformTransactionManager transactionManager) {
         this.batchMapper = batchMapper;
+        // SEC-R26：事务边界收窄到数据落库段——解析/校验/错误报告 CSV IO 移出事务
+        this.txTemplate = new org.springframework.transaction.support.TransactionTemplate(transactionManager);
     }
 
     public ImportResult dryRun(String fileName, InputStream inputStream, RowImportHandler<?> handler) {
         return execute(fileName, inputStream, handler, true, null);
     }
 
-    @Transactional
+    // SEC-R26：commit 不再整体 @Transactional——事务由 execute 内编程式短事务承担
     public ImportResult commit(String fileName, InputStream inputStream, RowImportHandler<?> handler,
                                String errorReportDir) {
         return execute(fileName, inputStream, handler, false, errorReportDir);
@@ -91,6 +95,7 @@ public class ImportService {
         }
 
         if (!errors.isEmpty()) {
+            // SEC-R26：错误报告文件 IO 与失败批次留痕均在事务外——留痕真正落库，不再随异常回滚蒸发
             String reportPath = writeErrorReport(errorReportDir, batch.getBatchNo(), handler.headers(), errors);
             batch.setStatus("FAILED");
             batch.setErrorReportPath(reportPath);
@@ -99,9 +104,12 @@ public class ImportService {
                     .with("batchNo", batch.getBatchNo());
         }
 
-        handler.persist(parsed);
-        batch.setStatus("COMMITTED");
-        batchMapper.insert(batch);
+        // SEC-R26：事务只包数据落库段（handler.persist + 批次留痕）
+        txTemplate.executeWithoutResult(tx -> {
+            handler.persist(parsed);
+            batch.setStatus("COMMITTED");
+            batchMapper.insert(batch);
+        });
         log.info("导入提交 module={} rows={}", handler.module(), parsed.size());
         return new ImportResult(batch.getBatchNo(), rawRows.size(), parsed.size(), 0, errors, null);
     }

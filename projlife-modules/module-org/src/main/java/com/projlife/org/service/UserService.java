@@ -1,6 +1,7 @@
 package com.projlife.org.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.projlife.common.api.PageReq;
 import com.projlife.common.api.PageResp;
@@ -146,12 +147,13 @@ public class UserService {
         if (!"ACTIVE".equals(status) && !"FROZEN".equals(status) && !"PENDING".equals(status)) {
             throw BizException.badRequest("非法状态：" + status);
         }
-        SysUser user = userMapper.selectById(id);
-        if (user == null) {
+        // SEC-R26：定点条件更新（按 id 存在性守卫）——原整行 updateById 会以旧读快照覆盖并发变更（如密码字段）
+        int rows = userMapper.update(null, new LambdaUpdateWrapper<SysUser>()
+                .eq(SysUser::getId, id)
+                .set(SysUser::getStatus, status));
+        if (rows == 0) {
             throw BizException.notFound("用户不存在");
         }
-        user.setStatus(status);
-        userMapper.updateById(user);
         contextService.evict(id);
     }
 
@@ -162,10 +164,15 @@ public class UserService {
         if (user == null) {
             throw BizException.notFound("用户不存在");
         }
-        user.setPasswordHash(passwordEncoder.encode(newPassword));
-        user.setMustChangePwd(1);
-        user.setPwdUpdatedAt(LocalDateTime.now());
-        userMapper.updateById(user);
+        // SEC-R26：定点条件更新（按 id 存在性守卫）——密码三件套原子落位，不再整行覆盖
+        int rows = userMapper.update(null, new LambdaUpdateWrapper<SysUser>()
+                .eq(SysUser::getId, id)
+                .set(SysUser::getPasswordHash, passwordEncoder.encode(newPassword))
+                .set(SysUser::getMustChangePwd, 1)
+                .set(SysUser::getPwdUpdatedAt, LocalDateTime.now()));
+        if (rows == 0) {
+            throw BizException.notFound("用户不存在");
+        }
         contextService.evict(id);
     }
 

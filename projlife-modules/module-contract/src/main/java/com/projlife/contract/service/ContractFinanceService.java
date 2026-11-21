@@ -57,8 +57,12 @@ public class ContractFinanceService {
                 && LocalDate.now().isAfter(contract.getFilingDeadline())
                 && !"CLOSED".equals(contract.getStatus())) {
             if (contract.getInvoiceFrozen() == null || contract.getInvoiceFrozen() == 0) {
+                // SEC-R26：CAS 惰性冻结（frozen 为空或 0 才置 1）——并发触发只落一次，其余列不动
+                contractMapper.update(null, new LambdaUpdateWrapper<CtContract>()
+                        .eq(CtContract::getId, contract.getId())
+                        .and(w -> w.isNull(CtContract::getInvoiceFrozen).or().eq(CtContract::getInvoiceFrozen, 0))
+                        .set(CtContract::getInvoiceFrozen, 1));
                 contract.setInvoiceFrozen(1);
-                contractMapper.updateById(contract);
             }
             throw BizException.of(ErrorCode.BLOCKED, "用印后 3 个工作日未建档，开票已冻结")
                     .with("blockCode", "BR-02")
@@ -177,7 +181,9 @@ public class ContractFinanceService {
                 .ne(CtContractPaymentPlan::getStatus, "RECEIVED"));
     }
 
-    /** FR-CT-38 job 动作（SPRINT-UID-R18）：逾期收款计划按合同创建人发提醒，返回提醒计划行数 */
+    /** FR-CT-38 job 动作（SPRINT-UID-R18）：逾期收款计划按合同创建人发提醒，返回提醒计划行数。
+     * SEC-R26：循环 N 次通知落库补 @Transactional——中断不留半截提醒状态（A 类多写无事务清零项） */
+    @Transactional
     public int remindOverduePlans() {
         List<CtContractPaymentPlan> overdue = overduePlans();
         int count = 0;

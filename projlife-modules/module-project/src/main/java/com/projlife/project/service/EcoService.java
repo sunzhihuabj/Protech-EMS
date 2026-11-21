@@ -1,6 +1,7 @@
 package com.projlife.project.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.projlife.common.exception.BizException;
 import com.projlife.common.exception.ErrorCode;
 import com.projlife.project.entity.PrjEco;
@@ -72,13 +73,19 @@ public class EcoService {
         if ("EFFECTED".equals(eco.getStatus()) || "REJECTED".equals(eco.getStatus())) {
             throw BizException.badRequest("ECO 已终态，禁止重复审批");
         }
+        // SEC-R26：CAS 守卫——.ne 双终态条件更新，并发双审批只有一个落位
+        LambdaUpdateWrapper<PrjEco> uw = new LambdaUpdateWrapper<PrjEco>()
+                .eq(PrjEco::getId, ecoId)
+                .ne(PrjEco::getStatus, "EFFECTED")
+                .ne(PrjEco::getStatus, "REJECTED")
+                .set(PrjEco::getStatus, approved ? "EFFECTED" : "REJECTED");
         if (approved) {
-            eco.setStatus("EFFECTED");
-            eco.setEffectiveAt(LocalDateTime.now());
-        } else {
-            eco.setStatus("REJECTED");
+            uw.set(PrjEco::getEffectiveAt, LocalDateTime.now());
         }
-        ecoMapper.updateById(eco);
+        int rows = ecoMapper.update(null, uw);
+        if (rows == 0) {
+            throw BizException.badRequest("ECO 已终态，禁止重复审批");
+        }
     }
 
     /** FR-PRJ-35：受影响的下游任务（按项目当前进行中/未开始任务，简化口径=全部未完成任务） */

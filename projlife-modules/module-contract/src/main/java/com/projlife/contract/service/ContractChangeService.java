@@ -1,6 +1,7 @@
 package com.projlife.contract.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.projlife.common.exception.BizException;
 import com.projlife.contract.entity.CtContract;
 import com.projlife.contract.entity.CtContractChange;
@@ -69,21 +70,31 @@ public class ContractChangeService {
         if (!"PENDING".equals(change.getApprovalStatus())) {
             throw BizException.badRequest("变更单已审批，禁止重复审批");
         }
-        change.setApprovalStatus(approved ? "APPROVED" : "REJECTED");
-        change.setApprovedBy(approverId);
+        // SEC-R26：CAS 守卫（PENDING→APPROVED/REJECTED）——并发重复审批只放行一次
+        int rows = changeMapper.update(null, new LambdaUpdateWrapper<CtContractChange>()
+                .eq(CtContractChange::getId, changeId)
+                .eq(CtContractChange::getApprovalStatus, "PENDING")
+                .set(CtContractChange::getApprovalStatus, approved ? "APPROVED" : "REJECTED")
+                .set(CtContractChange::getApprovedBy, approverId));
+        if (rows == 0) {
+            throw BizException.badRequest("变更单已审批，禁止重复审批");
+        }
         if (approved) {
             CtContract contract = contractMapper.selectById(change.getContractId());
-            String originalStatus = contract.getStatus();
-            contract.setStatus("CHANGED");
-            contractMapper.updateById(contract);
-            if (change.getAmountDelta() != null) {
-                contract.setAmount(contract.getAmount().add(change.getAmountDelta()));
+            if (contract == null) {
+                throw BizException.notFound("合同不存在");
             }
-            contract.setStatus(originalStatus == null ? "PERFORMING" : originalStatus);
-            contractMapper.updateById(contract);
-            change.setAfterJson(afterSnapshot(change));
+            // SEC-R26：金额累加原子化（setSql 行内自增），原读-改-写 + CHANGED 过渡写在同事务内对并发不可见，
+            // 净效果为 amount 增量、状态不变，收敛为单次原子累加
+            if (change.getAmountDelta() != null) {
+                contractMapper.update(null, new LambdaUpdateWrapper<CtContract>()
+                        .eq(CtContract::getId, contract.getId())
+                        .setSql("amount = IFNULL(amount,0) + (" + change.getAmountDelta().toPlainString() + ")"));
+            }
+            changeMapper.update(null, new LambdaUpdateWrapper<CtContractChange>()
+                    .eq(CtContractChange::getId, changeId)
+                    .set(CtContractChange::getAfterJson, afterSnapshot(change)));
         }
-        changeMapper.updateById(change);
     }
 
     private String beforeSnapshot(CtContract contract) {

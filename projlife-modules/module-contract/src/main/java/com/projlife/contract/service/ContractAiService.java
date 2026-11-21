@@ -30,19 +30,23 @@ public class ContractAiService {
     private final CtContractMapper contractMapper;
     private final CtContractRiskMapper riskMapper;
     private final AiFeedbackMapper feedbackMapper;
+    private final org.springframework.transaction.support.TransactionTemplate txTemplate;
 
     public ContractAiService(AiGatewayClient gatewayClient, CtContractMapper contractMapper,
-                             CtContractRiskMapper riskMapper, AiFeedbackMapper feedbackMapper) {
+                             CtContractRiskMapper riskMapper, AiFeedbackMapper feedbackMapper,
+                             org.springframework.transaction.PlatformTransactionManager transactionManager) {
         this.gatewayClient = gatewayClient;
         this.contractMapper = contractMapper;
         this.riskMapper = riskMapper;
         this.feedbackMapper = feedbackMapper;
+        // SEC-R26：AI 网关 HTTP（真实 LLM 17-150s）不得占用事务/连接池——落库段改编程式短事务
+        this.txTemplate = new org.springframework.transaction.support.TransactionTemplate(transactionManager);
     }
 
-    /** FR-CT-05/06：风险分析——结果随合同保存，不影响归档（AI 是辅助不是门禁） */
+    /** FR-CT-05/06：风险分析——结果随合同保存，不影响归档（AI 是辅助不是门禁）。
+     * SEC-R26：AI 网关调用移出事务（真实 LLM 17-150s 不占 DB 连接），风险落库走编程式短事务。 */
     @SuppressWarnings("unchecked")
     @Audited(module = "contract", action = "ai_risk_analysis", targetType = "ct_contract", targetId = "{0}")
-    @Transactional
     public Map<String, Object> analyzeRisk(Long contractId, String textDigest) {
         CtContract contract = mustGet(contractId);
         Map<String, Object> payload = new HashMap<>();
@@ -53,7 +57,7 @@ public class ContractAiService {
 
         Map<String, Object> response = gatewayClient.call("AI-001", "ct_contract", contractId, payload);
         Object data = response.get("data");
-        int saved = 0;
+        final List<CtContractRisk> entities = new java.util.ArrayList<>();
         if (data instanceof Map) {
             Object risks = ((Map<String, Object>) data).get("risks");
             if (risks instanceof List) {
@@ -68,11 +72,18 @@ public class ContractAiService {
                     entity.setRiskLevel(mapLevel(risk.get("level")));
                     entity.setRiskDesc(String.valueOf(risk.getOrDefault("description", "")));
                     entity.setSuggestion(risk.get("suggestion") == null ? null : String.valueOf(risk.get("suggestion")));
-                    riskMapper.insert(entity);
-                    saved++;
+                    entities.add(entity);
                 }
             }
         }
+        int saved = java.util.Optional.ofNullable(txTemplate.execute(tx -> {
+            int n = 0;
+            for (CtContractRisk entity : entities) {
+                riskMapper.insert(entity);
+                n++;
+            }
+            return n;
+        })).orElse(0);
         Map<String, Object> result = new HashMap<>();
         result.put("status", response.get("status"));
         result.put("isMock", response.get("isMock"));
@@ -104,7 +115,7 @@ public class ContractAiService {
      * 网关 mock 恒可用；真实模型/网关不可用 → status=DEGRADED，前端提示手工填写（FR-CT-10）。
      */
     @SuppressWarnings("unchecked")
-    @Transactional
+    // SEC-R26：纯读 + AI 网关调用、无落库——不再裹事务（真实 LLM 调用不占 DB 连接）
     public Map<String, Object> extract(Long contractId) {
         CtContract contract = mustGet(contractId);
         Map<String, Object> payload = new HashMap<>();

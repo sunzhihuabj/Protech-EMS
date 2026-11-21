@@ -1,6 +1,7 @@
 package com.projlife.eng.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.projlife.common.api.PageReq;
 import com.projlife.common.api.PageResp;
@@ -215,8 +216,14 @@ public class EngService {
         if (!"TO_DISPATCH".equals(dispatch.getStatus())) {
             throw BizException.badRequest("仅待派状态可下发");
         }
-        dispatch.setStatus("DISPATCHED");
-        dispatchMapper.updateById(dispatch);
+        // SEC-R26：CAS 守卫——状态条件更新，并发双下发只有一个通过
+        int rows = dispatchMapper.update(null, new LambdaUpdateWrapper<EngDispatch>()
+                .eq(EngDispatch::getId, dispatchId)
+                .eq(EngDispatch::getStatus, "TO_DISPATCH")
+                .set(EngDispatch::getStatus, "DISPATCHED"));
+        if (rows == 0) {
+            throw BizException.badRequest("仅待派状态可下发");
+        }
     }
 
     /** E-32：DISPATCHED → DOING（开工） */
@@ -226,9 +233,15 @@ public class EngService {
         if (!"DISPATCHED".equals(dispatch.getStatus())) {
             throw BizException.badRequest("仅已派状态可开工");
         }
-        dispatch.setStatus("DOING");
-        dispatch.setActualStart(LocalDateTime.now());
-        dispatchMapper.updateById(dispatch);
+        // SEC-R26：CAS 守卫——状态条件更新，actualStart 随迁移原子落位
+        int rows = dispatchMapper.update(null, new LambdaUpdateWrapper<EngDispatch>()
+                .eq(EngDispatch::getId, dispatchId)
+                .eq(EngDispatch::getStatus, "DISPATCHED")
+                .set(EngDispatch::getStatus, "DOING")
+                .set(EngDispatch::getActualStart, LocalDateTime.now()));
+        if (rows == 0) {
+            throw BizException.badRequest("仅已派状态可开工");
+        }
     }
 
     /** E-32：DOING → TO_ACCEPT → DONE */
@@ -238,8 +251,14 @@ public class EngService {
         if (!"DOING".equals(dispatch.getStatus())) {
             throw BizException.badRequest("仅进行中可提请验收");
         }
-        dispatch.setStatus("TO_ACCEPT");
-        dispatchMapper.updateById(dispatch);
+        // SEC-R26：CAS 守卫——状态条件更新
+        int rows = dispatchMapper.update(null, new LambdaUpdateWrapper<EngDispatch>()
+                .eq(EngDispatch::getId, dispatchId)
+                .eq(EngDispatch::getStatus, "DOING")
+                .set(EngDispatch::getStatus, "TO_ACCEPT"));
+        if (rows == 0) {
+            throw BizException.badRequest("仅进行中可提请验收");
+        }
     }
 
     @Transactional
@@ -248,9 +267,15 @@ public class EngService {
         if (!"TO_ACCEPT".equals(dispatch.getStatus())) {
             throw BizException.badRequest("仅待验收可关闭");
         }
-        dispatch.setStatus("DONE");
-        dispatch.setActualEnd(LocalDateTime.now());
-        dispatchMapper.updateById(dispatch);
+        // SEC-R26：CAS 守卫——状态条件更新，actualEnd 随迁移原子落位
+        int rows = dispatchMapper.update(null, new LambdaUpdateWrapper<EngDispatch>()
+                .eq(EngDispatch::getId, dispatchId)
+                .eq(EngDispatch::getStatus, "TO_ACCEPT")
+                .set(EngDispatch::getStatus, "DONE")
+                .set(EngDispatch::getActualEnd, LocalDateTime.now()));
+        if (rows == 0) {
+            throw BizException.badRequest("仅待验收可关闭");
+        }
     }
 
     // ---------- 机组（FR-ENG-21 一机一档，E-29） ----------
@@ -294,19 +319,26 @@ public class EngService {
         if (!legal) {
             throw BizException.badRequest("机组状态 " + unit.getStatus() + " 不可迁移到 " + targetStatus + "（E-29）");
         }
-        unit.setStatus(targetStatus);
+        // SEC-R26：CAS 守卫——以读到的旧状态为比较值做条件更新，并发迁移只有一个通过；节点日期随迁移原子落位
+        LambdaUpdateWrapper<EngUnit> uw = new LambdaUpdateWrapper<EngUnit>()
+                .eq(EngUnit::getId, unitId)
+                .eq(EngUnit::getStatus, unit.getStatus())
+                .set(EngUnit::getStatus, targetStatus);
         if ("INSTALLING".equals(targetStatus)) {
-            unit.setInstallDate(LocalDate.now());
+            uw.set(EngUnit::getInstallDate, LocalDate.now());
         }
         if ("TO_DEBUG".equals(targetStatus)) {
-            unit.setDebugDate(LocalDate.now());
+            uw.set(EngUnit::getDebugDate, LocalDate.now());
         }
         if ("ACCEPTED".equals(targetStatus)) {
-            unit.setAcceptDate(LocalDate.now());
-            unit.setWarrantyStart(LocalDate.now());
-            unit.setWarrantyEnd(LocalDate.now().plusMonths(24));
+            uw.set(EngUnit::getAcceptDate, LocalDate.now());
+            uw.set(EngUnit::getWarrantyStart, LocalDate.now());
+            uw.set(EngUnit::getWarrantyEnd, LocalDate.now().plusMonths(24));
         }
-        unitMapper.updateById(unit);
+        int rows = unitMapper.update(null, uw);
+        if (rows == 0) {
+            throw BizException.badRequest("机组状态 " + unit.getStatus() + " 不可迁移到 " + targetStatus + "（E-29）");
+        }
     }
 
     // ---------- 整改闭环（FR-ENG-14，UC-ENG-08） ----------
@@ -348,14 +380,21 @@ public class EngService {
         if (!legal) {
             throw BizException.badRequest("整改状态 " + rect.getStatus() + " 不可迁移到 " + targetStatus);
         }
-        rect.setStatus(targetStatus);
+        // SEC-R26：CAS 守卫——以读到的旧状态为比较值做条件更新，并发迁移/复核回退只有一个通过
+        LambdaUpdateWrapper<EngRectification> uw = new LambdaUpdateWrapper<EngRectification>()
+                .eq(EngRectification::getId, rectId)
+                .eq(EngRectification::getStatus, rect.getStatus())
+                .set(EngRectification::getStatus, targetStatus);
         if ("CLOSED".equals(targetStatus)) {
-            rect.setClosedAt(LocalDateTime.now());
+            uw.set(EngRectification::getClosedAt, LocalDateTime.now());
         }
         if ("DOING".equals(targetStatus) && rejectReason != null) {
-            rect.setRequirement("复核不通过回退：" + rejectReason);
+            uw.set(EngRectification::getRequirement, "复核不通过回退：" + rejectReason);
         }
-        rectificationMapper.updateById(rect);
+        int rows = rectificationMapper.update(null, uw);
+        if (rows == 0) {
+            throw BizException.badRequest("整改状态 " + rect.getStatus() + " 不可迁移到 " + targetStatus);
+        }
     }
 
     /** FR-ENG-08：整体验收前置——无未闭环整改 */

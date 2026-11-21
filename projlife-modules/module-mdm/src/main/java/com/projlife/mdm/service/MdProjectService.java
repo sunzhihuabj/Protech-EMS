@@ -1,6 +1,7 @@
 package com.projlife.mdm.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.projlife.common.api.PageReq;
 import com.projlife.common.api.PageResp;
@@ -169,16 +170,12 @@ public class MdProjectService implements MdmApi {
     @Override
     @Transactional
     public void markMdProjectInProgress(Long id) {
-        MdProject p = projectMapper.selectById(id);
-        if (p == null) {
-            // 自动链路韧性：档案缺失不阻断任务开工（正常建档流程档案必在）
-            return;
-        }
-        if (!"SIGNED_PENDING".equals(p.getStatus())) {
-            return;
-        }
-        p.setStatus("IN_PROGRESS");
-        projectMapper.updateById(p);
+        // SEC-R26：CAS 守卫（SIGNED_PENDING→IN_PROGRESS 条件更新）——并发首任务/首采只落位一次
+        projectMapper.update(null, new LambdaUpdateWrapper<MdProject>()
+                .eq(MdProject::getId, id)
+                .eq(MdProject::getStatus, "SIGNED_PENDING")
+                .set(MdProject::getStatus, "IN_PROGRESS"));
+        // rows==0：档案缺失或非 SIGNED_PENDING，保持原语义静默返回（自动链路韧性：档案缺失不阻断任务开工）
     }
 
     @Audited(module = "mdm", action = "close_project", targetType = "md_project", targetId = "{0}")

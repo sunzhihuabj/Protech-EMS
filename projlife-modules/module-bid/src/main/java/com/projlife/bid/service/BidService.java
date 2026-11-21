@@ -1,6 +1,7 @@
 package com.projlife.bid.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.projlife.bid.entity.BidFeedback;
 import com.projlife.bid.entity.BidMatch;
@@ -351,8 +352,15 @@ public class BidService {
     @Transactional
     public Map<String, Object> convert(Long noticeId) {
         BidNotice notice = mustGetNotice(noticeId);
-        if (!"ACTIVE".equals(notice.getStatus())) {
-            throw BizException.of(ErrorCode.PARAM_INVALID, "公告状态 " + notice.getStatus() + " 不可转商机");
+        // SEC-R26：CAS 守卫（ACTIVE→CONVERTED 条件更新）——并发双转只创建一个商机，CAS 先于 crmApi 落位
+        int rows = noticeMapper.update(null, new LambdaUpdateWrapper<BidNotice>()
+                .eq(BidNotice::getId, noticeId)
+                .eq(BidNotice::getStatus, "ACTIVE")
+                .set(BidNotice::getStatus, "CONVERTED"));
+        if (rows == 0) {
+            BidNotice current = noticeMapper.selectById(noticeId);
+            throw BizException.of(ErrorCode.PARAM_INVALID, "公告状态 "
+                    + (current == null ? notice.getStatus() : current.getStatus()) + " 不可转商机");
         }
         if (notice.getOwnerId() == null) {
             throw BizException.blocked("BID-OWNER-UNMERGED",
@@ -362,8 +370,6 @@ public class BidService {
         Long oppId = crmApi.createOpportunityFromBid(oppName, notice.getOwnerId(),
                 notice.getBudgetAmount(), notice.getSummary() == null ? notice.getTitle() : notice.getSummary(),
                 notice.getId());
-        notice.setStatus("CONVERTED");
-        noticeMapper.updateById(notice);
         Map<String, Object> result = new HashMap<>();
         result.put("opportunityId", oppId);
         result.put("noticeId", notice.getId());

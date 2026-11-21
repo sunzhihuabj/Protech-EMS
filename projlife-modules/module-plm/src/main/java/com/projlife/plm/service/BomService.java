@@ -1,6 +1,7 @@
 package com.projlife.plm.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.projlife.common.api.PageReq;
 import com.projlife.common.api.PageResp;
@@ -349,24 +350,27 @@ public class BomService {
             throw BizException.badRequest("存在 " + errors.size() + " 个 ERROR 级校验问题，不可发布（06 册 §5.1）")
                     .with("issues", errors);
         }
-        // BR-PLM-01：同对象唯一现行——先清旧的
-        headerMapper.selectList(new LambdaQueryWrapper<BomHeader>()
-                        .eq(BomHeader::getBomForm, header.getBomForm())
-                        .eq(BomHeader::getBomView, header.getBomView())
-                        .eq(BomHeader::getProductLine, header.getProductLine())
-                        .eq(BomHeader::getProductModel, header.getProductModel())
-                        .eq(BomHeader::getIsCurrent, 1))
-                .forEach(other -> {
-                    if (!other.getId().equals(bomId)) {
-                        other.setIsCurrent(0);
-                        headerMapper.updateById(other);
-                    }
-                });
-        header.setStatus("RELEASED");
-        header.setIsCurrent(1);
-        header.setReleasedAt(LocalDateTime.now());
-        header.setReleasedBy(UserContextHolder.currentUserCode());
-        headerMapper.updateById(header);
+        // SEC-R26 + BR-PLM-01：先对 header 状态做 CAS 抢占——并发双发布只有一个能从 DRAFT/REVIEW 迁移，
+        // 现行标记/发布人/发布时间随 CAS 原子落位（状态不经无条件 updateById）
+        int claimed = headerMapper.update(null, new LambdaUpdateWrapper<BomHeader>()
+                .eq(BomHeader::getId, bomId)
+                .in(BomHeader::getStatus, "DRAFT", "REVIEW")
+                .set(BomHeader::getStatus, "RELEASED")
+                .set(BomHeader::getIsCurrent, 1)
+                .set(BomHeader::getReleasedAt, LocalDateTime.now())
+                .set(BomHeader::getReleasedBy, UserContextHolder.currentUserCode()));
+        if (claimed == 0) {
+            throw BizException.badRequest("仅草稿/审核中可发布（E-19）");
+        }
+        // BR-PLM-01：同对象唯一现行——条件更新清旧（只清 isCurrent=1 的行，排除自身，杜绝读-改-写清旧）
+        headerMapper.update(null, new LambdaUpdateWrapper<BomHeader>()
+                .eq(BomHeader::getBomForm, header.getBomForm())
+                .eq(BomHeader::getBomView, header.getBomView())
+                .eq(BomHeader::getProductLine, header.getProductLine())
+                .eq(BomHeader::getProductModel, header.getProductModel())
+                .eq(BomHeader::getIsCurrent, 1)
+                .ne(BomHeader::getId, bomId)
+                .set(BomHeader::getIsCurrent, 0));
         Map<String, Object> result = new HashMap<>();
         result.put("bomNo", header.getBomNo());
         result.put("status", "RELEASED");
@@ -623,22 +627,35 @@ public class BomService {
         if ("PUBLISHED".equals(change.getStatus()) || "REJECTED".equals(change.getStatus())) {
             throw BizException.badRequest("ECN 已终态");
         }
+        // SEC-R26：CAS 守卫——REJECTED 迁移用 .ne 双终态条件更新，并发双审批只有一个落位
         if (!approved) {
-            change.setStatus("REJECTED");
-            changeMapper.updateById(change);
+            int rejected = changeMapper.update(null, new LambdaUpdateWrapper<BomChange>()
+                    .eq(BomChange::getId, changeId)
+                    .ne(BomChange::getStatus, "PUBLISHED")
+                    .ne(BomChange::getStatus, "REJECTED")
+                    .set(BomChange::getStatus, "REJECTED"));
+            if (rejected == 0) {
+                throw BizException.badRequest("ECN 已终态");
+            }
             Map<String, Object> result = new HashMap<>();
             result.put("status", "REJECTED");
             return result;
         }
-        change.setStatus("PUBLISHED");
-        change.setApprovedBy(UserContextHolder.currentUserId());
-        change.setPublishedAt(LocalDateTime.now());
-
         // 新版本：从当前版本复制行 → is_current 切换 → 旧版 OBSOLETE
         BomHeader oldHeader = mustGet(change.getBomHeaderId());
         String newVersion = bumpVersion(oldHeader.getVersion());
-        change.setNewVersion(newVersion);
-        changeMapper.updateById(change);
+        // SEC-R26：CAS 守卫——PUBLISHED 迁移与审批人/发布时间/新版本号随 CAS 原子落位
+        int published = changeMapper.update(null, new LambdaUpdateWrapper<BomChange>()
+                .eq(BomChange::getId, changeId)
+                .ne(BomChange::getStatus, "PUBLISHED")
+                .ne(BomChange::getStatus, "REJECTED")
+                .set(BomChange::getStatus, "PUBLISHED")
+                .set(BomChange::getApprovedBy, UserContextHolder.currentUserId())
+                .set(BomChange::getPublishedAt, LocalDateTime.now())
+                .set(BomChange::getNewVersion, newVersion));
+        if (published == 0) {
+            throw BizException.badRequest("ECN 已终态");
+        }
 
         BomHeader newHeader = new BomHeader();
         newHeader.setBomForm(oldHeader.getBomForm());
@@ -657,9 +674,12 @@ public class BomService {
             lineMapper.insert(copyLine(newId, line));
         }
         release(newId);
-        oldHeader.setStatus("OBSOLETE");
-        oldHeader.setIsCurrent(0);
-        headerMapper.updateById(oldHeader);
+        // SEC-R26：CAS 守卫——旧版 OBSOLETE 以读到的旧状态为比较值条件落位（并发重复发布不回写）
+        headerMapper.update(null, new LambdaUpdateWrapper<BomHeader>()
+                .eq(BomHeader::getId, oldHeader.getId())
+                .eq(BomHeader::getStatus, oldHeader.getStatus())
+                .set(BomHeader::getStatus, "OBSOLETE")
+                .set(BomHeader::getIsCurrent, 0));
         Map<String, Object> result = new HashMap<>();
         result.put("newBomId", newId);
         result.put("newVersion", newVersion);

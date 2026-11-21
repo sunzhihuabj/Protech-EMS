@@ -60,9 +60,9 @@ public class EngRecordService {
         this.codeSequenceService = codeSequenceService;
     }
 
-    /** 施工日志：经 BR-03 派工校验 + AI 合规检查（AI-009，降级不阻塞 FR-AI 铁律） */
+    /** 施工日志：经 BR-03 派工校验 + AI 合规检查（AI-009，降级不阻塞 FR-AI 铁律）。
+     * SEC-R26：AI 网关调用移出事务——本方法仅单条 insert（语句级原子），无需事务包裹。 */
     @RequirePermission("eng:log")
-    @Transactional
     public EngDailyLog dailyLog(EngDailyLog log) {
         if (log.getDispatchId() == null || log.getProjectId() == null || log.getWorkerId() == null) {
             throw BizException.of(ErrorCode.PARAM_INVALID, "派工/项目/人员必填");
@@ -204,39 +204,53 @@ public class EngRecordService {
         return wo;
     }
 
-    /** 售后响应：TO_DISPATCH → RESPONDED */
+    /** 售后响应：TO_DISPATCH → RESPONDED。
+     * SEC-R26：CAS 条件更新——并发响应只放行一次（原查后写可双响应） */
     @RequirePermission("eng:after:manage")
     @Transactional
     public EngAfterSales respond(Long id, Long handlerId) {
         EngAfterSales wo = mustWo(id);
-        if (!"TO_DISPATCH".equals(wo.getStatus())) {
+        int updated = afterSalesMapper.update(null, new LambdaUpdateWrapper<EngAfterSales>()
+                .eq(EngAfterSales::getId, id)
+                .eq(EngAfterSales::getStatus, "TO_DISPATCH")
+                .set(EngAfterSales::getStatus, "RESPONDED")
+                .set(EngAfterSales::getRespondedAt, LocalDateTime.now())
+                .set(EngAfterSales::getHandlerId, handlerId == null ? UserContextHolder.currentUserId() : handlerId));
+        if (updated == 0) {
             throw BizException.of(ErrorCode.PARAM_INVALID, "仅 TO_DISPATCH 可响应");
         }
         wo.setStatus("RESPONDED");
         wo.setRespondedAt(LocalDateTime.now());
         wo.setHandlerId(handlerId == null ? UserContextHolder.currentUserId() : handlerId);
-        afterSalesMapper.updateById(wo);
         return wo;
     }
 
-    /** 售后闭环：方案必填；customer_confirm=1 表示客户确认 */
+    /** 售后闭环：方案必填；customer_confirm=1 表示客户确认。
+     * SEC-R26：CAS 条件更新——并发闭环只放行一次（原查后写可双闭环） */
     @RequirePermission("eng:after:manage")
     @Transactional
     public EngAfterSales close(Long id, String solution, BigDecimal costAmount) {
         EngAfterSales wo = mustWo(id);
-        if (!"RESPONDED".equals(wo.getStatus())) {
-            throw BizException.of(ErrorCode.PARAM_INVALID, "仅 RESPONDED 可闭环");
-        }
         if (solution == null || solution.length() < 5) {
             throw BizException.blocked("ENG-WO-SOLUTION",
                     "售后闭环必须填写处理方案（≥5 字）", "请记录故障原因与处理措施后闭环");
+        }
+        int updated = afterSalesMapper.update(null, new LambdaUpdateWrapper<EngAfterSales>()
+                .eq(EngAfterSales::getId, id)
+                .eq(EngAfterSales::getStatus, "RESPONDED")
+                .set(EngAfterSales::getStatus, "CLOSED")
+                .set(EngAfterSales::getSolution, solution)
+                .set(EngAfterSales::getCostAmount, costAmount == null ? BigDecimal.ZERO : costAmount)
+                .set(EngAfterSales::getClosedAt, LocalDateTime.now())
+                .set(EngAfterSales::getCustomerConfirm, 1));
+        if (updated == 0) {
+            throw BizException.of(ErrorCode.PARAM_INVALID, "仅 RESPONDED 可闭环");
         }
         wo.setStatus("CLOSED");
         wo.setSolution(solution);
         wo.setCostAmount(costAmount == null ? BigDecimal.ZERO : costAmount);
         wo.setClosedAt(LocalDateTime.now());
         wo.setCustomerConfirm(1);
-        afterSalesMapper.updateById(wo);
         return wo;
     }
 
