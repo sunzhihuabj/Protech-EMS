@@ -68,6 +68,13 @@ public class ContractController {
         return ApiResponse.ok(contractService.detail(id));
     }
 
+    /** R30：合同摘要（一屏概述；金额组按 contract:view_price 服务端字段级脱敏，BR-06/A-07 形态） */
+    @GetMapping("/{id}/summary")
+    @RequirePermission("contract:view")
+    public ApiResponse<java.util.Map<String, Object>> summary(@PathVariable Long id) {
+        return ApiResponse.ok(contractService.contractSummary(id));
+    }
+
     @PostMapping
     @RequirePermission("contract:create")
     public ApiResponse<Long> create(@RequestBody Map<String, Object> body) {

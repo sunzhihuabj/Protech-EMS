@@ -31,6 +31,7 @@
           <el-tag v-if="row.invoiceFrozen" size="mini" type="danger" style="margin-left: 4px">冻结</el-tag>
         </template>
         <template slot="actions" slot-scope="{ row }">
+          <el-button size="mini" type="text" @click.stop="openSummary(row)">摘要</el-button>
           <el-button v-if="row.status === 'DRAFT'" size="mini" type="text" @click.stop="submitReview(row)">提交评审</el-button>
           <el-button v-if="row.status === 'REVIEWED'" size="mini" type="text" @click.stop="seal(row)">用印登记</el-button>
           <el-button v-if="row.status === 'SIGNED'" size="mini" type="text" @click.stop="filing(row)">建档备案</el-button>
@@ -43,6 +44,41 @@
       <el-pagination background layout="total, prev, pager, next" :total="total"
                      :page-size="query.pageSize" :current-page.sync="query.pageNum" @current-change="load" />
     </el-card>
+
+    <!-- R30：合同摘要（一屏概述；无 contract:view_price 时金额组渲染 ***，脱敏在服务端收口） -->
+    <el-dialog title="合同摘要" :visible.sync="summaryDialog" width="720px">
+      <div v-loading="summaryLoading">
+        <template v-if="summaryData">
+          <el-alert v-if="summaryData.masked" type="info" :closable="false" show-icon
+                    title="当前角色无金额查看权限（contract:view_price），商务条款已脱敏" style="margin-bottom: 10px" />
+          <el-descriptions :column="2" size="small" border title="基本信息">
+            <el-descriptions-item label="合同编号">{{ sOr(summaryData.contractNo) }}</el-descriptions-item>
+            <el-descriptions-item label="状态"><pt-status-tag :value="summaryData.status" :dict="statusDict" /></el-descriptions-item>
+            <el-descriptions-item label="名称" :span="2">{{ sOr(summaryData.contractName) }}</el-descriptions-item>
+            <el-descriptions-item label="甲方">{{ sOr(summaryData.partyA) }}</el-descriptions-item>
+            <el-descriptions-item label="乙方">{{ sOr(summaryData.partyB) }}</el-descriptions-item>
+            <el-descriptions-item label="签订日">{{ sOr(summaryData.signDate) }}</el-descriptions-item>
+            <el-descriptions-item label="币种">{{ sOr(summaryData.currency) }}</el-descriptions-item>
+            <el-descriptions-item label="履行起止">{{ sOr(summaryData.performStart) }} ~ {{ sOr(summaryData.performEnd) }}</el-descriptions-item>
+            <el-descriptions-item label="质保">{{ summaryData.warrantyMonths ? summaryData.warrantyMonths + ' 个月' : '—' }}</el-descriptions-item>
+          </el-descriptions>
+          <el-descriptions :column="2" size="small" border title="商务条款" style="margin-top: 12px">
+            <el-descriptions-item label="合同金额">{{ sAmt(summaryData.amount) }}</el-descriptions-item>
+            <el-descriptions-item label="税率">{{ summaryData.taxRate === null || summaryData.taxRate === undefined ? '***' : (summaryData.taxRate * 100).toFixed(2) + '%' }}</el-descriptions-item>
+            <el-descriptions-item label="累计开票">{{ sAmt(summaryData.invoicedSum) }}</el-descriptions-item>
+            <el-descriptions-item label="累计回款">{{ sAmt(summaryData.receivedSum) }}</el-descriptions-item>
+            <el-descriptions-item label="付款条款" :span="2">{{ summaryData.paymentTerms === null || summaryData.paymentTerms === undefined ? '***' : summaryData.paymentTerms }}</el-descriptions-item>
+          </el-descriptions>
+          <el-descriptions :column="2" size="small" border title="审批与履约" style="margin-top: 12px">
+            <el-descriptions-item label="评审状态">{{ summaryData.approval ? sOr(summaryData.approval.status) + '（节点 ' + summaryData.approval.currentNode + '/' + summaryData.approval.totalNodes + '）' : '未发起' }}</el-descriptions-item>
+            <el-descriptions-item label="开票冻结">{{ summaryData.invoiceFrozen ? '是' : '否' }}</el-descriptions-item>
+          </el-descriptions>
+        </template>
+      </div>
+      <div slot="footer">
+        <el-button size="small" @click="summaryDialog = false">关闭</el-button>
+      </div>
+    </el-dialog>
 
     <!-- 起草 -->
     <el-dialog title="合同起草（FR-CT-01）" :visible.sync="dialog" width="680px">
@@ -224,6 +260,7 @@ export default {
       ],
       statusDict: 'DRAFT:编辑中,REVIEWING:评审中,REVIEWED:已评审,SIGNED:已签署,PERFORMING:履行中,ACCEPTED:已验收,WARRANTY:质保期中,CLOSED:已关闭,CHANGED:已变更',
       selectedRows: [],
+      summaryDialog: false, summaryLoading: false, summaryData: null,
       page: { pageNum: 1, pageSize: 20 },
       records: [], total: 0, loading: false,
       query: { pageNum: 1, pageSize: 20, keyword: '', status: '' },
@@ -261,6 +298,24 @@ export default {
     this.loadProjects()
   },
   methods: {
+    openSummary(row) {
+      // R30：合同摘要（服务端按 contract:view_price 字段级脱敏，无权限字段 null → 前端统一 ***）
+      this.summaryDialog = true
+      this.summaryLoading = true
+      this.summaryData = null
+      this.$http.get('/contract/' + row.id + '/summary').then(body => {
+        this.summaryData = body.data
+      }).catch(showError).finally(() => { this.summaryLoading = false })
+    },
+    sAmt(v) {
+      // 金额脱敏渲染（A-07 唯一形态：null=未授权或无值 → ***）
+      if (v === null || v === undefined) return '***'
+      return Number(v).toLocaleString('zh-CN', { minimumFractionDigits: 2 })
+    },
+    sOr(v) {
+      if (v === null || v === undefined || v === '') return '—'
+      return v
+    },
     statusLabel(status) {
       const found = this.statuses.find(s => s.value === status)
       return found ? found.label : status

@@ -47,27 +47,36 @@ public class ContractService {
 
     private final CtContractMapper contractMapper;
     private final CtContractPaymentPlanMapper planMapper;
+    private final com.projlife.contract.mapper.CtInvoiceMapper invoiceMapper;
+    private final com.projlife.contract.mapper.CtReceiptMapper receiptMapper;
     private final MdLegalEntityMapper legalEntityMapper;
     private final CodeSequenceService codeSequenceService;
     private final MdmApi mdmApi;
     private final com.projlife.project.api.PrjApi prjApi;
     private final com.projlife.org.service.ApprovalService approvalService;
+    private final ContractRelatedService contractRelatedService;
     private final com.projlife.security.auth.DataScopeGuard dataScopeGuard;
     @org.springframework.beans.factory.annotation.Value("${projlife.approval.enabled:false}")
     private boolean approvalEnabled;
 
     public ContractService(CtContractMapper contractMapper, CtContractPaymentPlanMapper planMapper,
+                           com.projlife.contract.mapper.CtInvoiceMapper invoiceMapper,
+                           com.projlife.contract.mapper.CtReceiptMapper receiptMapper,
                            MdLegalEntityMapper legalEntityMapper, CodeSequenceService codeSequenceService,
                            MdmApi mdmApi, com.projlife.project.api.PrjApi prjApi,
                            com.projlife.org.service.ApprovalService approvalService,
+                           ContractRelatedService contractRelatedService,
                            com.projlife.security.auth.DataScopeGuard dataScopeGuard) {
         this.contractMapper = contractMapper;
         this.planMapper = planMapper;
+        this.invoiceMapper = invoiceMapper;
+        this.receiptMapper = receiptMapper;
         this.legalEntityMapper = legalEntityMapper;
         this.codeSequenceService = codeSequenceService;
         this.mdmApi = mdmApi;
         this.prjApi = prjApi;
         this.approvalService = approvalService;
+        this.contractRelatedService = contractRelatedService;
         this.dataScopeGuard = dataScopeGuard;
     }
 
@@ -100,6 +109,75 @@ public class ContractService {
      *  此前按合同 ID 直查子表绕过 detail 的守卫，统一先过本断言 */
     public void assertVisible(Long id) {
         dataScopeGuard.checkByOwner(mustGet(id).getCreatedBy());
+    }
+
+    /**
+     * 合同摘要（R30：列表"摘要"按钮 → 一屏概述；字段级脱敏服务端收口）。
+     * 脱敏口径（BR-06/A-07 唯一形态）：无 contract:view_price 的调用方，金额/税率/付款条款/
+     * 累计开票/累计回款一律置 null + 顶层 masked=true，前端统一渲染 ***——不出现"有值但前端藏"的第二形态。
+     * 履约/关联统计来自 ContractRelatedService 同源口径；审批态来自 ApprovalService。
+     */
+    public Map<String, Object> contractSummary(Long id) {
+        CtContract c = mustGet(id);
+        dataScopeGuard.checkByOwner(c.getCreatedBy());
+        com.projlife.common.context.LoginUser lu = UserContextHolder.get();
+        boolean canViewPrice = lu != null && lu.getPermissions() != null
+                && lu.getPermissions().contains("contract:view_price");
+
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        // A 基本信息（非敏感）
+        m.put("contractNo", c.getContractNo());
+        m.put("contractName", c.getContractName());
+        m.put("nature", c.getNature());
+        m.put("status", c.getStatus());
+        m.put("partyA", c.getPartyA());
+        m.put("partyB", c.getPartyB());
+        m.put("currency", c.getCurrency());
+        m.put("signDate", c.getSignDate());
+        m.put("performStart", c.getPerformStart());
+        m.put("performEnd", c.getPerformEnd());
+        m.put("warrantyMonths", c.getWarrantyMonths());
+        m.put("deliveryAddr", c.getDeliveryAddr());
+        m.put("invoiceFrozen", c.getInvoiceFrozen());
+        // B 商务条款（脱敏组：无权限全 null + masked）
+        m.put("masked", !canViewPrice);
+        if (canViewPrice) {
+            m.put("amount", c.getAmount());
+            m.put("taxRate", c.getTaxRate());
+            m.put("paymentTerms", c.getPaymentTerms());
+            java.math.BigDecimal invoiced = invoiceMapper.selectList(new LambdaQueryWrapper<com.projlife.contract.entity.CtInvoice>()
+                            .eq(com.projlife.contract.entity.CtInvoice::getContractId, id)
+                            .ne(com.projlife.contract.entity.CtInvoice::getStatus, "REJECTED"))
+                    .stream().map(com.projlife.contract.entity.CtInvoice::getAmount)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            java.math.BigDecimal received = receiptMapper.selectList(new LambdaQueryWrapper<com.projlife.contract.entity.CtReceipt>()
+                            .eq(com.projlife.contract.entity.CtReceipt::getContractId, id)
+                            .eq(com.projlife.contract.entity.CtReceipt::getStatus, "CONFIRMED"))
+                    .stream().map(com.projlife.contract.entity.CtReceipt::getAmount)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            m.put("invoicedSum", invoiced);
+            m.put("receivedSum", received);
+        } else {
+            m.put("amount", null);
+            m.put("taxRate", null);
+            m.put("paymentTerms", null);
+            m.put("invoicedSum", null);
+            m.put("receivedSum", null);
+        }
+        // C 履约/关联统计（数量类非敏感，金额类随脱敏组）
+        Map<String, Object> related = contractRelatedService.related(id);
+        m.put("related", related);
+        // D 审批态
+        com.projlife.org.entity.SysApproval approval = approvalService.findByTarget("CONTRACT_REVIEW", id);
+        if (approval != null) {
+            Map<String, Object> ap = new java.util.LinkedHashMap<>();
+            ap.put("approvalNo", approval.getApprovalNo());
+            ap.put("status", approval.getStatus());
+            ap.put("currentNode", approval.getCurrentNode());
+            ap.put("totalNodes", approval.getTotalNodes());
+            m.put("approval", ap);
+        }
+        return m;
     }
 
     /** 关联项目编码（评审提交前至少 1 个，BR-01） */
