@@ -101,6 +101,16 @@ public class BusinessScanTasks {
         }
     }
 
+    /** R32 专家评审 DBA C-1：日志滚动保留（sys_operation_log/ai_call_log 超 180 天分批删除） */
+    @Scheduled(cron = "0 40 3 * * ?")
+    @SchedulerLock(name = "log-retention", lockAtMostFor = "PT30M", lockAtLeastFor = "PT1M")
+    public void logRetention() {
+        int n = invoker.post("/api/internal/jobs/log-retention");
+        if (enabled) {
+            log.info("日志保留清理完成：{} 行", n);
+        }
+    }
+
     @Scheduled(cron = "0 0 4 * * ?")
     @SchedulerLock(name = "arc-appraisal-scan", lockAtMostFor = "PT10M", lockAtLeastFor = "PT1M")
     public void arcAppraisalScan() {
