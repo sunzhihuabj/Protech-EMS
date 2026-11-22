@@ -30,7 +30,8 @@
           <el-table-column prop="authEnd" label="授权止" width="110" />
           <el-table-column label="状态" width="100">
             <template slot-scope="{ row }">
-              <el-tag size="mini" :type="row.status === 'GRANTED' ? 'success' : row.status === 'REVOKED' ? 'danger' : 'info'">{{ row.status }}</el-tag>
+              <!-- B1：授权状态权威值 GRANTED/REVOKED/FROZEN（EXPIRED 由 job 置入） -->
+              <pt-status-tag :value="row.status" :dict="grantStatusDict" />
             </template>
           </el-table-column>
           <el-table-column prop="frozenReason" label="冻结/撤销原因" min-width="150" show-overflow-tooltip />
@@ -65,7 +66,7 @@
           <el-descriptions v-if="evalResult" :column="3" size="small" border>
             <el-descriptions-item label="均分">{{ evalResult.totalScore }}</el-descriptions-item>
             <el-descriptions-item label="定级">
-              <el-tag size="mini" :type="evalResult.grade === 'A' ? 'success' : evalResult.grade === 'D' ? 'danger' : 'warning'">{{ evalResult.grade }}</el-tag>
+              <pt-status-tag :value="evalResult.grade" :dict="evalGradeDict" />
             </el-descriptions-item>
             <el-descriptions-item label="口径">同期重复提交视为修正（UK 幂等）</el-descriptions-item>
           </el-descriptions>
@@ -89,14 +90,17 @@
           <p class="muted">解除走 /release（留解除日期）；解除后可重新授权进场。</p>
           <el-table :data="blacklists" size="small" border v-loading="blLoading" style="margin-top:8px" aria-label="黑名单列表">
             <el-table-column prop="id" label="ID" width="60" />
-            <el-table-column prop="targetType" label="对象类型" width="90" />
+            <el-table-column label="对象类型" width="90">
+              <template slot-scope="{ row }">{{ dictLabel(targetTypeDict, row.targetType) }}</template>
+            </el-table-column>
             <el-table-column prop="targetId" label="对象ID" width="80" />
             <el-table-column prop="reason" label="拉黑原因" min-width="160" show-overflow-tooltip />
             <el-table-column prop="effectiveDate" label="生效日" width="110" />
             <el-table-column prop="releaseDate" label="解除日" width="110" />
             <el-table-column label="状态" width="90">
               <template slot-scope="{ row }">
-                <el-tag size="mini" :type="row.status === 'ACTIVE' ? 'danger' : 'info'">{{ row.status }}</el-tag>
+                <!-- B1：黑名单状态权威值 ACTIVE/RELEASED（ThdBlacklist） -->
+                <pt-status-tag :value="row.status" :dict="blacklistStatusDict" />
               </template>
             </el-table-column>
             <el-table-column label="操作" width="90" fixed="right">
@@ -143,12 +147,21 @@
 <script>
 import http from '@/api/request'
 import { showError } from '@/api/request'
+import { PtStatusTag } from '@/components/pt'
+// B1：状态字典单一来源（ThdWorkerProject/ThdBlacklist 权威值）
+import { THD_GRANT_STATUS, THD_BLACKLIST_STATUS } from '@/dicts/eng'
+import { THD_TARGET_TYPE, EVAL_GRADE, dictLabel } from '@/dicts/common'
 
 export default {
   name: 'ThdPortal',
+  components: { PtStatusTag },
   data() {
     return {
       tab: 'notes',
+      grantStatusDict: THD_GRANT_STATUS,
+      blacklistStatusDict: THD_BLACKLIST_STATUS,
+      targetTypeDict: THD_TARGET_TYPE,
+      evalGradeDict: EVAL_GRADE,
       noteDialog: false, noteForm: {},
       grantDialog: false, grantForm: {},
       grants: [], grantsLoading: false, grantStatus: '',
@@ -212,7 +225,7 @@ export default {
     },
     grant() {
       http.post('/thd/worker-projects', this.grantForm).then(body => {
-        this.$message.success('授权 ' + body.data.status + ' 已生效')
+        this.$message.success('授权 ' + dictLabel(THD_GRANT_STATUS, body.data.status) + ' 已生效')
         this.grantDialog = false
       }).catch(showError)
     },

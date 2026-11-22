@@ -14,10 +14,14 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 
+import com.projlife.qms.entity.QmsGauge;
+import com.projlife.qms.mapper.QmsGaugeMapper;
+
 import java.time.LocalDate;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -30,6 +34,10 @@ class S6FlowTest {
 
     @Autowired
     private TestRestTemplate rest;
+
+    /** 量具无创建端点（台账仅查/校准），造数直连 mapper（S32 同款进程内直连模式） */
+    @Autowired
+    private QmsGaugeMapper gaugeMapper;
 
     private static String token;
 
@@ -144,12 +152,46 @@ class S6FlowTest {
 
     @Test
     @Order(4)
-    @DisplayName("量具超期锁定：usable 列表排除超期量具")
+    @DisplayName("量具超期锁定：usable 列表排除超期量具且置 FROZEN（E-02，断言状态回读）")
     void gaugeLock() {
+        // 造一个 next_calibrate_date=昨天的 ACTIVE 量具（无创建端点，直连 mapper 造数）
+        QmsGauge expired = new QmsGauge();
+        expired.setGaugeCode("GAUGE-S6-" + System.nanoTime());
+        expired.setGaugeName("S6 超期锁定回归量具");
+        expired.setCalibrateCycleDays(365);
+        expired.setLastCalibrateDate(LocalDate.now().minusDays(366));
+        expired.setNextCalibrateDate(LocalDate.now().minusDays(1));
+        expired.setStatus("ACTIVE");
+        expired.setDeleted(0);
+        gaugeMapper.insert(expired);
+        Long gaugeId = expired.getId();
+
         loginAs("qc@demo");
+        // usableGauges 内执行超期自动锁定（FROZEN）后再查 ACTIVE 列表
         Resp usable = get("/api/v1/qms/gauges/usable");
-        assertEquals(0, usable.code());
-        // 超期锁定逻辑在 usableGauges 内执行（无超期量具时列表可为空）
+        assertEquals(0, usable.code(), usable.body().toString());
+        java.util.List<?> usableList = usable.data();
+        assertNotNull(usableList, "usable 列表必须返回");
+        assertTrue(usableList.stream().noneMatch(g -> String.valueOf(((Map<?, ?>) g).get("id"))
+                        .equals(String.valueOf(gaugeId))),
+                "超期量具 id=" + gaugeId + " 必须被排除出 usable（ACTIVE 下拉）列表");
+
+        // 状态回读（台账分页，qms:gauge:manage：qc@demo/R13 持有）：FROZEN 页必须含该量具
+        Resp frozenPage = get("/api/v1/qms/gauges?status=FROZEN&pageSize=200");
+        assertEquals(0, frozenPage.code(), frozenPage.body().toString());
+        Map<String, Object> frozenData = frozenPage.data();
+        @SuppressWarnings("unchecked")
+        java.util.List<Map<String, Object>> frozenRows =
+                (java.util.List<Map<String, Object>>) frozenData.get("records");
+        assertNotNull(frozenRows, "FROZEN 分页必须返回 records");
+        assertTrue(frozenRows.stream().anyMatch(g -> String.valueOf(g.get("id")).equals(String.valueOf(gaugeId))
+                        && "FROZEN".equals(g.get("status"))),
+                "超期量具 id=" + gaugeId + " 状态必须已被锁定为 FROZEN，实际=" + frozenRows);
+
+        // 双保险：mapper 直读状态（脱离 API 权限面验证落库值）
+        assertEquals("FROZEN", gaugeMapper.selectById(gaugeId).getStatus(), "落库 status 必须为 FROZEN");
+
+        gaugeMapper.deleteById(gaugeId); // 清理回归数据
     }
 
     @Test

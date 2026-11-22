@@ -24,7 +24,8 @@
         </el-table-column>
         <el-table-column prop="status" label="状态" width="80">
           <template slot-scope="{ row }">
-            <el-tag size="mini" :type="row.status === 'ACTIVE' ? 'success' : 'info'">{{ row.status }}</el-tag>
+            <!-- B1：用户状态字典（ACTIVE/FROZEN） -->
+            <pt-status-tag :value="row.status" :dict="userStatusDict" />
           </template>
         </el-table-column>
         <el-table-column prop="lastLoginAt" label="最近登录" width="160" />
@@ -110,10 +111,16 @@
 </template>
 
 <script>
+import { PtStatusTag } from '@/components/pt'
+// B1：状态字典单一来源（org user：ACTIVE/FROZEN）
+import { USER_STATUS } from '@/dicts/common'
+
 export default {
   name: 'UsersPage',
+  components: { PtStatusTag },
   data() {
     return {
+      userStatusDict: USER_STATUS,
       records: [],
       total: 0,
       loading: false,

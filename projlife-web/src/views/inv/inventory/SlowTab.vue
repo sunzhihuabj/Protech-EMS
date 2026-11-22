@@ -9,10 +9,13 @@
       <el-table-column prop="materialId" label="物料" width="90" />
       <el-table-column prop="qty" label="数量" width="90" />
       <el-table-column prop="ageDays" label="库龄" width="80" />
-      <el-table-column prop="responsibility" label="责任(E-38)" width="140" />
+      <el-table-column prop="responsibility" label="责任(E-38)" width="140">
+        <template slot-scope="{ row }">{{ dictLabel(respDict, row.responsibility) }}</template>
+      </el-table-column>
       <el-table-column prop="status" label="状态" width="120">
         <template slot-scope="{ row }">
-          <el-tag size="mini" :type="row.status === 'DISPOSED' ? 'info' : row.status === 'CANDIDATE' ? 'warning' : ''">{{ row.status }}</el-tag>
+          <!-- B1：呆滞状态权威值 CANDIDATE/CONFIRMED/DISPOSING/DISPOSED -->
+          <pt-status-tag :value="row.status" :dict="slowStatusDict" />
         </template>
       </el-table-column>
       <el-table-column label="操作" width="240">
@@ -29,7 +32,9 @@
       <el-table-column prop="id" label="ID" width="60" />
       <el-table-column prop="disposalNo" label="处置单号" width="150" />
       <el-table-column prop="slowMovingId" label="呆滞ID" width="80" />
-      <el-table-column prop="method" label="处置方式" width="110" />
+      <el-table-column prop="method" label="处置方式" width="110">
+        <template slot-scope="{ row }">{{ dictLabel(methodDict, row.method) }}</template>
+      </el-table-column>
       <el-table-column prop="qty" label="数量" width="90" />
       <el-table-column prop="expectAmount" label="预计金额" width="100" align="right" />
       <el-table-column prop="actualAmount" label="实际金额" width="100" align="right">
@@ -63,7 +68,7 @@
         <el-form-item label="数量" required><el-input v-model.trim="slowForm.qty" /></el-form-item>
         <el-form-item label="责任(E-38)">
           <el-select v-model="slowForm.responsibility" style="width: 100%">
-            <el-option v-for="r in responsibilities" :key="r" :value="r" :label="r" />
+            <el-option v-for="r in respOptions" :key="r.value" :value="r.value" :label="r.label" />
           </el-select>
         </el-form-item>
       </el-form>
@@ -78,7 +83,7 @@
       <el-form label-width="110px" size="small">
         <el-form-item label="处置方式" required>
           <el-select v-model="disposeForm.method" style="width: 100%">
-            <el-option v-for="m in methods" :key="m" :value="m" :label="m" />
+            <el-option v-for="m in methodOptions" :key="m.value" :value="m.value" :label="m.label" />
           </el-select>
         </el-form-item>
         <el-form-item label="数量" required><el-input v-model.trim="disposeForm.qty" /></el-form-item>
@@ -96,15 +101,21 @@
 <script>
 import http from '@/api/request'
 import { showError } from '@/api/request'
-
-const METHODS = ['REUSE', 'SERVICE', 'REMODEL', 'SELL', 'SCRAP', 'CUSTOMER']
-const RESPONSIBILITIES = ['DESIGN', 'PURCHASE_OVER', 'PRODUCTION_LEFT', 'ORDER_CANCEL', 'QUALITY', 'HISTORY']
+import { PtStatusTag } from '@/components/pt'
+// B1：状态字典单一来源（E-38 责任归因 / E-39 处置方式 / 呆滞状态机）
+import { SLOW_STATUS, SLOW_RESPONSIBILITY, DISPOSAL_METHOD } from '@/dicts/scm'
+import { dictOptions, dictLabel } from '@/dicts/common'
 
 export default {
   name: 'InvSlowTab',
+  components: { PtStatusTag },
   data() {
     return {
-      methods: METHODS, responsibilities: RESPONSIBILITIES,
+      slowStatusDict: SLOW_STATUS,
+      respDict: SLOW_RESPONSIBILITY,
+      methodDict: DISPOSAL_METHOD,
+      respOptions: dictOptions(SLOW_RESPONSIBILITY),
+      methodOptions: dictOptions(DISPOSAL_METHOD),
       slowList: [], slowLoading: false, slowDialog: false,
       slowForm: { responsibility: 'DESIGN' }, disposeDialog: false, disposeForm: {}, disposeRow: null,
       // SPRINT-UID-R15：处置单台账
@@ -116,6 +127,7 @@ export default {
     this.loadDisposals()
   },
   methods: {
+    dictLabel,
     /** SPRINT-UID-R15：处置单审批（L1/L2/L3 分级） */
     loadDisposals() {
       this.disposalLoading = true

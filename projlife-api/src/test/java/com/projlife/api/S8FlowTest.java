@@ -14,11 +14,18 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 
+import com.projlife.cost.entity.CostBudget;
+import com.projlife.cost.mapper.CostBudgetMapper;
+import com.projlife.cost.mapper.CostItemMapper;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -31,6 +38,13 @@ class S8FlowTest {
 
     @Autowired
     private TestRestTemplate rest;
+
+    /** 预算无创建端点（仅服务层消费），造数直连 mapper（S32 同款进程内直连模式） */
+    @Autowired
+    private CostBudgetMapper budgetMapper;
+
+    @Autowired
+    private CostItemMapper itemMapper;
 
     private static String token;
     private static Long cardId;
@@ -111,12 +125,71 @@ class S8FlowTest {
 
     @Test
     @Order(2)
-    @DisplayName("FR-COST-07：超支预警（超 20% 红灯）")
+    @DisplayName("FR-COST-07：超支预警三档——NO_BUDGET→GREEN→RED(超 20% 红灯)")
     void overrunCheck() {
-        // 无预算 → NO_BUDGET
-        Resp noBudget = get("/api/v1/cost/project/1/overrun");
-        assertEquals(0, noBudget.code());
-        // 有成本无预算在 demo 数据上按 NO_BUDGET 处理即可
+        // 专用隔离项目 id（成本/预算表无 FK 校验；避开共享项目 1 的跨用例污染，保证数值断言确定性）
+        final long projectId = 980801L;
+        List<Long> itemIds = new ArrayList<>();
+        loginAs("fin@demo");
+
+        // 档 1：无预算 → NO_BUDGET
+        Resp noBudget = get("/api/v1/cost/project/" + projectId + "/overrun");
+        assertEquals(0, noBudget.code(), noBudget.body().toString());
+        Map<String, Object> noBudgetData = noBudget.data();
+        assertEquals("NO_BUDGET", noBudgetData.get("level"), "无预算必须判 NO_BUDGET");
+
+        // 造 APPROVED 预算 400000（status=APPROVED 才计入 overrunCheck 口径）
+        CostBudget budget = new CostBudget();
+        budget.setProjectId(projectId);
+        budget.setVersion("S8R1");
+        budget.setCostCategory("MATERIAL");
+        budget.setBudgetAmount(new BigDecimal("400000"));
+        budget.setStatus("APPROVED");
+        budgetMapper.insert(budget);
+
+        // 档 2：成本 400000 = 预算 400000 → 超支 0% → GREEN
+        Resp m1 = post("/api/v1/cost/items",
+                Map.of("projectId", (int) projectId, "costType", "MATERIAL", "amount", 300000,
+                        "sourceType", "MANUAL", "occurredDate", LocalDate.now().toString()));
+        assertEquals(0, m1.code(), m1.body().toString());
+        itemIds.add(m1.longData());
+        Resp l1 = post("/api/v1/cost/items",
+                Map.of("projectId", (int) projectId, "costType", "LABOR", "amount", 100000,
+                        "sourceType", "MANUAL", "occurredDate", LocalDate.now().toString()));
+        assertEquals(0, l1.code(), l1.body().toString());
+        itemIds.add(l1.longData());
+        Resp green = get("/api/v1/cost/project/" + projectId + "/overrun");
+        assertEquals(0, green.code(), green.body().toString());
+        Map<String, Object> greenData = green.data();
+        assertEquals("GREEN", greenData.get("level"), "超支 0% 必须为 GREEN");
+        assertEquals(0, new BigDecimal("400000").compareTo(
+                new BigDecimal(String.valueOf(greenData.get("budget")))), "预算口径回读");
+        assertEquals(0, new BigDecimal("400000").compareTo(
+                new BigDecimal(String.valueOf(greenData.get("actual")))), "实际成本口径回读");
+
+        // 档 3：追加成本 200000 → 600000/400000 超支 50% ≥20% → RED 红灯
+        Resp m2 = post("/api/v1/cost/items",
+                Map.of("projectId", (int) projectId, "costType", "MATERIAL", "amount", 200000,
+                        "sourceType", "MANUAL", "occurredDate", LocalDate.now().toString()));
+        assertEquals(0, m2.code(), m2.body().toString());
+        itemIds.add(m2.longData());
+        Resp red = get("/api/v1/cost/project/" + projectId + "/overrun");
+        assertEquals(0, red.code(), red.body().toString());
+        Map<String, Object> data = red.data();
+        assertEquals("RED", data.get("level"), "超支 ≥20% 必须亮红灯（FR-COST-07）");
+        assertNotNull(data.get("message"), "红灯必须带预警文案");
+        assertTrue(String.valueOf(data.get("message")).contains("红灯"),
+                "预警文案须标明红灯： " + data.get("message"));
+        assertEquals(0, new BigDecimal("0.5000").compareTo(
+                new BigDecimal(String.valueOf(data.get("overrunPct")))), "超支比例 = (600000-400000)/400000 = 0.5000");
+        assertEquals(0, new BigDecimal("600000").compareTo(
+                new BigDecimal(String.valueOf(data.get("actual")))), "实际成本累计 600000");
+
+        // 清理回归数据（专用项目 id 无其他用例依赖）
+        for (Long id : itemIds) {
+            itemMapper.deleteById(id);
+        }
+        budgetMapper.deleteById(budget.getId());
     }
 
     @Test

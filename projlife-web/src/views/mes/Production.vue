@@ -12,7 +12,11 @@
                   empty-label="生产订单" empty-action-text="新建 MO" @empty-action="moDialog = true"
                   @row-click="loadProcesses">
         <template slot="cell-moType" slot-scope="{ row }">
-          <pt-status-tag :value="row.moType" :dict="'STANDARD:标准,BATCH:批量,ENGINEERING:工程'" />
+          <pt-status-tag :value="row.moType" :dict="moTypeDict" />
+        </template>
+        <template slot="cell-status" slot-scope="{ row }">
+          <!-- B1：MO 状态权威值 PENDING/RUNNING/COMPLETED/CLOSED（MesProductionOrder） -->
+          <pt-status-tag :value="row.status" :dict="orderStatusDict" />
         </template>
         <template slot="actions" slot-scope="{ row }">
           <el-button v-permission="'mes:order:create'" size="mini" type="text" @click="openRoutes(row)">挂路线</el-button>
@@ -35,14 +39,15 @@
           <el-table-column prop="goodQty" label="合格" width="80" />
           <el-table-column prop="status" label="状态" width="120">
             <template slot-scope="{ row }">
-              <el-tag size="mini" :type="row.status === 'FINISHED' ? 'success' : row.status === 'STARTED' ? '' : 'info'">{{ row.status }}</el-tag>
+              <!-- B1：工序状态权威值 E-26 TODO/DOING/WAIT_QC/DONE/LOCKED（原 PENDING/STARTED/FINISHED 全错） -->
+              <pt-status-tag :value="row.status" :dict="processStatusDict" />
             </template>
           </el-table-column>
           <el-table-column label="操作" width="200">
             <template slot-scope="{ row }">
-              <el-button v-if="row.status === 'PENDING'" v-permission="'mes:process:work'" size="mini" type="text" @click="start(row)">开工</el-button>
-              <el-button v-if="row.status === 'STARTED'" v-permission="'mes:process:work'" size="mini" type="text" @click="finish(row)">报工</el-button>
-              <el-button v-if="row.status === 'FINISHED'" v-permission="'mes:qc:release'" size="mini" type="text" @click="openQc(row)">质检</el-button>
+              <el-button v-if="row.status === 'TODO'" v-permission="'mes:process:work'" size="mini" type="text" @click="start(row)">开工</el-button>
+              <el-button v-if="row.status === 'DOING'" v-permission="'mes:process:work'" size="mini" type="text" @click="finish(row)">报工</el-button>
+              <el-button v-if="row.status === 'WAIT_QC'" v-permission="'mes:qc:release'" size="mini" type="text" @click="openQc(row)">质检</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -164,12 +169,17 @@
 import http from '@/api/request'
 import { showError } from '@/api/request'
 import { PtTable, PtStatusTag } from '@/components/pt'
+// B1：状态字典单一来源（MesProductionOrder / E-26 工序状态）
+import { MES_MO_TYPE, MES_ORDER_STATUS, MES_PROCESS_STATUS } from '@/dicts/eng'
 
 export default {
   name: 'Production',
   components: { PtTable, PtStatusTag },
   data() {
     return {
+moTypeDict: MES_MO_TYPE,
+      orderStatusDict: MES_ORDER_STATUS,
+      processStatusDict: MES_PROCESS_STATUS,
 total: 0,
 moCols: [
         { prop: 'moNo', label: 'MO 编号', width: 160 },

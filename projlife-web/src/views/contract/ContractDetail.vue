@@ -52,12 +52,14 @@
           </pt-form-section>
           <pt-form-section title="基本信息">
             <el-descriptions :column="2" size="small" border>
-              <el-descriptions-item label="合同性质">{{ c.nature }}</el-descriptions-item>
-              <el-descriptions-item label="业务类型">{{ c.businessType || '—' }}</el-descriptions-item>
+              <el-descriptions-item label="合同性质">{{ dictLabel(natureDict, c.nature) || '—' }}</el-descriptions-item>
+              <el-descriptions-item label="业务类型">{{ dictLabel(bizDict, c.businessType) || '—' }}</el-descriptions-item>
               <el-descriptions-item label="甲方">{{ c.partyA || '—' }}</el-descriptions-item>
               <el-descriptions-item label="乙方">{{ c.partyB || '—' }}</el-descriptions-item>
-              <el-descriptions-item label="法人主体">{{ c.legalEntityId || '—' }}</el-descriptions-item>
-              <el-descriptions-item label="相对方">{{ c.counterpartyId || '—' }}</el-descriptions-item>
+              <!-- B1：legalEntityId 后端暂无 /mdm/legal-entities 列表端点（MdmController 已核实），降级格式化 -->
+              <!-- TODO(mdm): 列表端点就绪后在此接入我方主体名称映射，替换 ID:{id} 兜底 -->
+              <el-descriptions-item label="法人主体">{{ legalEntityName(c.legalEntityId) }}</el-descriptions-item>
+              <el-descriptions-item label="相对方">{{ counterpartyName(c.counterpartyId) }}</el-descriptions-item>
             </el-descriptions>
           </pt-form-section>
           <pt-form-section title="金额与付款">
@@ -91,21 +93,22 @@
             <div v-if="!related.projects.length" class="muted">未创建</div>
             <div v-for="p in related.projects" :key="'p'+p.id" class="rel-row">
               <el-link type="primary" @click="$router.push({ name: 'prjProjectDetail', params: { id: String(p.id) } })">{{ p.projectNo }}</el-link>
-              <span>{{ p.projectName }}</span><span class="muted">{{ p.status }} · {{ p.progressPct == null ? '—' : p.progressPct + '%' }}</span>
+              <span>{{ p.projectName }}</span>
+              <span class="muted">{{ dictLabel(projectStatusDict, p.status) }} · {{ p.progressPct == null ? '—' : p.progressPct + '%' }}</span>
             </div>
           </div>
           <div class="rel-group"><b class="rel-title">开票（{{ related.invoices.length }}）</b>
             <div v-if="!related.invoices.length" class="muted">未创建</div>
             <div v-for="i in related.invoices" :key="'i'+i.id" class="rel-row">
-              <span>{{ i.invoiceNo }}</span><span>{{ i.invoiceType }}</span>
-              <span class="muted">{{ fmtMoney(i.amount) }} · {{ i.status }}</span>
+              <span>{{ i.invoiceNo }}</span><span>{{ dictLabel(invoiceTypeDict, i.invoiceType) }}</span>
+              <span class="muted">{{ fmtMoney(i.amount) }} · {{ dictLabel(invoiceDict, i.status) }}</span>
             </div>
           </div>
           <div class="rel-group"><b class="rel-title">收款计划（{{ related.paymentPlans.length }}）</b>
             <div v-if="!related.paymentPlans.length" class="muted">未创建</div>
             <div v-for="pl in related.paymentPlans" :key="'pl'+pl.id" class="rel-row">
               <span>{{ pl.phaseName }}</span><span>{{ pl.percentage }}%</span>
-              <span class="muted">{{ fmtMoney(pl.amount) }} · 计划 {{ fmtDateTime(pl.planDate) }} · {{ pl.status }}</span>
+              <span class="muted">{{ fmtMoney(pl.amount) }} · 计划 {{ fmtDateTime(pl.planDate) }} · {{ dictLabel(planDict, pl.status) }}</span>
             </div>
           </div>
         </el-card>
@@ -116,12 +119,13 @@
             <el-button v-permission="'contract:invoice:apply'" size="small" type="primary" plain @click="invDialog = true">登记开票</el-button>
             <el-button v-permission="'contract:payment:create'" size="small" type="primary" plain @click="rcDialog = true">登记回款</el-button>
             <el-button v-permission="'contract:dispatch'" size="small" type="warning" plain @click="dpDialog = true">发起交底</el-button>
-            <el-button v-if="c.status === 'FROZEN'" v-permission="'contract:unfreeze'" size="small" type="success" plain @click="unfreeze">解除冻结</el-button>
+            <el-button v-if="c.invoiceFrozen" v-permission="'contract:unfreeze'" size="small" type="success" plain @click="unfreeze">解除冻结</el-button>
           </div>
           <div class="rel-group" style="margin-top:10px">
             <b class="rel-title">开票确认</b>
-            <div v-if="!related.invoices.some(i => i.status === 'PENDING')" class="muted">无待确认开票</div>
-            <div v-for="i in related.invoices.filter(x => x.status === 'PENDING')" :key="'cfm'+i.id" class="rel-row">
+            <!-- B1：开票状态权威值为 APPLIED/CONFIRMED/REJECTED（CtInvoice），原 PENDING 判断永不命中 -->
+            <div v-if="!related.invoices.some(i => i.status === 'APPLIED')" class="muted">无待确认开票</div>
+            <div v-for="i in related.invoices.filter(x => x.status === 'APPLIED')" :key="'cfm'+i.id" class="rel-row">
               <span>{{ i.invoiceNo }}</span><span class="muted">{{ fmtMoney(i.amount) }}</span>
               <el-button v-permission="'contract:invoice:confirm'" size="mini" type="text" class="fin-act" @click="confirmInvoice(i)">确认开票</el-button>
             </div>
@@ -232,7 +236,9 @@
       <el-empty v-if="!changes.length" description="本合同暂无变更单" :image-size="50" />
       <el-table v-else :data="changes" size="small">
         <el-table-column prop="changeNo" label="变更单号" width="140" />
-        <el-table-column prop="changeType" label="类型" width="100" />
+        <el-table-column prop="changeType" label="类型" width="100">
+          <template slot-scope="{ row }">{{ dictLabel(changeTypeDict, row.changeType) }}</template>
+        </el-table-column>
         <el-table-column prop="amountDelta" label="金额增减" width="110" align="right">
           <template slot-scope="{ row }">
             <span :style="{ color: row.amountDelta > 0 ? 'var(--danger)' : (row.amountDelta < 0 ? 'var(--pri-500)' : 'inherit') }">
@@ -243,7 +249,7 @@
         <el-table-column prop="effectiveDate" label="生效日" width="110" />
         <el-table-column prop="approvalStatus" label="状态" width="110">
           <template slot-scope="{ row }">
-            <pt-status-tag :value="row.approvalStatus || 'PENDING'" :dict="'PENDING:待审批,APPROVED:已通过,REJECTED:已驳回'" />
+            <pt-status-tag :value="row.approvalStatus || 'PENDING'" :dict="approvalDict" />
           </template>
         </el-table-column>
         <el-table-column label="审批" width="200">
@@ -278,7 +284,7 @@
                           :type="n.status === 'APPROVED' ? 'success' : (n.status === 'REJECTED' ? 'danger' : (n.status === 'PENDING' ? 'primary' : 'info'))"
                           :timestamp="n.actedAt || ''">
           <b>#{{ n.nodeSeq }} {{ n.nodeName }}</b> ·
-          <pt-status-tag :value="n.status" :dict="'PENDING:待审批,APPROVED:已通过,REJECTED:已驳回,SKIPPED:已跳过'" />
+          <pt-status-tag :value="n.status" :dict="approvalDict" />
           <span v-if="n.comment" class="muted">意见：{{ n.comment }}</span>
         </el-timeline-item>
       </el-timeline>
@@ -290,6 +296,13 @@
 import { PtStatusTag, PtFormSection, PtBlockAlert } from '@/components/pt'
 import { showError } from '@/api/request'
 import { fmtMoney, fmtDateTime } from '@/utils/format'
+// B1：状态字典单一来源（E-13 补 REVIEWING；E-11/E-12 及开票/收款计划/变更类型；项目状态 E-14 用于关联单据）
+import {
+  CONTRACT_STATUS, CONTRACT_NATURE, BUSINESS_TYPE,
+  INVOICE_STATUS, INVOICE_TYPE, PAYMENT_PLAN_STATUS, CHANGE_TYPE
+} from '@/dicts/contract'
+import { APPROVAL_STATUS, dictLabel } from '@/dicts/common'
+import { PROJECT_STATUS } from '@/dicts/eng'
 
 export default {
   name: 'ContractDetail',
@@ -304,7 +317,18 @@ export default {
       approval: {},
       approvalNodes: [],
       logs: [],
-      statusDict: 'DRAFT:编辑中,REVIEWED:已评审,SIGNED:已签署,PERFORMING:履行中,ACCEPTED:已验收,WARRANTY:质保期中,CLOSED:已关闭,CHANGED:已变更',
+      // B1：字典单一来源（原内联串缺 REVIEWING，已按 E-13 + 后端权威值补齐）
+      statusDict: CONTRACT_STATUS,
+      approvalDict: APPROVAL_STATUS,
+      natureDict: CONTRACT_NATURE,
+      bizDict: BUSINESS_TYPE,
+      invoiceDict: INVOICE_STATUS,
+      invoiceTypeDict: INVOICE_TYPE,
+      planDict: PAYMENT_PLAN_STATUS,
+      changeTypeDict: CHANGE_TYPE,
+      projectStatusDict: PROJECT_STATUS,
+      // B1：counterpartyId → md_customer.customerName 懒加载缓存
+      customers: [],
       // SPRINT-UID-R15：财务与交底动作
       invDialog: false, invForm: { invoiceType: 'VAT_SPECIAL' },
       rcDialog: false, rcForm: { method: 'BANK' },
@@ -320,7 +344,8 @@ export default {
     id() { return this.$route.params.id },
     editable() { return this.c.status === 'DRAFT' },
     readonlyTip() {
-      if (this.c.status === 'FROZEN' || this.c.invoiceFrozen) return '开票已冻结，主操作「去补建档」'
+      // B1：合同状态无 FROZEN 枚举（权威值已核实），冻结语义走 invoiceFrozen 布尔
+      if (this.c.invoiceFrozen) return '开票已冻结，主操作「去补建档」'
       if (['REVIEWING', 'REVIEWED'].indexOf(this.c.status) !== -1) return '审批/评审中，不可修改'
       if (['SIGNED', 'FILED', 'PERFORMING', 'CLOSED', 'CHANGED'].indexOf(this.c.status) !== -1) return '已生效单据，修改请走变更单'
       return ''
@@ -330,10 +355,28 @@ export default {
       return token ? { Authorization: 'Bearer ' + token } : {}
     }
   },
-  mounted() { this.load() },
+  mounted() { this.load(); this.loadCustomers() },
   methods: {
     fmtMoney,
     fmtDateTime,
+    dictLabel,
+    /** B1：相对方 ID→名称（counterpartyId 权威指向 md_customer；/mdm/customers 端点已核实，无权限静默降级） */
+    loadCustomers() {
+      this.$http.get('/mdm/customers', { params: { pageNum: 1, pageSize: 200 } }).then(body => {
+        this.customers = (body.data && body.data.records) || []
+      }).catch(() => {})
+    },
+    counterpartyName(v) {
+      if (v === null || v === undefined || v === '') return '—'
+      const hit = this.customers.find(c => c.id === v)
+      return hit && hit.customerName ? hit.customerName : 'ID:' + v
+    },
+    /** B1：我方主体 ID→名称（后端暂无 /mdm/legal-entities 列表端点，降级格式化）
+     *  TODO(mdm): 列表端点就绪后接入名称映射，替换 ID:{id} 兜底 */
+    legalEntityName(v) {
+      if (v === null || v === undefined || v === '') return '—'
+      return 'ID:' + v
+    },
     load() {
       this.$http.get(`/contract/${this.id}`).then(body => { this.c = body.data }).catch(showError)
       // SPRINT-PRJ2：R8 审批流真实实例（CONTRACT_REVIEW by target）+ 节点

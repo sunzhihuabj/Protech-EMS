@@ -52,7 +52,10 @@
             </el-table-column>
             <el-table-column prop="id" label="卡" width="64" />
             <el-table-column prop="title" label="标题" min-width="240" show-overflow-tooltip />
-            <el-table-column prop="ownerId" label="责任人" width="80" />
+            <el-table-column prop="ownerId" label="责任人" width="80">
+              <!-- B1（仅 owner 名称映射）：ownerId → 用户姓名（/org/users 需 org:user:manage，无权限静默降级 ID:{id}） -->
+              <template slot-scope="{ row }">{{ ownerName(row.ownerId) }}</template>
+            </el-table-column>
             <el-table-column prop="promiseDate" label="承诺日" width="110">
               <template slot-scope="{ row }">
                 <span :class="{ 'wb-overdue': isOverdue(row.promiseDate) }">{{ row.promiseDate || '—' }}</span>
@@ -123,7 +126,9 @@ export default {
     return {
       notifications: [], notifLoading: false,
       redCards: [], cardLoading: false,
-      metricCards: [], metricsLoading: false
+      metricCards: [], metricsLoading: false,
+      // B1（仅 owner 名称映射）：ownerId → realName 缓存
+      ownerMap: {}
     }
   },
   computed: {
@@ -167,6 +172,21 @@ export default {
       this.loadNotifications()
       this.loadRedCards()
       this.loadMetrics()
+      this.loadOwnerNames()
+    },
+    /** B1（仅 owner 名称映射）：红灯卡责任人 ID→姓名。
+     *  GET /org/users 为现成端点但需 org:user:manage 权限；无权限 403 静默降级，
+     *  展示回退为 ID:{id} 格式化（KbCard 实体仅 ownerId 无 ownerName）。 */
+    loadOwnerNames() {
+      http.get('/org/users', { params: { pageNum: 1, pageSize: 200 } }).then(body => {
+        const map = {}
+        ((body.data && body.data.records) || []).forEach(u => { map[u.id] = u.realName || u.username })
+        this.ownerMap = map
+      }).catch(() => {})
+    },
+    ownerName(id) {
+      if (id === null || id === undefined || id === '') return '—'
+      return this.ownerMap[id] || ('ID:' + id)
     },
     loadNotifications() {
       this.notifLoading = true

@@ -7,19 +7,20 @@
         <el-card shadow="never" :body-style="{ padding: '16px' }">
           <div class="health-row">
             <div class="health-item">
-              <el-tag :type="dt.enabled ? 'success' : 'info'" effect="dark">{{ dt.enabled ? '已启用' : '已禁用' }}</el-tag>
+              <!-- B1：effect="dark" 满屏实心 tag 改 PtStatusTag（UID-01 三语法） -->
+              <pt-status-tag :value="dt.enabled ? 'ON' : 'OFF'" :dict="opsSwitchDict" />
               <span class="health-label">启用开关</span>
             </div>
             <div class="health-item">
-              <el-tag :type="dt.available ? 'success' : 'danger'" effect="dark">{{ dt.available ? '可用' : '不可用' }}</el-tag>
+              <pt-status-tag :value="dt.available ? 'UP' : 'DOWN'" :dict="opsHealthDict" />
               <span class="health-label">适配器可用</span>
             </div>
             <div class="health-item">
-              <el-tag :type="dt.workNotify ? 'success' : 'info'">{{ dt.workNotify ? '已配' : '未配' }}</el-tag>
+              <pt-status-tag :value="dt.workNotify ? 'SET' : 'UNSET'" :dict="opsConfigDict" />
               <span class="health-label">工作通知</span>
             </div>
             <div class="health-item">
-              <el-tag :type="dt.robot ? 'success' : 'info'">{{ dt.robot ? '已配' : '未配' }}</el-tag>
+              <pt-status-tag :value="dt.robot ? 'SET' : 'UNSET'" :dict="opsConfigDict" />
               <span class="health-label">群机器人</span>
             </div>
             <div class="health-item">
@@ -39,15 +40,15 @@
         <el-card shadow="never" :body-style="{ padding: '16px' }">
           <div class="health-row">
             <div class="health-item">
-              <el-tag :type="shb.enabled ? 'success' : 'info'" effect="dark">{{ shb.enabled ? '已启用' : '已禁用' }}</el-tag>
+              <pt-status-tag :value="shb.enabled ? 'ON' : 'OFF'" :dict="opsSwitchDict" />
               <span class="health-label">启用开关</span>
             </div>
             <div class="health-item">
-              <el-tag :type="shb.configured ? 'success' : 'warning'" effect="dark">{{ shb.configured ? '已配置' : '未配置' }}</el-tag>
+              <pt-status-tag :value="shb.configured ? 'SET' : 'UNSET'" :dict="opsConfigDict" />
               <span class="health-label">凭据齐备</span>
             </div>
             <div class="health-item">
-              <el-tag :type="shb.webhookKeySet ? 'success' : 'info'">{{ shb.webhookKeySet ? '已设' : '未设' }}</el-tag>
+              <pt-status-tag :value="shb.webhookKeySet ? 'SET' : 'UNSET'" :dict="opsConfigDict" />
               <span class="health-label">Webhook 密钥</span>
             </div>
             <div class="health-item">
@@ -80,21 +81,19 @@
         <el-card shadow="never" :body-style="{ padding: '16px' }">
           <div class="health-row">
             <div class="health-item">
-              <el-tag :type="tplus.enabled ? 'success' : 'info'" effect="dark">{{ tplus.enabled ? '已启用' : '已禁用' }}</el-tag>
+              <pt-status-tag :value="tplus.enabled ? 'ON' : 'OFF'" :dict="opsSwitchDict" />
               <span class="health-label">启用开关</span>
             </div>
             <div class="health-item">
-              <el-tag :type="tplus.configured ? 'success' : 'warning'" effect="dark">{{ tplus.configured ? '已配置' : '未配置' }}</el-tag>
+              <pt-status-tag :value="tplus.configured ? 'SET' : 'UNSET'" :dict="opsConfigDict" />
               <span class="health-label">凭据齐备</span>
             </div>
             <div class="health-item">
-              <el-tag :type="tplus.jwtConfigured ? 'success' : 'info'">{{ tplus.jwtConfigured ? '已设' : '未设' }}</el-tag>
+              <pt-status-tag :value="tplus.jwtConfigured ? 'SET' : 'UNSET'" :dict="opsConfigDict" />
               <span class="health-label">JWT</span>
             </div>
             <div class="health-item">
-              <el-tag :type="tplus.probe === 'UP' ? 'success' : 'danger'" effect="dark">
-                {{ tplus.probe || '—' }}
-              </el-tag>
+              <pt-status-tag :value="tplus.probe || 'UNKNOWN'" :dict="opsHealthDict" />
               <span class="health-label">门户探测</span>
             </div>
             <div class="health-item">
@@ -157,11 +156,19 @@
 
 <script>
 import { showError } from '@/api/request'
+import { PtStatusTag } from '@/components/pt'
+// B1：运维健康字典单一来源（布尔量→状态值，消除 effect="dark" 满屏实心 tag）
+import { OPS_SWITCH, OPS_HEALTH, OPS_CONFIG } from '@/dicts/common'
+
 export default {
   name: 'SysMonitor',
+  components: { PtStatusTag },
   data() {
     return {
       tab: 'dingtalk',
+      opsSwitchDict: OPS_SWITCH,
+      opsHealthDict: OPS_HEALTH,
+      opsConfigDict: OPS_CONFIG,
       dt: {}, shb: {}, tplus: {},
       shbSyncResult: null, tplusQueryResult: null,
       dtTestDialog: false, dtTest: { channel: 'AUTO', title: 'Protech 钉钉通道测试', content: '这是一条来自业务总台的测试通知。' },

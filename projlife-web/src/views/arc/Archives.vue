@@ -28,7 +28,8 @@
             <el-table-column prop="dueDate" label="应还日" width="110" />
             <el-table-column label="状态" width="96">
               <template slot-scope="{ row }">
-                <el-tag size="mini" :type="row.status === 'OUT' ? 'warning' : row.status === 'OVERDUE' ? 'danger' : 'success'">{{ row.status }}</el-tag>
+                <!-- B1：借阅/档案状态权威值 IN/OUT/OVERDUE/RETURNED/DESTROYED -->
+                <pt-status-tag :value="row.status" :dict="arcStatusDict" />
               </template>
             </el-table-column>
             <el-table-column label="操作" width="90" fixed="right">
@@ -89,12 +90,17 @@
 <script>
 import http from '@/api/request'
 import { showError } from '@/api/request'
+import { PtStatusTag } from '@/components/pt'
+// B1：状态字典单一来源（ArcBorrow/ArcArchive 权威值）
+import { ARC_STATUS } from '@/dicts/eng'
 
 export default {
   name: 'Archives',
+  components: { PtStatusTag },
   data() {
     return {
       tab: 'archives',
+      arcStatusDict: ARC_STATUS,
       archDialog: false, archForm: {}, archYear: '2026',
       borrowForm: {}, destroyForm: {}, transferForm: {},
       borrows: [], borrowsLoading: false

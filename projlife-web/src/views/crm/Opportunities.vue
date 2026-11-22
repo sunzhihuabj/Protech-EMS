@@ -19,7 +19,7 @@
                 empty-label="商机" empty-action-text="新建商机" @empty-action="openCreate"
                 @page-change="load" @row-click="openDetail">
           <template slot="cell-intentionLevel" slot-scope="{ value }">
-            <el-tag size="mini" :type="value === 'H' ? 'danger' : value === 'M' ? 'warning' : 'info'">{{ value }}</el-tag>
+            <pt-status-tag :value="value" :dict="INTENTION_LEVEL" />
           </template>
           <template slot="cell-status" slot-scope="{ value }">
             <pt-status-tag :value="value" :dict="statusDict" />
@@ -104,6 +104,7 @@
 
 <script>
 import { showError } from '@/api/request'
+import { INTENTION_LEVEL } from '@/dicts/common'
 import { PtTable, PtStatusTag } from '@/components/pt'
 
 export default {

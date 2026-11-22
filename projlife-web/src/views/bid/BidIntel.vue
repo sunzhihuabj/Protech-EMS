@@ -13,7 +13,8 @@
           <el-table-column prop="entryUrl" label="入口" min-width="220" show-overflow-tooltip />
           <el-table-column prop="status" label="状态" width="130">
             <template slot-scope="{ row }">
-              <el-tag size="mini" :type="row.status === 'ACTIVE' ? 'success' : 'info'">{{ srcStatus(row.status) }}</el-tag>
+              <!-- B1：数据源状态权威值 PENDING_REVIEW/ACTIVE/DISABLED（bid_source） -->
+              <pt-status-tag :value="row.status" :dict="sourceStatusDict" />
             </template>
           </el-table-column>
           <el-table-column prop="robotsCheckedAt" label="robots 检查" width="160" />
@@ -116,7 +117,7 @@
         <el-descriptions v-if="match" :column="1" size="small" border>
           <el-descriptions-item label="总分">
             <el-tag :type="match.level === 'HIGH' ? 'success' : match.level === 'MEDIUM' ? 'warning' : 'info'">
-              {{ match.score }}（{{ match.level }}）
+              {{ match.score }}（{{ dictLabel(matchLevelDict, match.level) }}）
             </el-tag>
           </el-descriptions-item>
           <el-descriptions-item label="规则版本">{{ match.ruleVersion }}</el-descriptions-item>
@@ -136,6 +137,8 @@
 import http from '@/api/request'
 import { showError } from '@/api/request'
 import { PtTable, PtStatusTag } from '@/components/pt'
+// B1：状态字典单一来源（bid 域）
+import { BID_NOTICE_STATUS, BID_SOURCE_STATUS, BID_MATCH_LEVEL, dictLabel } from '@/dicts/common'
 
 export default {
   name: 'BidIntel',
@@ -150,7 +153,9 @@ noticeCols: [
         { prop: 'deadlineAt', label: '截止', width: 160 },
         { prop: 'status', label: '状态', width: 110 }
       ],
-      noticeDict: 'ACTIVE:有效,SUPERSEDED:已被变更,CONVERTED:已转商机,CLOSED:已关闭,EXCLUDED:已排除',
+      noticeDict: BID_NOTICE_STATUS,
+      sourceStatusDict: BID_SOURCE_STATUS,
+      matchLevelDict: BID_MATCH_LEVEL,
       tab: 'notices',
       sources: [], srcLoading: false, srcDialog: false,
       srcForm: { category: 'A_OWNER', frequency: 'DAILY_2' },
@@ -165,8 +170,7 @@ noticeCols: [
     this.loadNotices()
   },
   methods: {
-    srcStatus(s) { return { PENDING_REVIEW: '待审核', ACTIVE: '抓取中', DISABLED: '已停用' }[s] || s },
-    noticeStatus(s) { return { ACTIVE: '有效', SUPERSEDED: '已被变更', CONVERTED: '已转商机', CLOSED: '已关闭', EXCLUDED: '已排除' }[s] || s },
+    dictLabel,
     pretty(json) {
       try { return JSON.stringify(JSON.parse(json), null, 2) } catch (e) { return json }
     },

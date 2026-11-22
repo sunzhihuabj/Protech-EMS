@@ -61,6 +61,11 @@ class S7FlowTest {
             return d == null ? null : Long.valueOf(String.valueOf(d));
         }
 
+        @SuppressWarnings("unchecked")
+        <T> T data() {
+            return (T) body.get("data");
+        }
+
         String blockCode() {
             Object d = body.get("data");
             if (d instanceof Map) {
@@ -158,13 +163,40 @@ class S7FlowTest {
 
     @Test
     @Order(3)
-    @DisplayName("E-32 派工状态机：TO_DISPATCH→DISPATCHED→DOING→TO_ACCEPT→DONE")
+    @DisplayName("E-32 派工状态机：TO_DISPATCH→DISPATCHED→DOING→TO_ACCEPT→DONE（逐态回读）")
     void dispatchStateMachine() {
         loginAs("eng@demo");
-        assertEquals(0, post("/api/v1/eng/dispatch/" + dispatchId + "/send", null).code());
-        assertEquals(0, post("/api/v1/eng/dispatch/" + dispatchId + "/start", null).code());
-        assertEquals(0, post("/api/v1/eng/dispatch/" + dispatchId + "/accept", null).code());
-        assertEquals(0, post("/api/v1/eng/dispatch/" + dispatchId + "/close", null).code());
+        // 初始态回读：创建后即 TO_DISPATCH
+        assertDispatchStatus(dispatchId, "TO_DISPATCH");
+        assertEquals(0, post("/api/v1/eng/dispatch/" + dispatchId + "/send", null).code(),
+                "下发 TO_DISPATCH→DISPATCHED");
+        assertDispatchStatus(dispatchId, "DISPATCHED");
+        assertEquals(0, post("/api/v1/eng/dispatch/" + dispatchId + "/start", null).code(),
+                "开工 DISPATCHED→DOING");
+        assertDispatchStatus(dispatchId, "DOING");
+        assertEquals(0, post("/api/v1/eng/dispatch/" + dispatchId + "/accept", null).code(),
+                "报验 DOING→TO_ACCEPT");
+        assertDispatchStatus(dispatchId, "TO_ACCEPT");
+        assertEquals(0, post("/api/v1/eng/dispatch/" + dispatchId + "/close", null).code(),
+                "关闭 TO_ACCEPT→DONE");
+        assertDispatchStatus(dispatchId, "DONE");
+    }
+
+    /** 状态回读断言（E-32）：按目标状态过滤派工分页，断言该派工单出现在该状态列表中 */
+    private void assertDispatchStatus(Long id, String expectedStatus) {
+        Resp page = get("/api/v1/eng/dispatch?status=" + expectedStatus + "&pageSize=200");
+        assertEquals(0, page.code(), page.body().toString());
+        if (!(page.data() instanceof Map)) {
+            throw new AssertionError("page resp=" + page.body());
+        }
+        Map<String, Object> pageData = page.data();
+        @SuppressWarnings("unchecked")
+        java.util.List<Map<String, Object>> rows =
+                (java.util.List<Map<String, Object>>) pageData.get("records");
+        assertTrue(rows != null && rows.stream().anyMatch(
+                        r -> String.valueOf(r.get("id")).equals(String.valueOf(id))
+                                && expectedStatus.equals(r.get("status"))),
+                "派工单 id=" + id + " 必须处于状态 " + expectedStatus + "，实际回读=" + rows);
     }
 
     @Test

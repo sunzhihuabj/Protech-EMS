@@ -8,8 +8,8 @@
                 aria-label="采购需求台账" empty-type="no-data" empty-label="采购需求"
                 empty-action-text="新建采购需求" @empty-action="dialog = true">
         <template slot="cell-status" slot-scope="{ row }">
-          <pt-status-tag :value="row.status || 'PENDING'"
-                         :dict="'PENDING:待处理,APPROVED:已审批,ORDERED:已下单,CANCELLED:已取消'" />
+          <!-- B1：权威值修正——ScmService 状态机为 OPEN/MERGED/CLOSED，原 PENDING/ORDERED/CANCELLED 全错 -->
+          <pt-status-tag :value="row.status || 'OPEN'" :dict="reqStatusDict" />
         </template>
       </pt-table>
     </el-card>
@@ -31,11 +31,14 @@
 <script>
 import { PtTable, PtStatusTag } from '@/components/pt'
 import { showError } from '@/api/request'
+// B1：状态字典单一来源（后端权威值 OPEN/MERGED/CLOSED）
+import { REQ_STATUS } from '@/dicts/scm'
 export default {
   name: 'Requirement',
   components: { PtTable, PtStatusTag },
   data() {
     return {
+      reqStatusDict: REQ_STATUS,
       columns: [
         { prop: 'requirementNo', label: '需求编号', width: 170 },
         { prop: 'projectId', label: '项目', width: 80 },

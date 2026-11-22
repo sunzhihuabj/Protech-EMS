@@ -70,7 +70,7 @@
             <el-descriptions-item label="付款条款" :span="2">{{ summaryData.paymentTerms === null || summaryData.paymentTerms === undefined ? '***' : summaryData.paymentTerms }}</el-descriptions-item>
           </el-descriptions>
           <el-descriptions :column="2" size="small" border title="审批与履约" style="margin-top: 12px">
-            <el-descriptions-item label="评审状态">{{ summaryData.approval ? sOr(summaryData.approval.status) + '（节点 ' + summaryData.approval.currentNode + '/' + summaryData.approval.totalNodes + '）' : '未发起' }}</el-descriptions-item>
+            <el-descriptions-item label="评审状态">{{ summaryData.approval ? (dictLabel(approvalDict, summaryData.approval.status) || '—') + '（节点 ' + summaryData.approval.currentNode + '/' + summaryData.approval.totalNodes + '）' : '未发起' }}</el-descriptions-item>
             <el-descriptions-item label="开票冻结">{{ summaryData.invoiceFrozen ? '是' : '否' }}</el-descriptions-item>
           </el-descriptions>
           <!-- R31：AI 智能摘要（Hermes 生成要点；AI 不可用走规则摘要兜底，engine 标记） -->
@@ -110,14 +110,12 @@
         <el-form-item label="合同名称" required><el-input v-model.trim="form.contractName" placeholder="对方主体－项目/事项" /></el-form-item>
         <el-form-item label="性质（E-11）" required>
           <el-select v-model="form.nature" style="width: 100%" @change="form.businessType = ''">
-            <el-option value="XS" label="XS 销售合同" />
-            <el-option value="CG" label="CG 采购外包合同" />
-            <el-option value="KJ" label="KJ 框架协议" />
+            <el-option v-for="n in natureOptions()" :key="n.value" :value="n.value" :label="n.value + ' ' + n.label" />
           </el-select>
         </el-form-item>
         <el-form-item label="业务类型（E-12）" required>
           <el-select v-model="form.businessType" style="width: 100%">
-            <el-option v-for="b in businessByNature[form.nature] || allBusiness" :key="b.value" :value="b.value" :label="b.label" />
+            <el-option v-for="b in businessOptions(form.nature)" :key="b.value" :value="b.value" :label="b.label" />
           </el-select>
         </el-form-item>
         <el-form-item label="我方主体" required>
@@ -250,7 +248,7 @@
         <el-form-item label="计划行">
           <el-select v-model="receiptForm.paymentPlanId" style="width: 100%">
             <el-option v-for="p in plans" :key="p.id" :value="p.id"
-                       :label="`${p.phaseName} 应收 ${p.amount}（${p.status}）`" />
+                       :label="`${p.phaseName} 应收 ${p.amount}（${dictLabel(planDict, p.status)}）`" />
           </el-select>
         </el-form-item>
         <el-form-item label="回款金额" required><el-input-number v-model="receiptForm.amount" :min="0" style="width: 100%" /></el-form-item>
@@ -268,6 +266,9 @@
 <script>
 import { showError } from '@/api/request'
 import { PtTable, PtStatusTag } from '@/components/pt'
+// B1：状态字典单一来源（E-11/E-12/E-13），禁止页面内联字典串
+import { CONTRACT_STATUS, CONTRACT_NATURE, BUSINESS_TYPE, BUSINESS_BY_NATURE, PAYMENT_PLAN_STATUS } from '@/dicts/contract'
+import { APPROVAL_STATUS, dictOptions, dictLabel } from '@/dicts/common'
 
 export default {
   name: 'ContractsPage',
@@ -282,34 +283,18 @@ export default {
         { prop: 'status', label: '状态', width: 120 },
         { prop: 'signDate', label: '签订日', width: 112 }
       ],
-      statusDict: 'DRAFT:编辑中,REVIEWING:评审中,REVIEWED:已评审,SIGNED:已签署,PERFORMING:履行中,ACCEPTED:已验收,WARRANTY:质保期中,CLOSED:已关闭,CHANGED:已变更',
+      statusDict: CONTRACT_STATUS,
+      approvalDict: APPROVAL_STATUS,
+      planDict: PAYMENT_PLAN_STATUS,
       selectedRows: [],
       summaryDialog: false, summaryLoading: false, summaryData: null,
       aiSumLoading: false, aiSummary: null, aiSummaryContractId: null,
       page: { pageNum: 1, pageSize: 20 },
       records: [], total: 0, loading: false,
       query: { pageNum: 1, pageSize: 20, keyword: '', status: '' },
-      statuses: [
-        { value: 'DRAFT', label: '编辑中' }, { value: 'REVIEWING', label: '评审中' }, { value: 'REVIEWED', label: '已评审' },
-        { value: 'SIGNED', label: '已签署' }, { value: 'PERFORMING', label: '履行中' },
-        { value: 'ACCEPTED', label: '已验收' }, { value: 'WARRANTY', label: '质保期中' },
-        { value: 'CLOSED', label: '已关闭' }, { value: 'CHANGED', label: '已变更' }
-      ],
+      statuses: dictOptions(CONTRACT_STATUS),
       dialog: false, form: {},
       customers: [], projects: [],
-      allBusiness: [
-        { value: 'AZFW', label: 'AZFW 安装服务' }, { value: 'AZFWXF', label: 'AZFWXF 消防安装服务' },
-        { value: 'DJFW', label: 'DJFW 定检服务' }, { value: 'DTAZFW', label: 'DTAZFW 升降机安装服务' },
-        { value: 'SB', label: 'SB 设备供货' }, { value: 'BJ', label: 'BJ 备件' }, { value: 'JS', label: 'JS 技术服务' }
-      ],
-      businessByNature: {
-        XS: [{ value: 'SB', label: 'SB 设备供货' }, { value: 'AZFW', label: 'AZFW 安装服务' },
-             { value: 'AZFWXF', label: 'AZFWXF 消防安装服务' }, { value: 'DTAZFW', label: 'DTAZFW 升降机安装服务' },
-             { value: 'BJ', label: 'BJ 备件' }, { value: 'DJFW', label: 'DJFW 定检服务' }, { value: 'JS', label: 'JS 技术服务' }],
-        CG: [{ value: 'AZFW', label: 'AZFW 安装服务' }, { value: 'AZFWXF', label: 'AZFWXF 消防安装服务' },
-             { value: 'DTAZFW', label: 'DTAZFW 升降机安装服务' }],
-        KJ: [{ value: 'DJFW', label: 'DJFW 定检服务' }, { value: 'JS', label: 'JS 技术服务' }]
-      },
       sealDialog: false, sealForm: {}, numberPreview: '', sealTarget: null,
       riskDialog: false, risks: [], riskTarget: null,
       extractDialog: false, aiFields: {}, humanFields: {}, extractNote: '', extractTarget: null,
@@ -323,6 +308,7 @@ export default {
     this.loadProjects()
   },
   methods: {
+    dictLabel,
     openSummary(row) {
       // R30：合同摘要（服务端按 contract:view_price 字段级脱敏，无权限字段 null → 前端统一 ***）
       this.summaryDialog = true
@@ -351,12 +337,16 @@ export default {
       if (v === null || v === undefined || v === '') return '—'
       return v
     },
-    statusLabel(status) {
-      const found = this.statuses.find(s => s.value === status)
-      return found ? found.label : status
+    /** E-11 性质下拉（字典单一来源） */
+    natureOptions() {
+      return dictOptions(CONTRACT_NATURE)
     },
-    statusType(status) {
-      return { SIGNED: 'success', PERFORMING: '', REVIEWED: 'warning', DRAFT: 'info', CLOSED: 'info' }[status] || ''
+    /** E-11 性质 × E-12 业务类型联动（字典单一来源；未选性质时给全量） */
+    businessOptions(nature) {
+      const all = dictOptions(BUSINESS_TYPE)
+      const codes = BUSINESS_BY_NATURE[nature]
+      if (!codes) return all
+      return codes.map(code => all.find(o => o.value === code)).filter(Boolean)
     },
     load() {
       this.loading = true

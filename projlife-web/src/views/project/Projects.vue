@@ -38,9 +38,8 @@
         <el-table-column prop="planEnd" label="结束" width="95" />
         <el-table-column prop="status" label="状态" width="90">
           <template slot-scope="{ row }">
-            <el-tag size="mini" :type="row.status === 'DONE' ? 'success' : row.status === 'DELAYED' ? 'danger' : row.status === 'DOING' ? '' : 'info'">
-              {{ taskStatusLabel(row.status) }}
-            </el-tag>
+            <!-- B1：任务状态权威值 E-16 TODO/DOING/DONE/DELAYED/PENDING_APPROVAL -->
+            <pt-status-tag :value="row.status" :dict="taskStatusDict" />
           </template>
         </el-table-column>
         <el-table-column label="操作" width="200">
@@ -133,6 +132,9 @@
 <script>
 import { showError } from '@/api/request'
 import { PtTable, PtStatusTag, PtEmpty } from '@/components/pt'
+// B1：状态字典单一来源（E-14 项目状态 / E-16 任务状态；原 CREATED/SIGNED_PENDING 内联串为错误枚举）
+import { PROJECT_STATUS, TASK_STATUS } from '@/dicts/eng'
+import { dictOptions } from '@/dicts/common'
 
 export default {
   name: 'ProjectsPage',
@@ -146,15 +148,12 @@ columns: [
         { prop: 'planStart', label: '计划开始', width: 112 },
         { prop: 'planEnd', label: '计划结束', width: 112 }
       ],
-      statusDict: 'CREATED:已建档,SIGNED_PENDING:签约待执行,IN_PROGRESS:进行中,COMPLETED:已完工,CLOSED:已关闭',
+      statusDict: PROJECT_STATUS,
+      taskStatusDict: TASK_STATUS,
       page: { pageNum: 1, pageSize: 20 },
       records: [], total: 0, loading: false,
       query: { pageNum: 1, pageSize: 20, keyword: '', status: '' },
-      statuses: [
-        { value: 'NOT_STARTED', label: '未启动' }, { value: 'IN_PROGRESS', label: '进行中' },
-        { value: 'COMPLETED', label: '已完成' }, { value: 'CLOSED', label: '已关闭' },
-        { value: 'PAUSED', label: '已暂停' }
-      ],
+      statuses: dictOptions(PROJECT_STATUS),
       dialog: false, form: {}, templates: [], templateId: null, mdProjects: [], users: [],
       projRules: {
         mdProjectId: [{ required: true, message: '请选择项目档案', trigger: 'change' }],
@@ -182,14 +181,6 @@ columns: [
     this.loadMdProjects()
   },
   methods: {
-    statusLabel(status) {
-      const found = this.statuses.find(s => s.value === status)
-      return found ? found.label : status
-    },
-    taskStatusLabel(status) {
-      return { TODO: '未开始', DOING: '进行中', DONE: '已完成', DELAYED: '已延期',
-               PAUSED: '暂停', CANCELLED: '取消', PENDING_APPROVAL: '待审批' }[status] || status
-    },
     day(dateStr) {
       return new Date(String(dateStr).replace(/-/g, '/')).getTime()
     },

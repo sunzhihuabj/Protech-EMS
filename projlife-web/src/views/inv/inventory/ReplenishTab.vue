@@ -4,11 +4,7 @@
       <el-button v-permission="'inv:replenish:create'" size="small" type="primary" icon="el-icon-plus" @click="rpDialog = true">补货申请</el-button>
       <el-select v-model="rpStatus" size="small" style="width:140px" @change="loadReplenish">
         <el-option value="" label="全部状态" />
-        <el-option value="PENDING" label="待审批" />
-        <el-option value="APPROVED" label="已审批" />
-        <el-option value="ISSUED" label="已发料" />
-        <el-option value="BACKFILLED" label="已回填" />
-        <el-option value="LOCKED" label="已锁定" />
+        <el-option v-for="s in statusOptions" :key="s.value" :value="s.value" :label="s.label" />
       </el-select>
       <el-button size="small" icon="el-icon-refresh" @click="loadReplenish">刷新</el-button>
     </div>
@@ -18,14 +14,16 @@
       <el-table-column prop="mdProjectId" label="项目ID" width="90" />
       <el-table-column prop="urgency" label="紧急度" width="90">
         <template slot-scope="{ row }">
-          <el-tag size="mini" :type="row.urgency === 'URGENT' ? 'danger' : row.urgency === 'HIGH' ? 'warning' : 'info'">{{ row.urgency }}</el-tag>
+          <!-- B1：紧急度字典（URGENT/HIGH/NORMAL） -->
+          <pt-status-tag :value="row.urgency" :dict="urgencyDict" />
         </template>
       </el-table-column>
       <el-table-column prop="reason" label="原因" min-width="160" show-overflow-tooltip />
       <el-table-column prop="amount" label="金额" width="100" align="right" />
       <el-table-column prop="status" label="状态" width="110">
         <template slot-scope="{ row }">
-          <el-tag size="mini" :type="row.status === 'BACKFILLED' ? 'success' : row.status === 'LOCKED' ? 'info' : 'warning'">{{ row.status }}</el-tag>
+          <!-- B1：补货状态权威值 PENDING/APPROVED/ISSUED/BACKFILLED/LOCKED（ReplenishService） -->
+          <pt-status-tag :value="row.status" :dict="rpStatusDict" />
         </template>
       </el-table-column>
       <el-table-column label="操作" width="180" fixed="right">
@@ -74,11 +72,19 @@
 <script>
 import http from '@/api/request'
 import { showError } from '@/api/request'
+import { PtStatusTag } from '@/components/pt'
+// B1：状态字典单一来源（ReplenishService 权威值）
+import { REPLENISH_STATUS } from '@/dicts/scm'
+import { URGENCY, dictOptions } from '@/dicts/common'
 
 export default {
   name: 'InvReplenishTab',
+  components: { PtStatusTag },
   data() {
     return {
+      rpStatusDict: REPLENISH_STATUS,
+      urgencyDict: URGENCY,
+      statusOptions: dictOptions(REPLENISH_STATUS),
       rpList: [], rpLoading: false, rpStatus: '', rpDialog: false,
       rpForm: { urgency: 'NORMAL', lines: [{ materialId: '', qty: 1, useLocation: '' }] }
     }
