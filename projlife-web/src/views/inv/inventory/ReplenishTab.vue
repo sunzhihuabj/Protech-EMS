@@ -1,46 +1,42 @@
 <template>
   <div>
-    <div class="pl-toolbar">
-      <el-button v-permission="'inv:replenish:create'" size="small" type="primary" icon="el-icon-plus" @click="rpDialog = true">补货申请</el-button>
-      <el-select v-model="rpStatus" size="small" style="width:140px" @change="loadReplenish">
-        <el-option value="" label="全部状态" />
-        <el-option v-for="s in statusOptions" :key="s.value" :value="s.value" :label="s.label" />
-      </el-select>
-      <el-button size="small" icon="el-icon-refresh" @click="loadReplenish">刷新</el-button>
-    </div>
-    <el-table :data="rpList" v-loading="rpLoading" size="small" border>
-      <el-table-column prop="id" label="ID" width="60" />
-      <el-table-column prop="replenishNo" label="补货单号" width="150" />
-      <el-table-column prop="mdProjectId" label="项目ID" width="90" />
-      <el-table-column prop="urgency" label="紧急度" width="90">
-        <template slot-scope="{ row }">
-          <!-- B1：紧急度字典（URGENT/HIGH/NORMAL） -->
-          <pt-status-tag :value="row.urgency" :dict="urgencyDict" />
-        </template>
-      </el-table-column>
-      <el-table-column prop="reason" label="原因" min-width="160" show-overflow-tooltip />
-      <el-table-column prop="amount" label="金额" width="100" align="right" />
-      <el-table-column prop="status" label="状态" width="110">
-        <template slot-scope="{ row }">
-          <!-- B1：补货状态权威值 PENDING/APPROVED/ISSUED/BACKFILLED/LOCKED（ReplenishService） -->
-          <pt-status-tag :value="row.status" :dict="rpStatusDict" />
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="180" fixed="right">
-        <template slot-scope="{ row }">
-          <el-button v-if="row.status === 'PENDING'" size="mini" type="text" class="inv-act"
-                     v-permission="'inv:replenish:approve'" @click="approveReplenish(row)">审批</el-button>
-          <el-button v-if="row.status === 'APPROVED'" size="mini" type="text" class="inv-act"
-                     v-permission="'inv:scan'" @click="issueReplenish(row)">发料</el-button>
-          <el-button v-if="row.status === 'ISSUED'" size="mini" type="text" class="inv-act"
-                     v-permission="'inv:replenish:create'" @click="backfillReplenish(row)">回填</el-button>
-          <span v-if="row.status === 'BACKFILLED' || row.status === 'LOCKED'" class="pl-empty-val">—</span>
-        </template>
-      </el-table-column>
-    </el-table>
+    <!-- ①②③④ 四段范式（模式=scm/PurchaseOrder）：el-table→pt-table；
+         GET /inv/replenish 后端为 PageReq(pageNum/pageSize)+status 真分页（InventoryController.page→PageResp），
+         total 接 body.data.total 真值（R32 教训，原页写死 pageNum=1/pageSize=50）；筛选/刷新入 toolbar slot；
+         审批/发料/回填操作与补货申请弹窗原样保留（keep-alive 子组件形态不变，父页 Inventory.vue 包裹） -->
+    <pt-table :columns="rpColumns" :data="rpList" :loading="rpLoading" :total="rpTotal"
+              :page.sync="rpPage" @page-change="onRpPage"
+              aria-label="补货台账" empty-type="no-data" empty-label="补货台账"
+              empty-action-text="补货申请" @empty-action="rpDialog = true">
+      <template slot="toolbar">
+        <el-button v-permission="'inv:replenish:create'" size="small" type="primary" icon="el-icon-plus" @click="rpDialog = true">补货申请</el-button>
+        <el-select v-model="rpStatus" size="small" style="width:140px" @change="onRpFilter">
+          <el-option value="" label="全部状态" />
+          <el-option v-for="s in statusOptions" :key="s.value" :value="s.value" :label="s.label" />
+        </el-select>
+        <el-button size="small" icon="el-icon-refresh" @click="loadReplenish">刷新</el-button>
+      </template>
+      <template slot="cell-urgency" slot-scope="{ row }">
+        <!-- B1：紧急度字典（URGENT/HIGH/NORMAL）；字典常量已在 data 挂载（R34/R35-3 教训：Vue2 模板不解析模块作用域导入） -->
+        <pt-status-tag :value="row.urgency" :dict="urgencyDict" />
+      </template>
+      <template slot="cell-status" slot-scope="{ row }">
+        <!-- B1：补货状态权威值 PENDING/APPROVED/ISSUED/BACKFILLED/LOCKED（ReplenishService） -->
+        <pt-status-tag :value="row.status" :dict="rpStatusDict" />
+      </template>
+      <template slot="actions" slot-scope="{ row }">
+        <el-button v-if="row.status === 'PENDING'" size="mini" type="text" class="inv-act"
+                   v-permission="'inv:replenish:approve'" @click.stop="approveReplenish(row)">审批</el-button>
+        <el-button v-if="row.status === 'APPROVED'" size="mini" type="text" class="inv-act"
+                   v-permission="'inv:scan'" @click.stop="issueReplenish(row)">发料</el-button>
+        <el-button v-if="row.status === 'ISSUED'" size="mini" type="text" class="inv-act"
+                   v-permission="'inv:replenish:create'" @click.stop="backfillReplenish(row)">回填</el-button>
+        <span v-if="row.status === 'BACKFILLED' || row.status === 'LOCKED'" class="pl-empty-val">—</span>
+      </template>
+    </pt-table>
     <p class="muted">BR-05：发料后 25h 内未回填将由 job 锁定（lock-overdue）；审批→发料→回填全链留痕。</p>
 
-    <!-- 补货申请弹窗 -->
+    <!-- 补货申请弹窗（原样保留） -->
     <el-dialog title="补货申请（BR-05）" :visible.sync="rpDialog" width="560px">
       <el-form label-width="100px" size="small">
         <el-form-item label="项目ID" required><el-input v-model.trim="rpForm.mdProjectId" style="width: 200px" /></el-form-item>
@@ -70,22 +66,31 @@
 </template>
 
 <script>
-import http from '@/api/request'
-import { showError } from '@/api/request'
-import { PtStatusTag } from '@/components/pt'
-// B1：状态字典单一来源（ReplenishService 权威值）
+import http, { showError } from '@/api/request'
+import { PtTable, PtStatusTag } from '@/components/pt'
+// B1：状态字典单一来源（ReplenishService 权威值）；字典常量 data 挂载（R34/R35-3 教训）
 import { REPLENISH_STATUS } from '@/dicts/scm'
 import { URGENCY, dictOptions } from '@/dicts/common'
 
 export default {
   name: 'InvReplenishTab',
-  components: { PtStatusTag },
+  components: { PtTable, PtStatusTag },
   data() {
     return {
       rpStatusDict: REPLENISH_STATUS,
       urgencyDict: URGENCY,
       statusOptions: dictOptions(REPLENISH_STATUS),
-      rpList: [], rpLoading: false, rpStatus: '', rpDialog: false,
+      rpColumns: [
+        { prop: 'id', label: 'ID', width: 60 },
+        { prop: 'replenishNo', label: '补货单号', width: 150 },
+        { prop: 'mdProjectId', label: '项目ID', width: 90 },
+        { prop: 'urgency', label: '紧急度', width: 90 },
+        { prop: 'reason', label: '原因', minWidth: 160 },
+        { prop: 'amount', label: '金额(元)', type: 'money', align: 'right' },
+        { prop: 'status', label: '状态', width: 110 }
+      ],
+      rpList: [], rpLoading: false, rpTotal: 0, rpStatus: '', rpDialog: false,
+      rpPage: { pageNum: 1, pageSize: 20 },
       rpForm: { urgency: 'NORMAL', lines: [{ materialId: '', qty: 1, useLocation: '' }] }
     }
   },
@@ -93,11 +98,16 @@ export default {
     this.loadReplenish()
   },
   methods: {
-    /** SPRINT-UID-R15：补货全链（BR-05）：申请→审批→发料→回填 */
+    onRpPage(p) { this.rpPage = { pageNum: p.pageNum, pageSize: p.pageSize }; this.loadReplenish() },
+    onRpFilter() { this.rpPage.pageNum = 1; this.loadReplenish() },
+    /** SPRINT-UID-R15：补货全链（BR-05）：申请→审批→发料→回填；服务端真分页（PageReq→PageResp） */
     loadReplenish() {
       this.rpLoading = true
-      http.get('/inv/replenish', { params: { pageNum: 1, pageSize: 50, status: this.rpStatus || undefined } })
-        .then(body => { this.rpList = (body.data && body.data.records) || [] })
+      http.get('/inv/replenish', { params: { pageNum: this.rpPage.pageNum, pageSize: this.rpPage.pageSize, status: this.rpStatus || undefined } })
+        .then(body => {
+          this.rpList = (body.data && body.data.records) || []
+          this.rpTotal = (body.data && body.data.total) || 0
+        })
         .catch(showError).finally(() => { this.rpLoading = false })
     },
     createReplenish() {
@@ -153,3 +163,10 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+/* 原模板引用 muted/inv-act 但未定义（同目录 SlowTab/CountTab 均本地定义）——补齐令牌取色 */
+.muted { color: var(--ink-3); font-size: 12px; }
+.inv-act { color: var(--pri-500, #1F7B8C); font-weight: 600; }
+.inv-act:hover { color: var(--pri-700, #155E6C); }
+</style>

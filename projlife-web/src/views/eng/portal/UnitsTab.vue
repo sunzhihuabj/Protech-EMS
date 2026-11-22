@@ -9,40 +9,36 @@
     </div>
     <el-alert v-if="rectCheckResult !== null" :title="rectCheckResult" :type="rectCheckResult.indexOf('可提交') !== -1 ? 'success' : 'warning'"
               :closable="true" show-icon style="margin-bottom: 8px" @close="rectCheckResult = null" />
-    <el-table :data="units" v-loading="unitLoading" size="small">
-      <el-table-column prop="unitNo" label="机组编号" width="170" />
-      <el-table-column prop="unitName" label="机位" width="90" />
-      <el-table-column prop="turbineModel" label="机型" width="110" />
-      <el-table-column prop="turbineSn" label="序列号" width="140" />
-      <el-table-column prop="locationDesc" label="安装位置" min-width="120" show-overflow-tooltip />
-      <el-table-column prop="status" label="E-29 状态" width="110">
-        <template slot-scope="{ row }">
-          <pt-status-tag :value="row.status || 'TO_INSTALL'" :dict="'TO_INSTALL:待安装,INSTALLING:安装中,TO_DEBUG:待调试,DEBUGGING:调试中,ACCEPTED:已验收'" />
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="130">
-        <template slot-scope="{ row }">
-          <el-button v-if="nextUnitStatus(row.status)" v-permission="'eng:install'" size="mini" type="text" @click="advanceUnit(row)">推进至{{ unitStatusLabel(nextUnitStatus(row.status)) }}</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+    <!-- ①②③④ 四段范式（模式=scm/PurchaseOrder）：el-table→pt-table。
+         机组台账：GET /eng/units 为 PageReq(pageNum/pageSize)+projectId/status 真分页（EngController.units→PageResp），
+         total 接 body.data.total 真值（R32 教训，原页写死 pageNum=1/pageSize=50）；E-29 推进操作保留 -->
+    <pt-table :columns="unitColumns" :data="units" :loading="unitLoading" :total="unitTotal"
+              :page.sync="unitPage" @page-change="onUnitPage"
+              aria-label="机组台账" empty-type="no-data" empty-label="机组"
+              empty-action-text="机组建档" @empty-action="unitDialog = true">
+      <template slot="cell-status" slot-scope="{ row }">
+        <!-- E-29 机组状态：字典常量 data 挂载（R34/R35-3 教训：原为模板内联字典串，eng 域字典待统一迁 @/dicts/eng） -->
+        <pt-status-tag :value="row.status || 'TO_INSTALL'" :dict="unitStatusDict" />
+      </template>
+      <template slot="actions" slot-scope="{ row }">
+        <el-button v-if="nextUnitStatus(row.status)" v-permission="'eng:install'" size="mini" type="text" @click.stop="advanceUnit(row)">推进至{{ unitStatusLabel(nextUnitStatus(row.status)) }}</el-button>
+      </template>
+    </pt-table>
     <h4 class="muted" style="margin: 14px 0 6px">整改单（PENDING → DOING → TO_REVIEW → PASSED → CLOSED；复核不通过回 DOING）</h4>
-    <el-table :data="rects" v-loading="rectLoading" size="small" border>
-      <el-table-column prop="rectNo" label="整改单号" width="150" />
-      <el-table-column prop="problemDesc" label="问题描述" min-width="180" show-overflow-tooltip />
-      <el-table-column prop="requirement" label="整改要求" min-width="140" show-overflow-tooltip />
-      <el-table-column prop="deadline" label="期限" width="100" />
-      <el-table-column prop="status" label="状态" width="100">
-        <template slot-scope="{ row }">
-          <pt-status-tag :value="row.status || 'PENDING'" :dict="'PENDING:待整改,DOING:整改中,TO_REVIEW:待复核,PASSED:复核通过,CLOSED:已闭环'" />
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="130">
-        <template slot-scope="{ row }">
-          <el-button v-if="nextRectAction(row.status)" v-permission="'eng:rect:manage'" size="mini" type="text" @click="advanceRect(row)">{{ nextRectAction(row.status).label }}</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+    <!-- 整改台账：GET /eng/rectifications 同为 PageReq+projectId/status 真分页（EngController.rectifications→PageResp）；
+         状态机推进/复核驳回操作保留 -->
+    <pt-table :columns="rectColumns" :data="rects" :loading="rectLoading" :total="rectTotal"
+              :page.sync="rectPage" @page-change="onRectPage"
+              aria-label="整改台账" empty-type="no-data" empty-label="整改单"
+              empty-action-text="登记整改" @empty-action="rectDialog = true">
+      <template slot="cell-status" slot-scope="{ row }">
+        <!-- 整改状态机：字典常量 data 挂载（R34/R35-3 教训） -->
+        <pt-status-tag :value="row.status || 'PENDING'" :dict="rectStatusDict" />
+      </template>
+      <template slot="actions" slot-scope="{ row }">
+        <el-button v-if="nextRectAction(row.status)" v-permission="'eng:rect:manage'" size="mini" type="text" @click.stop="advanceRect(row)">{{ nextRectAction(row.status).label }}</el-button>
+      </template>
+    </pt-table>
 
     <!-- 机组建档弹窗（FR-ENG-21：U-P{项目}-{3位}，productLines 必填） -->
     <el-dialog title="机组建档（一机一档 U-P{项目}-{3位}）" :visible.sync="unitDialog" width="500px">
@@ -87,37 +83,69 @@
 </template>
 
 <script>
-import http from '@/api/request'
-import { showError } from '@/api/request'
-import { PtStatusTag } from '@/components/pt'
+import http, { showError } from '@/api/request'
+import { PtTable, PtStatusTag } from '@/components/pt'
+// dictLabel 单一来源（common）；unitStatusLabel/推进文案改走字典，消除双份硬编码
+import { dictLabel } from '@/dicts/common'
 
 export default {
   name: 'EngUnitsTab',
-  components: { PtStatusTag },
+  components: { PtTable, PtStatusTag },
   data() {
     return {
+      // 状态字典 data 挂载（R34/R35-3 教训：Vue2 模板不解析模块作用域导入；原模板内联串上收为常量，
+      // eng 域字典文件后续统一迁 @/dicts/eng，本次不动 dicts 目录）
+      unitStatusDict: 'TO_INSTALL:待安装,INSTALLING:安装中,TO_DEBUG:待调试,DEBUGGING:调试中,ACCEPTED:已验收',
+      rectStatusDict: 'PENDING:待整改,DOING:整改中,TO_REVIEW:待复核,PASSED:复核通过,CLOSED:已闭环',
+      unitColumns: [
+        { prop: 'unitNo', label: '机组编号', width: 170 },
+        { prop: 'unitName', label: '机位', width: 90 },
+        { prop: 'turbineModel', label: '机型', width: 110 },
+        { prop: 'turbineSn', label: '序列号', width: 140 },
+        { prop: 'locationDesc', label: '安装位置', minWidth: 120 },
+        { prop: 'status', label: 'E-29 状态', width: 110 }
+      ],
+      rectColumns: [
+        { prop: 'rectNo', label: '整改单号', width: 150 },
+        { prop: 'problemDesc', label: '问题描述', minWidth: 180 },
+        { prop: 'requirement', label: '整改要求', minWidth: 140 },
+        { prop: 'deadline', label: '期限', width: 100 },
+        { prop: 'status', label: '状态', width: 100 }
+      ],
       unitDialog: false, unitForm: {},
-      units: [], unitLoading: false, unitProjectId: null,
+      units: [], unitLoading: false, unitTotal: 0, unitProjectId: null,
+      unitPage: { pageNum: 1, pageSize: 20 },
       rectDialog: false, rectForm: {},
-      rects: [], rectLoading: false, rectCheckResult: null
+      rects: [], rectLoading: false, rectTotal: 0,
+      rectPage: { pageNum: 1, pageSize: 20 },
+      rectCheckResult: null
     }
   },
   watch: {
-    // 项目ID变化联动机组/整改列表过滤（R20）
-    unitProjectId() { this.loadUnits(); this.loadRects() }
+    // 项目ID变化联动机组/整改列表过滤（R20）：过滤条件变更重置到第 1 页
+    unitProjectId() {
+      this.unitPage.pageNum = 1
+      this.rectPage.pageNum = 1
+      this.loadUnits()
+      this.loadRects()
+    }
   },
   mounted() {
     this.loadUnits()
     this.loadRects()
   },
   methods: {
-    /* ---------- SPRINT-UID-R20：机组一机一档（E-29）+ 整改闭环（UC-ENG-08） ---------- */
+    dictLabel,
+    /* ---------- SPRINT-UID-R20：机组一机一档（E-29）+ 整改闭环（UC-ENG-08）；服务端真分页 ---------- */
+    onUnitPage(p) { this.unitPage = { pageNum: p.pageNum, pageSize: p.pageSize }; this.loadUnits() },
+    onRectPage(p) { this.rectPage = { pageNum: p.pageNum, pageSize: p.pageSize }; this.loadRects() },
     loadUnits() {
       this.unitLoading = true
-      const params = { pageNum: 1, pageSize: 50 }
+      const params = { pageNum: this.unitPage.pageNum, pageSize: this.unitPage.pageSize }
       if (this.unitProjectId) params.projectId = this.unitProjectId
       http.get('/eng/units', { params }).then(body => {
         this.units = (body.data && body.data.records) || []
+        this.unitTotal = (body.data && body.data.total) || 0
       }).catch(showError).finally(() => { this.unitLoading = false })
     },
     createUnit() {
@@ -137,7 +165,8 @@ export default {
       return { TO_INSTALL: 'INSTALLING', INSTALLING: 'TO_DEBUG', TO_DEBUG: 'ACCEPTED', DEBUGGING: 'ACCEPTED' }[status] || null
     },
     unitStatusLabel(s) {
-      return { INSTALLING: '安装中', TO_DEBUG: '待调试', ACCEPTED: '已验收' }[s] || s
+      // 走 E-29 字典（原字面量映射与之重复）；未知值 dictLabel 回退原值
+      return dictLabel(this.unitStatusDict, s) || s
     },
     advanceUnit(row) {
       const target = this.nextUnitStatus(row.status)
@@ -150,10 +179,11 @@ export default {
     },
     loadRects() {
       this.rectLoading = true
-      const params = { pageNum: 1, pageSize: 50 }
+      const params = { pageNum: this.rectPage.pageNum, pageSize: this.rectPage.pageSize }
       if (this.unitProjectId) params.projectId = this.unitProjectId
       http.get('/eng/rectifications', { params }).then(body => {
         this.rects = (body.data && body.data.records) || []
+        this.rectTotal = (body.data && body.data.total) || 0
       }).catch(showError).finally(() => { this.rectLoading = false })
     },
     createRect() {
@@ -220,3 +250,8 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+/* 原模板引用 muted 但未定义（同目录 sibling tab 均本地定义）——补齐令牌取色 */
+.muted { color: var(--ink-3); font-size: 12px; }
+</style>

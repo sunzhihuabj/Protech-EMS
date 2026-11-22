@@ -1,65 +1,58 @@
 <template>
   <div>
-    <div class="pl-toolbar">
-      <el-button v-permission="'inv:slow:manage'" size="small" type="primary" icon="el-icon-plus" @click="slowDialog = true">登记呆滞</el-button>
-      <el-button size="small" icon="el-icon-refresh" @click="loadSlow">刷新</el-button>
-    </div>
-    <el-table :data="slowList" v-loading="slowLoading" size="small">
-      <el-table-column prop="id" label="ID" width="60" />
-      <el-table-column prop="materialId" label="物料" width="90" />
-      <el-table-column prop="qty" label="数量" width="90" />
-      <el-table-column prop="ageDays" label="库龄" width="80" />
-      <el-table-column prop="responsibility" label="责任(E-38)" width="140">
-        <template slot-scope="{ row }">{{ dictLabel(respDict, row.responsibility) }}</template>
-      </el-table-column>
-      <el-table-column prop="status" label="状态" width="120">
-        <template slot-scope="{ row }">
-          <!-- B1：呆滞状态权威值 CANDIDATE/CONFIRMED/DISPOSING/DISPOSED -->
-          <pt-status-tag :value="row.status" :dict="slowStatusDict" />
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="240">
-        <template slot-scope="{ row }">
-          <el-button v-if="row.status === 'CANDIDATE'" size="mini" type="text" @click="confirmSlow(row)">确认（需归因）</el-button>
-          <el-button v-if="row.status === 'CONFIRMED'" size="mini" type="text" @click="dispose(row)">发起处置</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+    <!-- ①②③④ 四段范式（模式=scm/PurchaseOrder）：el-table→pt-table。
+         呆滞台账：GET /inv/slow-moving 为全量 List（SlowMovingController.list 无分页实参，仅 status 可选）
+         → 前端切片分页，total=slowList.length；确认/处置操作保留 -->
+    <pt-table :columns="slowColumns" :data="pagedSlow" :loading="slowLoading" :total="slowList.length"
+              :page.sync="slowPage" @page-change="onSlowPage"
+              aria-label="呆滞台账" empty-type="no-data" empty-label="呆滞台账"
+              empty-action-text="登记呆滞" @empty-action="slowDialog = true">
+      <template slot="toolbar">
+        <el-button v-permission="'inv:slow:manage'" size="small" type="primary" icon="el-icon-plus" @click="slowDialog = true">登记呆滞</el-button>
+        <el-button size="small" icon="el-icon-refresh" @click="loadSlow">刷新</el-button>
+      </template>
+      <template slot="cell-responsibility" slot-scope="{ row }">
+        <!-- E-38 责任归因中文化（dictLabel 已 methods 挂载，R34/R35-3 教训） -->
+        {{ dictLabel(respDict, row.responsibility) }}
+      </template>
+      <template slot="cell-status" slot-scope="{ row }">
+        <!-- B1：呆滞状态权威值 CANDIDATE/CONFIRMED/DISPOSING/DISPOSED；字典常量 data 挂载 -->
+        <pt-status-tag :value="row.status" :dict="slowStatusDict" />
+      </template>
+      <template slot="actions" slot-scope="{ row }">
+        <el-button v-if="row.status === 'CANDIDATE'" size="mini" type="text" @click.stop="confirmSlow(row)">确认（需归因）</el-button>
+        <el-button v-if="row.status === 'CONFIRMED'" size="mini" type="text" @click.stop="dispose(row)">发起处置</el-button>
+      </template>
+    </pt-table>
 
     <!-- SPRINT-UID-R15：处置单台账（审批 L1/L2/L3 + 完成回填）——修复"发起后无审批/完成入口"断链 -->
     <h4 class="inv-sub">处置单（DP 编号 · E-39 方式 · A-31 分级审批）</h4>
-    <el-table :data="disposalList" v-loading="disposalLoading" size="small" border>
-      <el-table-column prop="id" label="ID" width="60" />
-      <el-table-column prop="disposalNo" label="处置单号" width="150" />
-      <el-table-column prop="slowMovingId" label="呆滞ID" width="80" />
-      <el-table-column prop="method" label="处置方式" width="110">
-        <template slot-scope="{ row }">{{ dictLabel(methodDict, row.method) }}</template>
-      </el-table-column>
-      <el-table-column prop="qty" label="数量" width="90" />
-      <el-table-column prop="expectAmount" label="预计金额" width="100" align="right" />
-      <el-table-column prop="actualAmount" label="实际金额" width="100" align="right">
-        <template slot-scope="{ row }">{{ row.actualAmount == null ? '—' : row.actualAmount }}</template>
-      </el-table-column>
-      <el-table-column prop="approvalLevel" label="审批级" width="90">
-        <template slot-scope="{ row }">{{ row.approvalLevel || '—' }}</template>
-      </el-table-column>
-      <el-table-column label="状态" width="96">
-        <template slot-scope="{ row }">
-          <el-tag v-if="row.disposedAt" size="mini" type="success">已完成</el-tag>
-          <el-tag v-else-if="row.approvedAt" size="mini" type="warning">待完成</el-tag>
-          <el-tag v-else size="mini" type="danger">待审批</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="150" fixed="right">
-        <template slot-scope="{ row }">
-          <el-button v-if="!row.approvedAt" size="mini" type="text" class="inv-act"
-                     v-permission="'inv:slow:manage'" @click="approveDisposal(row)">审批</el-button>
-          <el-button v-if="row.approvedAt && !row.disposedAt" size="mini" type="text" class="inv-act"
-                     v-permission="'inv:slow:manage'" @click="completeDisposal(row)">完成</el-button>
-          <span v-if="row.disposedAt" class="pl-empty-val">—</span>
-        </template>
-      </el-table-column>
-    </el-table>
+    <!-- 处置单：GET /inv/slow-moving/disposals 为全量 List（disposals() 无分页实参）
+         → 前端切片分页，total=disposalList.length；审批/完成操作保留 -->
+    <pt-table :columns="disposalColumns" :data="pagedDisposals" :loading="disposalLoading" :total="disposalList.length"
+              :page.sync="disposalPage" @page-change="onDisposalPage"
+              aria-label="处置单台账" empty-type="no-data" empty-label="处置单">
+      <template slot="toolbar">
+        <el-button size="small" icon="el-icon-refresh" @click="loadDisposals">刷新</el-button>
+      </template>
+      <template slot="cell-method" slot-scope="{ row }">
+        <!-- E-39 处置方式中文化（dictLabel methods 挂载） -->
+        {{ dictLabel(methodDict, row.method) }}
+      </template>
+      <template slot="cell-status" slot-scope="{ row }">
+        <!-- 状态由审批/完成时间戳推导（行无独立 status 字段，保留原三态 tag） -->
+        <el-tag v-if="row.disposedAt" size="mini" type="success">已完成</el-tag>
+        <el-tag v-else-if="row.approvedAt" size="mini" type="warning">待完成</el-tag>
+        <el-tag v-else size="mini" type="danger">待审批</el-tag>
+      </template>
+      <template slot="actions" slot-scope="{ row }">
+        <el-button v-if="!row.approvedAt" size="mini" type="text" class="inv-act"
+                   v-permission="'inv:slow:manage'" @click.stop="approveDisposal(row)">审批</el-button>
+        <el-button v-if="row.approvedAt && !row.disposedAt" size="mini" type="text" class="inv-act"
+                   v-permission="'inv:slow:manage'" @click.stop="completeDisposal(row)">完成</el-button>
+        <span v-if="row.disposedAt" class="pl-empty-val">—</span>
+      </template>
+    </pt-table>
 
     <!-- 呆滞登记弹窗（简化：E-38 归因在确认时落库） -->
     <el-dialog title="登记呆滞（CANDIDATE，AI 扫描亦可产出）" :visible.sync="slowDialog" width="460px">
@@ -99,16 +92,15 @@
 </template>
 
 <script>
-import http from '@/api/request'
-import { showError } from '@/api/request'
-import { PtStatusTag } from '@/components/pt'
-// B1：状态字典单一来源（E-38 责任归因 / E-39 处置方式 / 呆滞状态机）
+import http, { showError } from '@/api/request'
+import { PtTable, PtStatusTag } from '@/components/pt'
+// B1：状态字典单一来源（E-38 责任归因 / E-39 处置方式 / 呆滞状态机）；常量 data 挂载（R34/R35-3 教训）
 import { SLOW_STATUS, SLOW_RESPONSIBILITY, DISPOSAL_METHOD } from '@/dicts/scm'
 import { dictOptions, dictLabel } from '@/dicts/common'
 
 export default {
   name: 'InvSlowTab',
-  components: { PtStatusTag },
+  components: { PtTable, PtStatusTag },
   data() {
     return {
       slowStatusDict: SLOW_STATUS,
@@ -116,10 +108,42 @@ export default {
       methodDict: DISPOSAL_METHOD,
       respOptions: dictOptions(SLOW_RESPONSIBILITY),
       methodOptions: dictOptions(DISPOSAL_METHOD),
+      slowColumns: [
+        { prop: 'id', label: 'ID', width: 60 },
+        { prop: 'materialId', label: '物料', width: 90 },
+        { prop: 'qty', label: '数量', width: 90, type: 'num' },
+        { prop: 'ageDays', label: '库龄', width: 80, type: 'num' },
+        { prop: 'responsibility', label: '责任(E-38)', width: 140 },
+        { prop: 'status', label: '状态', width: 120 }
+      ],
+      disposalColumns: [
+        { prop: 'id', label: 'ID', width: 60 },
+        { prop: 'disposalNo', label: '处置单号', width: 150 },
+        { prop: 'slowMovingId', label: '呆滞ID', width: 80 },
+        { prop: 'method', label: '处置方式', width: 110 },
+        { prop: 'qty', label: '数量', width: 90, type: 'num' },
+        { prop: 'expectAmount', label: '预计金额(元)', type: 'money', align: 'right' },
+        { prop: 'actualAmount', label: '实际金额(元)', type: 'money', align: 'right' },
+        { prop: 'approvalLevel', label: '审批级', width: 90 },
+        { prop: 'status', label: '状态', width: 96 }
+      ],
       slowList: [], slowLoading: false, slowDialog: false,
+      slowPage: { pageNum: 1, pageSize: 20 },
       slowForm: { responsibility: 'DESIGN' }, disposeDialog: false, disposeForm: {}, disposeRow: null,
       // SPRINT-UID-R15：处置单台账
-      disposalList: [], disposalLoading: false
+      disposalList: [], disposalLoading: false,
+      disposalPage: { pageNum: 1, pageSize: 20 }
+    }
+  },
+  computed: {
+    // 全量数组客户端切片（模式=CountTab）：无值区间返回空数组，由 pager 展示
+    pagedSlow() {
+      const s = (this.slowPage.pageNum - 1) * this.slowPage.pageSize
+      return this.slowList.slice(s, s + this.slowPage.pageSize)
+    },
+    pagedDisposals() {
+      const s = (this.disposalPage.pageNum - 1) * this.disposalPage.pageSize
+      return this.disposalList.slice(s, s + this.disposalPage.pageSize)
     }
   },
   mounted() {
@@ -127,7 +151,10 @@ export default {
     this.loadDisposals()
   },
   methods: {
+    // dictLabel 挂实例（Vue2 模板不解析模块作用域导入——cell-responsibility/cell-method 插槽内使用）
     dictLabel,
+    onSlowPage(p) { this.slowPage = { pageNum: p.pageNum, pageSize: p.pageSize } },
+    onDisposalPage(p) { this.disposalPage = { pageNum: p.pageNum, pageSize: p.pageSize } },
     /** SPRINT-UID-R15：处置单审批（L1/L2/L3 分级） */
     loadDisposals() {
       this.disposalLoading = true

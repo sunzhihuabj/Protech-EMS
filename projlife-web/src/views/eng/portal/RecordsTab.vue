@@ -9,27 +9,22 @@
 
     <!-- SPRINT-ORPHAN1：领料台账（此前领料后无查询/退料入口） -->
     <h4 class="muted" style="margin: 4px 0 6px">领料台账（退料累计不得超领料）</h4>
-    <el-table :data="issueList" v-loading="issueLoading" size="small" border>
-      <el-table-column prop="id" label="ID" width="60" />
-      <el-table-column prop="projectId" label="项目" width="80" />
-      <el-table-column prop="dispatchId" label="派工单" width="80" />
-      <el-table-column prop="materialId" label="物料" width="90" />
-      <el-table-column prop="issueQty" label="领料数" width="90" align="right" />
-      <el-table-column prop="returnQty" label="已退数" width="90" align="right">
-        <template slot-scope="{ row }">{{ row.returnQty == null ? '—' : row.returnQty }}</template>
-      </el-table-column>
-      <el-table-column prop="status" label="状态" width="100">
-        <template slot-scope="{ row }">
-          <pt-status-tag :value="row.status || 'ISSUED'" :dict="'ISSUED:已领用,RETURNED:已退料,PART_RETURNED:部分退料'" />
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="110" fixed="right">
-        <template slot-scope="{ row }">
-          <el-button v-if="row.returnQty == null || Number(row.returnQty) < Number(row.issueQty)"
-                     v-permission="'eng:expense'" size="mini" type="text" @click="returnIssue(row)">退料</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+    <!-- ①②③④ 四段范式（模式=scm/PurchaseOrder）：el-table→pt-table。
+         领料台账：GET /eng/records/material-issues 为全量 List（EngRecordController.issues 仅 projectId
+         过滤、无分页实参）→ 前端切片分页，total=issueList.length；退料操作保留 -->
+    <pt-table :columns="issueColumns" :data="pagedIssues" :loading="issueLoading" :total="issueList.length"
+              :page.sync="issuePage" @page-change="onIssuePage"
+              aria-label="领料台账" empty-type="no-data" empty-label="领料记录"
+              empty-action-text="现场领料" @empty-action="issueDialog = true">
+      <template slot="cell-status" slot-scope="{ row }">
+        <!-- 领料状态：字典常量 data 挂载（R34/R35-3 教训：原为模板内联字典串，eng 域字典待统一迁 @/dicts/eng） -->
+        <pt-status-tag :value="row.status || 'ISSUED'" :dict="issueStatusDict" />
+      </template>
+      <template slot="actions" slot-scope="{ row }">
+        <el-button v-if="row.returnQty == null || Number(row.returnQty) < Number(row.issueQty)"
+                   v-permission="'eng:expense'" size="mini" type="text" @click.stop="returnIssue(row)">退料</el-button>
+      </template>
+    </pt-table>
     <p class="muted" style="margin: 8px 0 0">施工日志/质检经弹窗提交后可在项目档案与整改模块跟踪闭环。</p>
 
     <!-- SPRINT-A：现场照片（files/upload 转正到工程域；BR-07 下载走水印合成件） -->
@@ -62,7 +57,7 @@
     </div>
     <el-empty v-else-if="photoProjectId" description="该项目暂无现场照片" :image-size="46" />
 
-    <!-- 日志弹窗 -->
+    <!-- 日志弹窗（AI 润色 AGT-13 保留） -->
     <el-dialog title="记施工日志（AI-009 合规检查，降级不阻塞）" :visible.sync="logDialog" width="500px">
       <el-form label-width="100px" size="small">
         <el-form-item label="派工单ID" required><el-input v-model.trim="logForm.dispatchId" /></el-form-item>
@@ -118,24 +113,41 @@
 </template>
 
 <script>
-import http from '@/api/request'
-import { showError } from '@/api/request'
-import { PtStatusTag } from '@/components/pt'
+import http, { showError } from '@/api/request'
+import { PtTable, PtStatusTag } from '@/components/pt'
 
 export default {
   name: 'EngRecordsTab',
-  components: { PtStatusTag },
+  components: { PtTable, PtStatusTag },
   data() {
     return {
+      // 领料状态字典 data 挂载（R34/R35-3 教训：Vue2 模板不解析模块作用域导入；
+      // 原模板内联串上收为常量，eng 域字典文件后续统一迁 @/dicts/eng，本次不动 dicts 目录）
+      issueStatusDict: 'ISSUED:已领用,RETURNED:已退料,PART_RETURNED:部分退料',
+      issueColumns: [
+        { prop: 'id', label: 'ID', width: 60 },
+        { prop: 'projectId', label: '项目', width: 80 },
+        { prop: 'dispatchId', label: '派工单', width: 80 },
+        { prop: 'materialId', label: '物料', width: 90 },
+        { prop: 'issueQty', label: '领料数', width: 90, type: 'num' },
+        { prop: 'returnQty', label: '已退数', width: 90, type: 'num' },
+        { prop: 'status', label: '状态', width: 100 }
+      ],
       logDialog: false, logForm: {},
       polishing: false,
       qcDialog: false, qcForm: { result: 'PASS' },
       issueDialog: false, issueForm: {},
       issueList: [], issueLoading: false,
+      issuePage: { pageNum: 1, pageSize: 20 },
       photos: [], photoProjectId: null
     }
   },
   computed: {
+    // 全量数组客户端切片（模式=CountTab）：无值区间返回空数组，由 pager 展示
+    pagedIssues() {
+      const s = (this.issuePage.pageNum - 1) * this.issuePage.pageSize
+      return this.issueList.slice(s, s + this.issuePage.pageSize)
+    },
     fileUploadHeaders() {
       const token = localStorage.getItem('pl_token')
       return token ? { Authorization: 'Bearer ' + token } : {}
@@ -145,6 +157,7 @@ export default {
     this.loadIssues()
   },
   methods: {
+    onIssuePage(p) { this.issuePage = { pageNum: p.pageNum, pageSize: p.pageSize } },
     saveLog() {
       http.post('/eng/records/daily-logs', this.logForm).then(body => {
         this.$notify({ title: '日志已保存（AI-009）', message: 'AI 检查结果已随日志落库（降级不阻塞）', type: 'success' })
@@ -241,6 +254,8 @@ export default {
 </script>
 
 <style scoped>
+/* 原模板引用 muted 但未定义（同目录 sibling tab 均本地定义）——补齐令牌取色 */
+.muted { color: var(--ink-3); font-size: 12px; }
 /* SPRINT-A：现场照片墙（缩略 3 列网格，令牌取色） */
 .eng-photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .eng-photo-item {
