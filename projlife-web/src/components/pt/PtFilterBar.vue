@@ -1,8 +1,10 @@
 <template>
   <!-- 筛选区（UID-01 §7.1 / UID-02 §七 段1）：折叠 48（≤2 行 × 4 项，项宽 240）；
-       已生效但被折叠的条件必须以 Tag 列入"已选："行；查询条件由页面写入 URL -->
+       已生效但被折叠的条件必须以 Tag 列入"已选："行；查询条件由页面写入 URL
+       R32 修复：原 v-show="!collapsed || expanded" 在 collapsed=true 时连首行都隐藏且无展开入口
+       （visibleFields 的 slice 已承担折叠语义，首两行恒显示、超出字段进"已选"行）——移除该条件 -->
   <div class="pt-filter">
-    <div class="pt-filter-row" v-show="!collapsed || expanded">
+    <div class="pt-filter-row">
       <el-form inline size="small" @submit.native.prevent>
         <el-form-item v-for="f in visibleFields" :key="f.prop" :label="f.label">
           <el-select v-if="f.type === 'select'" v-model="model[f.prop]" clearable filterable

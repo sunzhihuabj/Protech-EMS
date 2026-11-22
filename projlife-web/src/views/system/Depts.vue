@@ -10,13 +10,19 @@
                 :tree-props="{ children: 'children' }" default-expand-all>
         <el-table-column prop="deptName" label="部门" min-width="220" />
         <el-table-column prop="deptCode" label="编码" width="110" />
-        <el-table-column prop="deptType" label="类型" width="100" />
+        <el-table-column prop="deptType" label="类型" width="100">
+          <template slot-scope="{ row }">{{ dictLabel(DEPT_TYPE, row.deptType) }}</template>
+        </el-table-column>
         <el-table-column label="链主" width="80">
           <template slot-scope="{ row }">
             <el-tag v-if="row.isChainMaster" size="mini" type="warning">链主</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="status" label="状态" width="90" />
+        <el-table-column prop="status" label="状态" width="90">
+          <template slot-scope="{ row }">
+            <pt-status-tag :value="row.status" :dict="statusDict" />
+          </template>
+        </el-table-column>
         <el-table-column label="操作" width="160">
           <template slot-scope="{ row }">
             <el-button size="mini" type="text" @click="openCreate(row)">添加子级</el-button>
@@ -42,9 +48,7 @@
         </el-form-item>
         <el-form-item label="类型">
           <el-select v-model="form.deptType" style="width: 100%">
-            <el-option value="COMPANY" label="公司" />
-            <el-option value="DEPT" label="部门" />
-            <el-option value="GROUP" label="组" />
+            <el-option v-for="o in dictOptions(DEPT_TYPE)" :key="o.value" :value="o.value" :label="o.label" />
           </el-select>
         </el-form-item>
       </el-form>
@@ -58,11 +62,18 @@
 
 <script>
 import http from '@/api/request'
+import { PtStatusTag } from '@/components/pt'
+// B1：字典单一来源——部门类型（V2 种子）与通用状态（V3 种子 E-02 common_status，默认 ACTIVE 已核实）
+import { COMMON_STATUS, DEPT_TYPE, dictOptions, dictLabel } from '@/dicts/common'
 
 export default {
   name: 'DeptsPage',
+  components: { PtStatusTag },
   data() {
     return {
+      // Vue2 模板不解析模块导入：模板用到的字典常量/函数必须挂 data/methods（R34 静默失效教训）
+      DEPT_TYPE,
+      statusDict: COMMON_STATUS,
       tree: [],
       flatDepts: [],
       loading: false,
@@ -74,6 +85,8 @@ export default {
     this.load()
   },
   methods: {
+    // 模板挂载（R34 教训）
+    dictLabel, dictOptions,
     load() {
       this.loading = true
       http.get('/org/depts/tree').then(body => {

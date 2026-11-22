@@ -4,39 +4,33 @@
        （md_supplier 建档在主数据工作台 /mdm/suppliers-register，此处建准入档案） -->
   <div class="pl-page">
     <el-card shadow="never" :body-style="{ padding: '16px' }">
-      <div class="pl-toolbar">
-        <el-input v-model="query.keyword" size="small" placeholder="供应商名称" style="width: 180px" clearable @keyup.enter.native="load" />
-        <el-select v-model="query.status" size="small" style="width: 130px" clearable placeholder="状态" @change="load">
-          <el-option value="PENDING" label="待准入" /><el-option value="QUALIFIED" label="合格供方" />
-        </el-select>
-        <el-button size="small" icon="el-icon-search" @click="load">查询</el-button>
-        <div class="spacer"></div>
-        <el-button v-permission="'mdm:supplier:manage'" size="small" icon="el-icon-office-building" @click="$router.push('/mdm/project')">去主数据建档</el-button>
-        <el-button v-permission="'scm:supplier:manage'" size="small" type="primary" icon="el-icon-plus" @click="registerDialog = true">注册准入档案</el-button>
-      </div>
-      <el-table :data="suppliers" v-loading="loading" size="small">
-        <el-table-column prop="supplierCode" label="编码" width="110" />
-        <el-table-column prop="supplierName" label="供应商名称" min-width="180" show-overflow-tooltip />
-        <el-table-column prop="creditCode" label="统一社会信用代码" width="180" />
-        <el-table-column prop="status" label="档案状态" width="100">
-          <template slot-scope="{ row }">
-            <pt-status-tag :value="row.status || 'PENDING'" :dict="'PENDING:待准入,QUALIFIED:合格供方,FROZEN:冻结'" />
-          </template>
-        </el-table-column>
-        <el-table-column prop="blacklistFlag" label="黑名单" width="80">
-          <template slot-scope="{ row }">
-            <el-tag v-if="row.blacklistFlag === 1" size="mini" type="danger">在列</el-tag>
-            <span v-else class="muted">—</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="220">
-          <template slot-scope="{ row }">
-            <el-button v-permission="'scm:supplier:manage'" size="mini" type="text" @click="openRegisterOnboarding(row)">注册准入</el-button>
-            <el-button v-permission="'scm:supplier:manage'" size="mini" type="text" @click="viewOnboarding(row)">准入详情</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-      <el-empty v-if="suppliers.length === 0 && !loading" description="暂无供应商（先在主数据工作台建档，再注册五阶准入）" :image-size="50" />
+      <!-- ① PtFilterBar 筛选（对齐 GET /api/v1/scm/suppliers：Controller 实参 PageReq(pageNum/pageSize)+status(eq)+keyword(supplierName
+           LIKE)——grep ScmController/ScmService 核实三参均真支持且 selectPage 真分页回 total；R35 报告"无分页"已过时，本页照 PO 全量四段接线。
+           注意：本组件 collapsed 传 true 且字段 ≤8 时筛选行无展开入口（永久隐藏），为守"功能零降级"传 :collapsed="false"） -->
+      <pt-filter-bar :fields="supFields" :model.sync="query" :collapsed="false" @search="onFilter" @reset="onFilter" />
+
+      <!-- ②③④ PtTable：toolbar slot 准入操作 / 真分页 total 接 body.data.total（R32 教训）；
+           状态/黑名单字典化（dict 常量 data 挂载——R34 静默失效教训）；注册准入/阶段推进弹窗 R32 裁决 HEAD 契约形态不动 -->
+      <pt-table :columns="supCols" :data="suppliers" :loading="loading" :total="total"
+                :page.sync="page" @page-change="onPage"
+                aria-label="供应商台账" empty-type="no-data" empty-label="供应商"
+                empty-hint="先在主数据工作台建档，再注册五阶准入">
+        <template slot="toolbar">
+          <el-button v-permission="'mdm:supplier:manage'" size="small" icon="el-icon-office-building" @click="$router.push('/mdm/project')">去主数据建档</el-button>
+          <el-button v-permission="'scm:supplier:manage'" size="small" type="primary" icon="el-icon-plus" @click="registerDialog = true">注册准入档案</el-button>
+        </template>
+        <template slot="cell-status" slot-scope="{ row }">
+          <pt-status-tag :value="row.status || 'PENDING'" :dict="supStatusDict" />
+        </template>
+        <template slot="cell-blacklistFlag" slot-scope="{ row }">
+          <el-tag v-if="row.blacklistFlag === 1" size="mini" type="danger">在列</el-tag>
+          <span v-else class="muted">—</span>
+        </template>
+        <template slot="actions" slot-scope="{ row }">
+          <el-button v-permission="'scm:supplier:manage'" size="mini" type="text" @click.stop="openRegisterOnboarding(row)">注册准入</el-button>
+          <el-button v-permission="'scm:supplier:manage'" size="mini" type="text" @click.stop="viewOnboarding(row)">准入详情</el-button>
+        </template>
+      </pt-table>
     </el-card>
 
     <!-- 注册准入档案弹窗（FR-SCM-01：对已建档 md_supplier 建准入档案；SEC-R28 合并取 HEAD——
@@ -77,7 +71,7 @@
           <el-descriptions :column="1" size="small" border style="margin-bottom: 16px">
             <el-descriptions-item label="当前阶段">{{ stageLabel(onboarding.currentStage) }}</el-descriptions-item>
             <el-descriptions-item label="阶段状态">
-              <pt-status-tag :value="onboarding.stageStatus || 'PENDING'" :dict="'PASSED:已通过,FAILED:未通过,PENDING:进行中'" />
+              <pt-status-tag :value="onboarding.stageStatus || 'PENDING'" :dict="stageStatusDict" />
             </el-descriptions-item>
             <el-descriptions-item label="审核意见">{{ onboarding.auditResult || '—' }}</el-descriptions-item>
             <el-descriptions-item label="最终评定">{{ onboarding.finalLevel || '—' }}</el-descriptions-item>
@@ -95,8 +89,16 @@
   </div>
 </template>
 <script>
-import { PtStatusTag } from '@/components/pt'
+import { PtFilterBar, PtTable, PtStatusTag } from '@/components/pt'
 import http, { showError } from '@/api/request'
+import { dictOptions } from '@/dicts/common'
+
+/** 档案状态（md_supplier.status：建档置 PENDING（CustomerService.registerSupplier）、
+ *  准入 APPROVED 自动置 QUALIFIED（ScmService）；FROZEN=实体注释"暂停"预留。
+ *  字典串暂维护于本页常量（dicts/scm.js 非本批名下文件不擅动），待归口方迁入） */
+const SUPPLIER_STATUS = 'PENDING:待准入,QUALIFIED:合格供方,FROZEN:冻结'
+/** 准入阶段状态（scm_supplier_onboarding.stageStatus） */
+const STAGE_STATUS = 'PENDING:进行中,PASSED:已通过,FAILED:未通过'
 
 /** 与后端 ScmService.STAGES 一致（REJECTED 为拒绝终态） */
 const STAGES = [
@@ -111,11 +113,27 @@ STAGES.forEach(s => { STAGE_MAP[s.code] = s })
 
 export default {
   name: 'Supplier',
-  components: { PtStatusTag },
+  components: { PtFilterBar, PtTable, PtStatusTag },
   data() {
     return {
       stages: STAGES,
-      query: { keyword: '', status: '' },
+      // ① 筛选（对齐 GET /scm/suppliers：keyword+status，三参均后端真支持）
+      supFields: [
+        { prop: 'keyword', label: '供应商名称' },
+        { prop: 'status', label: '档案状态', type: 'select', options: dictOptions(SUPPLIER_STATUS) }
+      ],
+      // ③ 列配置（列宽策略：编码 120 | 名称 flex 200 | 状态 96）
+      supCols: [
+        { prop: 'supplierCode', label: '编码', width: 110 },
+        { prop: 'supplierName', label: '供应商名称', minWidth: 180 },
+        { prop: 'creditCode', label: '统一社会信用代码', width: 180 },
+        { prop: 'status', label: '档案状态', width: 100 },
+        { prop: 'blacklistFlag', label: '黑名单', width: 80 }
+      ],
+      // R34 教训：模板用字典常量必须 data 挂载（原模板内联 dict 串——迁常量+挂载，禁内联串）
+      supStatusDict: SUPPLIER_STATUS,
+      stageStatusDict: STAGE_STATUS,
+      query: { pageNum: 1, pageSize: 20, keyword: '', status: '' },
       suppliers: [], loading: false, total: 0,
       page: { pageNum: 1, pageSize: 20 },
       registerDialog: false, registerForm: { supplierId: null },
@@ -126,9 +144,11 @@ export default {
   mounted() { this.load() },
   methods: {
     stageLabel(code) { return STAGE_MAP[code] ? STAGE_MAP[code].label : (code || '—') },
+    onPage(p) { this.query.pageNum = p.pageNum; this.query.pageSize = p.pageSize; this.load() },
+    onFilter() { this.query.pageNum = 1; this.page.pageNum = 1; this.load() },
     load() {
       this.loading = true
-      const params = { pageNum: this.page.pageNum, pageSize: this.page.pageSize }
+      const params = { pageNum: this.query.pageNum, pageSize: this.query.pageSize }
       if (this.query.keyword) params.keyword = this.query.keyword
       if (this.query.status) params.status = this.query.status
       http.get('/scm/suppliers', { params }).then(body => {

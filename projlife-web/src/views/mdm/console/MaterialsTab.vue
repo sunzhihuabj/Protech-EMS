@@ -1,32 +1,35 @@
 <template>
   <div>
-    <div class="pl-toolbar">
-      <el-input v-model="matQuery.keyword" size="small" placeholder="名称/规格" style="width: 180px" clearable @keyup.enter.native="loadMaterials" />
-      <el-button size="small" icon="el-icon-search" @click="loadMaterials">查询</el-button>
-      <div class="spacer"></div>
-      <el-button v-permission="'mdm:material:create'" size="small" type="primary" icon="el-icon-plus" @click="openMatDialog">新建物料</el-button>
-      <el-button v-permission="'mdm:material:edit'" size="small" icon="el-icon-cpu" :loading="cluster.running"
-                 @click="startCluster">AI 查重聚类</el-button>
-      <span v-if="cluster.running" class="muted">
-        {{ cluster.phase }}：{{ cluster.processed }}/{{ cluster.total }} · 已出候选组 {{ cluster.groups }}
-      </span>
-    </div>
-    <el-table :data="materials" v-loading="matLoading" size="small">
-      <el-table-column prop="materialCode" label="物料编码" width="130" />
-      <el-table-column prop="materialName" label="名称" min-width="160" show-overflow-tooltip />
-      <el-table-column prop="spec" label="规格" min-width="120" show-overflow-tooltip />
-      <el-table-column prop="category" label="类别" width="90" />
-      <el-table-column prop="unit" label="单位" width="70" />
-      <el-table-column prop="costPrice" label="成本价" width="110" align="right">
-        <template slot-scope="{ row }">
-          <!-- BR-06/A-07：服务端置 null（无价格权限）→ 前端渲染 *** -->
-          <span>{{ row.costPrice === null || row.costPrice === undefined ? '***' : row.costPrice }}</span>
-        </template>
-      </el-table-column>
-    </el-table>
+    <!-- ① PtFilterBar 筛选（对齐 GET /api/v1/mdm/materials：Controller page 实参仅 PageReq(pageNum/pageSize)+keyword；
+         keyword 实搜 materialName 单列 LIKE（MaterialService.page 核实），原占位"名称/规格"与实搜字段不符已纠正。
+         注意：本组件 collapsed 传 true 且字段 ≤8 时筛选行无展开入口（永久隐藏），为守"功能零降级"传 :collapsed="false"） -->
+    <pt-filter-bar :fields="matFields" :model.sync="matQuery" :collapsed="false" @search="onMatFilter" @reset="onMatFilter" />
+
+    <!-- ②③④ PtTable：toolbar slot 新建物料/AI 聚类 / 真分页（PageReq→PageResp），total 接 body.data.total（R32 教训） -->
+    <pt-table :columns="matCols" :data="materials" :loading="matLoading" :total="matTotal"
+              :page.sync="matPage" @page-change="onMatPage"
+              aria-label="物料主数据台账" empty-type="no-data" empty-label="物料"
+              empty-action-text="新建物料" @empty-action="openMatDialog">
+      <template slot="toolbar">
+        <el-button v-permission="'mdm:material:create'" size="small" type="primary" icon="el-icon-plus" @click="openMatDialog">新建物料</el-button>
+        <el-button v-permission="'mdm:material:edit'" size="small" icon="el-icon-cpu" :loading="cluster.running"
+                   @click="startCluster">AI 查重聚类</el-button>
+        <span v-if="cluster.running" class="muted">
+          {{ cluster.phase }}：{{ cluster.processed }}/{{ cluster.total }} · 已出候选组 {{ cluster.groups }}
+        </span>
+      </template>
+      <template slot="cell-unit" slot-scope="{ row }">
+        <!-- R34：单位列字典化（E-20 受控 8 种，dictLabel 须挂 methods/data——原模板常量不可见静默失效） -->
+        {{ dictLabel(unitDict, row.unit) || '—' }}
+      </template>
+      <template slot="cell-costPrice" slot-scope="{ row }">
+        <!-- BR-06/A-07：服务端置 null（无价格权限）→ 前端渲染 *** -->
+        <span>{{ row.costPrice === null || row.costPrice === undefined ? '***' : row.costPrice }}</span>
+      </template>
+    </pt-table>
     <p class="muted" style="margin: 6px 0 0">编码规则（C{4位} 客户 / 物料编码 / 单位 E-20 受控 8 种）由服务端强校验；同名同规格重复会命中三重查重。新建前可用"AI 相似候选"前置查重。AI 聚类产出候选合并组（AGT-03），人工确认后走旧码映射流程。</p>
 
-    <!-- AGT-03 聚类候选（SEC-R28 合并：dev 7a59b9c 移植进拆分子组件） -->
+    <!-- AGT-03 聚类候选（SEC-R28 合并：dev 7a59b9c 移植进拆分子组件；mini 面板保留 el-table 形态） -->
     <el-table v-if="clusterCandidates.length" :data="clusterCandidates" size="mini" style="margin-top:8px">
       <el-table-column prop="id" label="#" width="60" />
       <el-table-column label="候选组成员" min-width="300">
@@ -37,7 +40,7 @@
       <el-table-column label="状态" width="90">
         <template slot-scope="{ row }">
           <el-tag size="mini" :type="row.status === 'CONFIRMED' ? 'success' : row.status === 'REJECTED' ? 'danger' : 'info'">
-            {{ dictLabel(CLUSTER_STATUS, row.status) }}
+            {{ dictLabel(clusterStatusDict, row.status) }}
           </el-tag>
         </template>
       </el-table-column>
@@ -69,7 +72,7 @@
         </el-form-item>
         <el-form-item label="计量单位" prop="unit" required>
           <el-select v-model="matForm.unit" style="width: 100%">
-            <el-option v-for="u in units" :key="u" :value="u" :label="dictLabel(UNIT_E20, u)" />
+            <el-option v-for="u in units" :key="u" :value="u" :label="dictLabel(unitDict, u)" />
           </el-select>
         </el-form-item>
       </el-form>
@@ -87,18 +90,35 @@
 
 <script>
 import http from '@/api/request'
-import { CLUSTER_STATUS, UNIT_E20 } from '@/dicts/common'
 import { showError } from '@/api/request'
+import { PtFilterBar, PtTable } from '@/components/pt'
+import { dictLabel, CLUSTER_STATUS, UNIT_E20 } from '@/dicts/common'
 
 /** E-20 受控计量单位 8 种（FR-PLM-15 同口径） */
 const UNITS = ['PCS', 'M', 'M2', 'KG', 'T', 'L', 'SET', 'ROOT']
 
 export default {
   name: 'MdmMaterialsTab',
+  components: { PtFilterBar, PtTable },
   data() {
     return {
-      matQuery: { keyword: '' },
-      materials: [], matLoading: false,
+      // ① 筛选（对齐 GET /mdm/materials：仅 keyword，materialName LIKE）
+      matFields: [{ prop: 'keyword', label: '物料名称' }],
+      matQuery: { pageNum: 1, pageSize: 20, keyword: '' },
+      matPage: { pageNum: 1, pageSize: 20 },
+      // ③ 列配置（列宽策略：编码 120 | 名称 flex 200 | 金额 120）
+      matCols: [
+        { prop: 'materialCode', label: '物料编码', width: 130 },
+        { prop: 'materialName', label: '名称', minWidth: 160 },
+        { prop: 'spec', label: '规格', minWidth: 120 },
+        { prop: 'category', label: '类别', width: 90 },
+        { prop: 'unit', label: '单位', width: 70 },
+        { prop: 'costPrice', label: '成本价', width: 110, align: 'right' }
+      ],
+      // R34 教训：模板用字典常量/函数必须挂实例——import 常量模板不可见（原单位列/聚类状态/单位下拉 dictLabel(...) 静默失效）
+      unitDict: UNIT_E20,
+      clusterStatusDict: CLUSTER_STATUS,
+      materials: [], matLoading: false, matTotal: 0,
       matDialog: false, matForm: {},
       matRules: {
         materialName: [{ required: true, message: '请输入物料名称', trigger: 'blur' }],
@@ -116,12 +136,17 @@ export default {
     this.loadCandidates()
   },
   methods: {
+    // R34 教训：dictLabel 须挂 methods 供模板调用（原 import 函数未挂载=渲染期静默失效）
+    dictLabel,
+    onMatPage(p) { this.matQuery.pageNum = p.pageNum; this.matQuery.pageSize = p.pageSize; this.loadMaterials() },
+    onMatFilter() { this.matQuery.pageNum = 1; this.matPage.pageNum = 1; this.loadMaterials() },
     loadMaterials() {
       this.matLoading = true
-      const params = { pageNum: 1, pageSize: 50 }
+      const params = { pageNum: this.matQuery.pageNum, pageSize: this.matQuery.pageSize }
       if (this.matQuery.keyword) params.keyword = this.matQuery.keyword
       http.get('/mdm/materials', { params }).then(body => {
         this.materials = (body.data && body.data.records) || []
+        this.matTotal = (body.data && body.data.total) || 0
       }).catch(showError).finally(() => { this.matLoading = false })
     },
     openMatDialog() {

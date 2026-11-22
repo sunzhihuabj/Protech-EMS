@@ -16,6 +16,13 @@ export const COST_TYPE = 'MATERIAL:材料费,LABOR:人工费,EQUIPMENT:设备费
 /** 操作日志模块（Logs 下拉——sys_operation_log.module 取值域） */
 export const LOG_MODULE = 'org:组织权限,system:系统管理,contract:合同,mdm:主数据,file:文件,opportunity:商机'
 
+/** E-02 通用状态（sys_department/sys_dict_type/sys_dict_item 等 status 字段权威值域——
+ *  V3 种子 type_id=2 common_status 与各 Service 默认值 "ACTIVE" 核实） */
+export const COMMON_STATUS = 'ACTIVE:启用,FROZEN:停用,PENDING:待激活'
+
+/** 部门类型（sys_department.dept_type：V2 种子 + DeptService 取值 COMPANY/DEPT/GROUP） */
+export const DEPT_TYPE = 'COMPANY:公司,DEPT:部门,GROUP:组'
+
 /** Hermes 推理档位（AgentConfig 下拉，值与 sys_config ai.agent.hermes.reasoning 一致） */
 export const REASONING = 'none:不限制,minimal:最小,low:低,medium:中,high:高'
 

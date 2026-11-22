@@ -1,23 +1,26 @@
 <template>
   <div>
-    <div class="pl-toolbar">
-      <el-input v-model="projQuery.keyword" size="small" placeholder="标准名/风场" style="width: 180px" clearable @keyup.enter.native="loadProjects" />
-      <el-button size="small" icon="el-icon-search" @click="loadProjects">查询</el-button>
-      <div class="spacer"></div>
-      <el-button v-permission="'mdm:project:create'" size="small" type="primary" icon="el-icon-guide" @click="openWizard">项目建档向导（FR-MDM-12/13/15）</el-button>
-    </div>
-    <el-table :data="mdProjects" v-loading="projLoading" size="small" @row-click="openProjectDetail">
-      <el-table-column prop="projectCode" label="档案号" width="150" />
-      <el-table-column prop="stdName" label="标准名" min-width="220" show-overflow-tooltip />
-      <el-table-column prop="shortName" label="简称" width="130" show-overflow-tooltip />
-      <el-table-column prop="farmNameRaw" label="风场" width="150" show-overflow-tooltip />
-      <el-table-column prop="orderType" label="订单类型" width="120">
-        <template slot-scope="{ row }">{{ orderTypeLabel(row.orderType) }}</template>
-      </el-table-column>
-      <el-table-column prop="phase" label="期次" width="70" />
-      <el-table-column prop="setQty" label="台数" width="70" align="right" />
-      <el-table-column prop="status" label="状态" width="130" />
-    </el-table>
+    <!-- ① PtFilterBar 筛选（对齐 GET /api/v1/mdm/projects：Controller 实参 PageReq(pageNum/pageSize)
+         + keyword(stdName/shortName/projectCode 三列 LIKE，MdProjectService.page 核实) + status(eq) + farmId(eq，本页无入参不收)；
+         原 placeholder"标准名/风场"与后端 keyword 实搜字段不符已纠正。
+         注意：本组件 collapsed 传 true 且字段 ≤8 时筛选行无展开入口（永久隐藏），为守"功能零降级"传 :collapsed="false"） -->
+    <pt-filter-bar :fields="projFields" :model.sync="projQuery" :collapsed="false" @search="onProjFilter" @reset="onProjFilter" />
+
+    <!-- ②③④ PtTable：toolbar slot 建档向导 / 真分页（PageReq→PageResp），total 接 body.data.total（R32 教训）；
+         行点击下钻详情抽屉保留 -->
+    <pt-table :columns="projCols" :data="mdProjects" :loading="projLoading" :total="projTotal"
+              :page.sync="projPage" @page-change="onProjPage" @row-click="openProjectDetail"
+              aria-label="项目档案台账" empty-type="no-data" empty-label="项目档案"
+              empty-action-text="项目建档" @empty-action="openWizard">
+      <template slot="toolbar">
+        <el-button v-permission="'mdm:project:create'" size="small" type="primary" icon="el-icon-guide" @click="openWizard">项目建档向导（FR-MDM-12/13/15）</el-button>
+      </template>
+      <template slot="cell-orderType" slot-scope="{ row }">{{ orderTypeLabel(row.orderType) }}</template>
+      <template slot="cell-status" slot-scope="{ row }">
+        <!-- R34：状态列字典化（MDM_PROJECT_STATUS 权威值=SIGNED_PENDING/IN_PROGRESS/CLOSED，对齐 MdProjectService 状态机） -->
+        <pt-status-tag :value="row.status" :dict="projStatusDict" />
+      </template>
+    </pt-table>
     <p class="muted" style="margin: 6px 0 0">点击行查看详情/挂产品线/加别名；建档走向导（命名规则 → 三重查重 → 12 项校验）。</p>
 
     <!-- 项目建档向导（FR-MDM-12 三重查重 + FR-MDM-13 命名规则 + FR-MDM-15 12 项校验） -->
@@ -190,7 +193,7 @@
           <el-descriptions-item label="订单类型">{{ orderTypeLabel(detail.orderType) }}</el-descriptions-item>
           <el-descriptions-item label="期次/台数">{{ detail.phase || '—' }} / {{ detail.setQty || '—' }}</el-descriptions-item>
           <el-descriptions-item label="产品线">{{ detail.productLines || '—' }}</el-descriptions-item>
-          <el-descriptions-item label="状态">{{ dictLabel(MDM_PROJECT_STATUS, detail.status) }}</el-descriptions-item>
+          <el-descriptions-item label="状态">{{ dictLabel(projStatusDict, detail.status) || '—' }}</el-descriptions-item>
         </el-descriptions>
         <div class="wiz-section" style="margin-top: 14px"><b>挂产品子项（FR-MDM-16 一期次一产品线一档案）</b></div>
         <el-form inline size="small">
@@ -218,8 +221,9 @@
 
 <script>
 import http from '@/api/request'
-import { MDM_PROJECT_STATUS } from '@/dicts/common'
 import { showError } from '@/api/request'
+import { PtFilterBar, PtTable, PtStatusTag } from '@/components/pt'
+import { dictLabel, dictOptions, MDM_PROJECT_STATUS } from '@/dicts/common'
 
 /** E-07 订单类型 */
 const ORDER_TYPES = { OWNER_RETROFIT: '业主技改', OEM_INSTALL: '整机厂初装', SPARE: '备件', MAINTENANCE: '定检服务' }
@@ -229,10 +233,30 @@ const PRODUCT_LINE_NAMES = { LADDER: '升降机', CLIMBER: '免爬器', CLIMB: '
 
 export default {
   name: 'MdmProjectsTab',
+  components: { PtFilterBar, PtTable, PtStatusTag },
   data() {
     return {
-      projQuery: { keyword: '' },
-      mdProjects: [], projLoading: false,
+      // ① 筛选（对齐 GET /mdm/projects：keyword+status；farmId 档案页无入参不收）
+      projFields: [
+        { prop: 'keyword', label: '标准名/简称/档案号' },
+        { prop: 'status', label: '状态', type: 'select', options: dictOptions(MDM_PROJECT_STATUS) }
+      ],
+      projQuery: { pageNum: 1, pageSize: 20, keyword: '', status: '' },
+      projPage: { pageNum: 1, pageSize: 20 },
+      // ③ 列配置（列宽策略：编码 120 | 名称 flex 200 | 状态 96-130）
+      projCols: [
+        { prop: 'projectCode', label: '档案号', width: 150 },
+        { prop: 'stdName', label: '标准名', minWidth: 220 },
+        { prop: 'shortName', label: '简称', width: 130 },
+        { prop: 'farmNameRaw', label: '风场', width: 150 },
+        { prop: 'orderType', label: '订单类型', width: 120 },
+        { prop: 'phase', label: '期次', width: 70 },
+        { prop: 'setQty', label: '台数', width: 70, type: 'num' },
+        { prop: 'status', label: '状态', width: 130 }
+      ],
+      // R34 教训：模板用字典常量/函数必须挂实例——import 常量模板不可见（原抽屉 dictLabel(MDM_PROJECT_STATUS,…) 静默失效）
+      projStatusDict: MDM_PROJECT_STATUS,
+      mdProjects: [], projLoading: false, projTotal: 0,
       wizardDialog: false, wiz: {}, namingWarning: '', dupHits: [],
       farmDialog: false, farmForm: {},
       detailDrawer: false, detail: null,
@@ -257,14 +281,20 @@ export default {
     this.loadWizardCustomers()
   },
   methods: {
+    // R34 教训：dictLabel 须挂 methods 供模板调用（原 import 函数未挂载=渲染期静默失效）
+    dictLabel,
     orderTypeLabel(v) { return ORDER_TYPES[v] || v || '—' },
     productLineLabel(v) { return PRODUCT_LINE_NAMES[v] || v },
+    onProjPage(p) { this.projQuery.pageNum = p.pageNum; this.projQuery.pageSize = p.pageSize; this.loadProjects() },
+    onProjFilter() { this.projQuery.pageNum = 1; this.projPage.pageNum = 1; this.loadProjects() },
     loadProjects() {
       this.projLoading = true
-      const params = { pageNum: 1, pageSize: 50 }
+      const params = { pageNum: this.projQuery.pageNum, pageSize: this.projQuery.pageSize }
       if (this.projQuery.keyword) params.keyword = this.projQuery.keyword
+      if (this.projQuery.status) params.status = this.projQuery.status
       http.get('/mdm/projects', { params }).then(body => {
         this.mdProjects = (body.data && body.data.records) || []
+        this.projTotal = (body.data && body.data.total) || 0
       }).catch(showError).finally(() => { this.projLoading = false })
     },
     loadWizardCustomers() {

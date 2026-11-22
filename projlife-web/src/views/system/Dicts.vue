@@ -2,48 +2,46 @@
   <div class="pl-page">
     <el-row :gutter="16">
       <el-col :span="10">
-        <el-card shadow="never">
-          <div slot="header" class="pl-toolbar">
-            <b>字典类型（E-01~E-42 为系统内置）</b>
-            <div class="spacer"></div>
-            <el-button v-permission="'org:dict:manage'" size="mini" type="primary" @click="openCreateType">新增</el-button>
-          </div>
-          <el-table :data="types" v-loading="loading" size="mini" highlight-current-row @current-change="selectType">
-            <el-table-column prop="typeCode" label="编码" min-width="140" />
-            <el-table-column prop="typeName" label="名称" min-width="130" />
-            <el-table-column label="内置" width="60">
-              <template slot-scope="{ row }">
-                <el-tag v-if="row.isSystem" size="mini" type="warning">系统</el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column label="操作" width="100">
-              <template slot-scope="{ row }">
-                <el-button size="mini" type="text" @click.stop="openEditType(row)">编辑</el-button>
-                <el-button size="mini" type="text" class="danger" @click.stop="removeType(row)">删除</el-button>
-              </template>
-            </el-table-column>
-          </el-table>
+        <el-card shadow="never" :body-style="{ padding: '16px' }">
+          <div slot="header"><b>字典类型（E-01~E-42 为系统内置）</b></div>
+          <!-- 筛选：grep DictController——types() 无任何查询参数（type_code/keyword 均不支持），
+               按"不支持不加"不加 PtFilterBar。PtTable 行点击选中类型（原 highlight-current-row） -->
+          <pt-table :columns="typeColumns" :data="types" :loading="loading" :total="types.length"
+                    aria-label="字典类型" empty-type="no-data" empty-label="字典类型"
+                    empty-action-text="新增字典类型" @empty-action="openCreateType" @row-click="selectType">
+            <template slot="toolbar">
+              <el-button v-permission="'org:dict:manage'" size="small" type="primary" icon="el-icon-plus" @click="openCreateType">新增</el-button>
+            </template>
+            <template slot="cell-isSystem" slot-scope="{ row }">
+              <el-tag v-if="row.isSystem" size="mini" type="warning">系统</el-tag>
+              <span v-else>—</span>
+            </template>
+            <template slot="actions" slot-scope="{ row }">
+              <el-button size="mini" type="text" @click.stop="openEditType(row)">编辑</el-button>
+              <el-button size="mini" type="text" class="danger" @click.stop="removeType(row)">删除</el-button>
+            </template>
+          </pt-table>
         </el-card>
       </el-col>
       <el-col :span="14">
-        <el-card shadow="never">
+        <el-card shadow="never" :body-style="{ padding: '16px' }">
           <div slot="header" class="pl-toolbar">
             <b>字典项{{ currentType ? `：${currentType.typeName}` : '' }}</b>
             <div class="spacer"></div>
             <el-button v-permission="'org:dict:manage'" size="mini" type="primary" :disabled="!currentType" @click="openCreateItem">新增项</el-button>
           </div>
           <div v-if="!currentType" class="empty">左侧选择一个字典类型</div>
-          <el-table v-else :data="items" size="mini" v-loading="itemsLoading">
-            <el-table-column prop="itemCode" label="code" min-width="140" />
-            <el-table-column prop="itemLabel" label="名称" min-width="140" />
-            <el-table-column prop="sortNo" label="排序" width="70" />
-            <el-table-column prop="status" label="状态" width="80" />
-            <el-table-column label="操作" width="80">
-              <template slot-scope="{ row }">
-                <el-button size="mini" type="text" @click="openEditItem(row)">编辑</el-button>
-              </template>
-            </el-table-column>
-          </el-table>
+          <!-- 筛选：GET /system/dicts/items 仅 typeId（由左侧选中类型决定），无 keyword 参数——不加 -->
+          <pt-table v-else :columns="itemColumns" :data="items" :loading="itemsLoading" :total="items.length"
+                    aria-label="字典项" empty-type="no-data" empty-label="字典项">
+            <template slot="cell-status" slot-scope="{ row }">
+              <!-- B1：字典项状态（E-02 common_status 值域） -->
+              <pt-status-tag :value="row.status" :dict="statusDict" />
+            </template>
+            <template slot="actions" slot-scope="{ row }">
+              <el-button size="mini" type="text" @click.stop="openEditItem(row)">编辑</el-button>
+            </template>
+          </pt-table>
         </el-card>
       </el-col>
     </el-row>
@@ -88,11 +86,27 @@
 
 <script>
 import http from '@/api/request'
+import { PtTable, PtStatusTag } from '@/components/pt'
+// B1：字典项状态（V3 种子 E-02 common_status 值域，DictService 默认 ACTIVE 已核实）
+import { COMMON_STATUS } from '@/dicts/common'
 
 export default {
   name: 'DictsPage',
+  components: { PtTable, PtStatusTag },
   data() {
     return {
+      statusDict: COMMON_STATUS,
+      typeColumns: [
+        { prop: 'typeCode', label: '编码', minWidth: 140 },
+        { prop: 'typeName', label: '名称', minWidth: 130 },
+        { prop: 'isSystem', label: '内置', width: 60 }
+      ],
+      itemColumns: [
+        { prop: 'itemCode', label: 'code', minWidth: 140 },
+        { prop: 'itemLabel', label: '名称', minWidth: 140 },
+        { prop: 'sortNo', label: '排序', width: 70, type: 'num' },
+        { prop: 'status', label: '状态', width: 80 }
+      ],
       types: [],
       items: [],
       currentType: null,
@@ -146,7 +160,12 @@ export default {
       }).catch(e => this.$showError(e))
     },
     removeType(row) {
-      this.$confirm(`确认删除字典「${row.typeName}」？系统内置枚举将被拒绝（422）`, '删除确认', { type: 'warning' })
+      // 前端守卫：系统内置枚举直接拦截（后端 DictService#deleteType blockCode=SYS-DICT-FROZEN）
+      if (row.isSystem) {
+        this.$message.warning('系统内置枚举不可删除（SYS-DICT-FROZEN）')
+        return
+      }
+      this.$confirm(`确认删除字典「${row.typeName}」？`, '删除确认', { type: 'warning' })
         .then(() => http.delete(`/system/dicts/types/${row.id}`))
         .then(() => {
           this.$message.success('已删除')

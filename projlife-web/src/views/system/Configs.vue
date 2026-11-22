@@ -1,18 +1,23 @@
 <template>
   <div class="pl-page">
-    <el-card shadow="never">
-      <div slot="header"><b>系统参数（app.theme.default 由 R03 配置，03 册 §6A.1）</b></div>
-      <el-table :data="configs" v-loading="loading" size="small">
-        <el-table-column prop="configGroup" label="分组" width="110" />
-        <el-table-column prop="configKey" label="键" min-width="220" />
-        <el-table-column prop="configValue" label="值" min-width="220" show-overflow-tooltip />
-        <el-table-column prop="remark" label="说明" min-width="260" show-overflow-tooltip />
-        <el-table-column label="操作" width="90">
-          <template slot-scope="{ row }">
-            <el-button v-permission="'system:config:manage'" size="mini" type="text" @click="openEdit(row)">编辑</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+    <el-card shadow="never" :body-style="{ padding: '16px' }">
+      <!-- ① PtFilterBar 筛选（grep ConfigController：GET /api/v1/system/configs 仅支持 group
+           （configGroup eq 精确过滤）——keyword/key 后端不存在，按"不造假"裁决不加；
+           分组选项取自全量首载结果，与 ConfigService.list 排序一致） -->
+      <pt-filter-bar :fields="filterFields" :model.sync="query" collapsed @search="onFilter" @reset="onFilter" />
+
+      <!-- ②③④ PtTable：列表接口为全量 List（无 PageReq），total 接 records.length（CodeRules 同款约定）；
+           行内编辑弹窗 + system:config:manage 权限保留 -->
+      <pt-table :columns="columns" :data="configs" :loading="loading" :total="configs.length"
+                aria-label="系统参数" empty-type="no-result" empty-label="系统参数"
+                empty-action-text="清除筛选" @empty-action="clearFilter">
+        <template slot="toolbar">
+          <span style="font-size: 12px; color: var(--ink-3)">系统参数（app.theme.default 由 R03 配置，03 册 §6A.1；变更已留审计）</span>
+        </template>
+        <template slot="actions" slot-scope="{ row }">
+          <el-button v-permission="'system:config:manage'" size="mini" type="text" @click.stop="openEdit(row)">编辑</el-button>
+        </template>
+      </pt-table>
     </el-card>
 
     <el-dialog title="编辑参数" :visible.sync="dialog" width="480px">
@@ -37,20 +42,55 @@
 
 <script>
 import http from '@/api/request'
+import { PtFilterBar, PtTable } from '@/components/pt'
 
 export default {
   name: 'ConfigsPage',
+  components: { PtFilterBar, PtTable },
   data() {
-    return { configs: [], loading: false, dialog: false, form: {} }
+    return {
+      columns: [
+        { prop: 'configGroup', label: '分组', width: 130 },
+        { prop: 'configKey', label: '键', minWidth: 220 },
+        { prop: 'configValue', label: '值', minWidth: 220 },
+        { prop: 'remark', label: '说明', minWidth: 260 }
+      ],
+      // 全量首载缓存：仅用于派生分组下拉选项（group 过滤时选项不缩水）
+      allConfigs: [],
+      configs: [],
+      loading: false,
+      query: { group: '' },
+      dialog: false,
+      form: {}
+    }
+  },
+  computed: {
+    filterFields() {
+      return [{ prop: 'group', label: '分组', type: 'select', options: this.groupOptions }]
+    },
+    groupOptions() {
+      const seen = []
+      this.allConfigs.forEach(c => {
+        if (c.configGroup && seen.indexOf(c.configGroup) === -1) seen.push(c.configGroup)
+      })
+      return seen.map(g => ({ value: g, label: g }))
+    }
   },
   mounted() {
     this.load()
   },
   methods: {
+    onFilter() { this.load() },
+    clearFilter() { this.query.group = ''; this.load() },
     load() {
       this.loading = true
-      http.get('/system/configs').then(body => { this.configs = body.data || [] })
-        .catch(e => this.$showError(e)).finally(() => { this.loading = false })
+      const params = {}
+      if (this.query.group) params.group = this.query.group
+      http.get('/system/configs', { params }).then(body => {
+        const list = body.data || []
+        this.configs = list
+        if (!this.query.group) this.allConfigs = list
+      }).catch(e => this.$showError(e)).finally(() => { this.loading = false })
     },
     openEdit(row) {
       this.form = { ...row }
