@@ -30,6 +30,24 @@
             <groupId>com.projlife</groupId>
             <artifactId>module-bid</artifactId>
         </dependency>
+
+    <!-- R32 P2（架构 A1）：显式声明 CrmApi 直接依赖（原靠 bid 传递，搭便车） -->
+<dependency>
+            <groupId>com.projlife</groupId>
+            <artifactId>projlife-common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.projlife</groupId>
+            <artifactId>projlife-security</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.projlife</groupId>
+            <artifactId>module-org</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.projlife</groupId>
+            <artifactId>module-crm</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>

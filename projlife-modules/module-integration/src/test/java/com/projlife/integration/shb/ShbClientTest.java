@@ -177,7 +177,13 @@ class ShbClientTest {
         controller.setAuditRecorder(recorder);
 
         String push = "{\"pushType\":\"task\",\"data\":{\"eventNo\":\"EV1001\",\"taskNo\":\"TK2001\",\"state\":\"finished\"}}";
-        Map<String, Object> resp = controller.webhook(null, push);
+        // R32 P2（安全 C-2）fail-closed：未配 sharedKey 拒收（原口径未配 key 任何报文全量落库）
+        Map<String, Object> unconfigured = controller.webhook(null, push);
+        assertEquals("403", unconfigured.get("errorCode"), "未配 sharedKey 必须 403 拒收");
+        assertEquals(0, recorded.size(), "拒收报文不得落审计");
+
+        c.setWebhookSharedKey("k123");
+        Map<String, Object> resp = controller.webhook("k123", push);
         assertEquals("0", resp.get("errorCode"));
         assertEquals(1, recorded.size());
         assertTrue(recorded.get(0).startsWith("INBOUND|EV1001|SUCCESS|"), "应提取 eventNo 并原始落库");

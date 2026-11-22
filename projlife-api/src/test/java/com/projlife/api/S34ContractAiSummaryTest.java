@@ -113,9 +113,14 @@ class S34ContractAiSummaryTest {
         // H2 测试环境无 ai-gateway 进程 → 必走 fallback（若环境带 mock 网关则 SUCCESS 也合法，两种均断言摘要非空）
         String summary = String.valueOf(s.get("summary"));
         assertNotNull(summary, "摘要文本必返");
-        assertTrue(summary.contains("R31 AI 摘要演示合同"), "规则摘要必须含合同名: " + summary);
-        assertTrue(summary.contains("甲方") && summary.contains("乙方"), "规则摘要必须含甲乙方要素");
-        if ("fallback".equals(s.get("engine"))) {
+        // R32 后运行态网关常驻：测试可能真实命中 Hermes（engine=hermes）也可能降级（fallback）——
+        // 两种都是合法结果，分别验证其契约
+        if ("hermes".equals(s.get("engine"))) {
+            assertTrue(summary.length() >= 20, "Hermes 摘要应有实质内容（实测 64s 真实推理）");
+            assertEquals(Boolean.TRUE, s.get("masked"), "masked 必须透传（脱敏贯通 AI 链——无 view_price 载荷不含金额）");
+        } else {
+            assertTrue(summary.contains("R31 AI 摘要演示合同"), "规则摘要必须含合同名: " + summary);
+            assertTrue(summary.contains("甲方") && summary.contains("乙方"), "规则摘要必须含甲乙方要素");
             assertEquals(Boolean.TRUE, s.get("masked"), "R04 调用 masked 必须透传 true");
             assertTrue(summary.contains("商务条款已脱敏"), "无金额权限的规则摘要必须声明脱敏");
         }

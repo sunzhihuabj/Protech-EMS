@@ -59,6 +59,10 @@ public class ImportService {
             throw BizException.badRequest("导入文件为空");
         }
         rawRows.remove(0); // 表头行
+        // R32 P2（安全 C-3）：行数上限——防千万行 xlsx 全量缓存内存耗尽（OOM DoS）
+        if (rawRows.size() > 10000) {
+            throw BizException.badRequest("单次导入不得超过 10000 行（当前 " + rawRows.size() + " 行），请分批导入");
+        }
 
         List<Object> parsed = new ArrayList<>();
         List<String[]> errors = new ArrayList<>();
@@ -131,7 +135,12 @@ public class ImportService {
             Path report = dirPath.resolve(batchNo + "-error-report.csv");
             StringBuilder content = new StringBuilder("行号,错误明细\r\n");
             for (String[] error : errors) {
-                content.append(error[0]).append(",\"").append(error[1].replace("\"", "\"\"")).append("\"\r\n");
+                // R32 P2（安全 C-3）：CSV 公式注入防护——单元格以 =+-@ 开头时前置单引号（OWASP CSV Injection 口径）
+                String safe = error[1].replace("\"", "\"\"");
+                if (safe.matches("^[=+\\-@].*")) {
+                    safe = "'" + safe;
+                }
+                content.append(error[0]).append(",\"").append(safe).append("\"\r\n");
             }
             Files.write(report, content.toString().getBytes(StandardCharsets.UTF_8));
             return report.toString();

@@ -22,15 +22,21 @@ public class ApiResponse<T> {
     }
 
     public static <T> ApiResponse<T> ok(T data) {
-        return new ApiResponse<>(0, "success", data, null);
+        // R32 P2：traceId 契约统一——全站 348 处 ok() 与异常 of() 同源取 MDC（运行态实证 ai/chat traceId=null 后补）
+        return new ApiResponse<>(0, "success", data,
+                org.slf4j.MDC.get(com.projlife.common.web.TraceIdFilter.MDC_KEY));
     }
 
     public static ApiResponse<Void> ok() {
-        return new ApiResponse<>(0, "success", null, null);
+        return new ApiResponse<>(0, "success", null,
+                org.slf4j.MDC.get(com.projlife.common.web.TraceIdFilter.MDC_KEY));
     }
 
     public static <T> ApiResponse<T> of(int code, String message, T data) {
-        return new ApiResponse<>(code, message, data, null);
+        // R32 P2（架构 B3）：traceId 契约修复——异常文案引导用户"提供 traceId"，
+        // body 此前恒 null 与 X-Trace-Id 头断裂；此处从 MDC 取同源值填入
+        return new ApiResponse<>(code, message, data,
+                org.slf4j.MDC.get(com.projlife.common.web.TraceIdFilter.MDC_KEY));
     }
 
     public boolean isOk() {

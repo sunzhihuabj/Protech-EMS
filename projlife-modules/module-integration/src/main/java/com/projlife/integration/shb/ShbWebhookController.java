@@ -53,8 +53,15 @@ public class ShbWebhookController {
             resp.put("message", "ignored: SHB 集成未启用");
             return resp;
         }
-        if (config.getWebhookSharedKey() != null && !config.getWebhookSharedKey().isEmpty()
-                && !config.getWebhookSharedKey().equals(sharedKey)) {
+        // R32 P2（安全 C-2）：①常量时间比较（防时序侧信道，对齐 InternalKeyFilter 口径）；
+        // ②未配密钥=配置错误而非放行——fail-closed 拒收（原口径未配 key 任何报文全量落库=磁盘 DoS 面）
+        if (config.getWebhookSharedKey() == null || config.getWebhookSharedKey().isEmpty()) {
+            log.warn("售后宝 webhook 未配置 sharedKey——fail-closed 拒收（R32）");
+            resp.put("errorCode", "403");
+            resp.put("message", "webhook sharedKey 未配置，拒绝接收");
+            return resp;
+        }
+        if (!constantTimeEquals(config.getWebhookSharedKey(), sharedKey)) {
             log.warn("售后宝推送 sharedKey 校验失败（丢弃）");
             resp.put("errorCode", "403");
             resp.put("message", "sharedKey 校验失败");
@@ -81,5 +88,15 @@ public class ShbWebhookController {
             // 非法 JSON 也照收（原始报文已留档），不重试对端
         }
         return null;
+    }
+
+    /** R32：常量时间字符串比较（防时序侧信道；MessageDigest.isEqual 对等长输入恒时） */
+    private static boolean constantTimeEquals(String a, String b) {
+        if (a == null || b == null) {
+            return false;
+        }
+        return java.security.MessageDigest.isEqual(
+                a.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                b.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 }
