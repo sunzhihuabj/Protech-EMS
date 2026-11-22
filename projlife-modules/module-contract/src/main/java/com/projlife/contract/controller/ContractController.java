@@ -75,6 +75,13 @@ public class ContractController {
         return ApiResponse.ok(contractService.contractSummary(id));
     }
 
+    /** R31：AI 智能摘要（载荷复用脱敏后 summary——脱敏贯通 AI 链；AI 不可用走规则摘要兜底） */
+    @GetMapping("/{id}/ai-summary")
+    @RequirePermission("contract:view")
+    public ApiResponse<java.util.Map<String, Object>> aiSummary(@PathVariable Long id) {
+        return ApiResponse.ok(aiService.aiSummary(id));
+    }
+
     @PostMapping
     @RequirePermission("contract:create")
     public ApiResponse<Long> create(@RequestBody Map<String, Object> body) {

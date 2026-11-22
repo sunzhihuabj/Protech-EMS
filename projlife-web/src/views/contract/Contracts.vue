@@ -73,6 +73,30 @@
             <el-descriptions-item label="评审状态">{{ summaryData.approval ? sOr(summaryData.approval.status) + '（节点 ' + summaryData.approval.currentNode + '/' + summaryData.approval.totalNodes + '）' : '未发起' }}</el-descriptions-item>
             <el-descriptions-item label="开票冻结">{{ summaryData.invoiceFrozen ? '是' : '否' }}</el-descriptions-item>
           </el-descriptions>
+          <!-- R31：AI 智能摘要（Hermes 生成要点；AI 不可用走规则摘要兜底，engine 标记） -->
+          <div style="margin-top: 12px">
+            <el-button size="small" type="primary" icon="el-icon-magic-stick" :loading="aiSumLoading"
+                       @click="genAiSummary">AI 生成要点摘要</el-button>
+          </div>
+          <el-card v-if="aiSummary" shadow="never" style="margin-top: 10px">
+            <div slot="header" style="font-size: 12px; color: var(--ink-2)">
+              AI 要点摘要 · {{ aiSummary.engine === 'hermes' ? 'Hermes 生成' : '规则摘要（AI 降级）' }}
+              <el-tag v-if="aiSummary.engine === 'hermes' && aiSummary.confidence !== null" size="mini" style="margin-left: 6px">conf {{ aiSummary.confidence }}</el-tag>
+            </div>
+            <p style="margin: 0 0 8px; line-height: 1.7">{{ aiSummary.summary }}</p>
+            <template v-if="aiSummary.highlights && aiSummary.highlights.length">
+              <div style="font-size: 12px; color: var(--ink-2); margin-bottom: 4px">要点</div>
+              <div v-for="(h, i) in aiSummary.highlights" :key="'h' + i" style="font-size: 13px">· {{ h }}</div>
+            </template>
+            <template v-if="aiSummary.riskHints && aiSummary.riskHints.length">
+              <div style="font-size: 12px; color: var(--ink-2); margin: 8px 0 4px">需关注</div>
+              <div v-for="(r, i) in aiSummary.riskHints" :key="'r' + i" style="font-size: 13px">· {{ r }}</div>
+            </template>
+            <template v-if="aiSummary.nextActions && aiSummary.nextActions.length">
+              <div style="font-size: 12px; color: var(--ink-2); margin: 8px 0 4px">下一步建议</div>
+              <div v-for="(n, i) in aiSummary.nextActions" :key="'n' + i" style="font-size: 13px">· {{ n }}</div>
+            </template>
+          </el-card>
         </template>
       </div>
       <div slot="footer">
@@ -261,6 +285,7 @@ export default {
       statusDict: 'DRAFT:编辑中,REVIEWING:评审中,REVIEWED:已评审,SIGNED:已签署,PERFORMING:履行中,ACCEPTED:已验收,WARRANTY:质保期中,CLOSED:已关闭,CHANGED:已变更',
       selectedRows: [],
       summaryDialog: false, summaryLoading: false, summaryData: null,
+      aiSumLoading: false, aiSummary: null, aiSummaryContractId: null,
       page: { pageNum: 1, pageSize: 20 },
       records: [], total: 0, loading: false,
       query: { pageNum: 1, pageSize: 20, keyword: '', status: '' },
@@ -303,9 +328,19 @@ export default {
       this.summaryDialog = true
       this.summaryLoading = true
       this.summaryData = null
+      this.aiSummary = null
+      this.aiSummaryContractId = row.id
       this.$http.get('/contract/' + row.id + '/summary').then(body => {
         this.summaryData = body.data
       }).catch(showError).finally(() => { this.summaryLoading = false })
+    },
+    genAiSummary() {
+      // R31：AI 智能摘要（Hermes AI-018；载荷为脱敏后 summary——脱敏贯通 AI 链；降级走规则摘要）
+      this.aiSumLoading = true
+      this.aiSummary = null
+      this.$http.get('/contract/' + this.aiSummaryContractId + '/ai-summary').then(body => {
+        this.aiSummary = body.data
+      }).catch(showError).finally(() => { this.aiSumLoading = false })
     },
     sAmt(v) {
       // 金额脱敏渲染（A-07 唯一形态：null=未授权或无值 → ***）

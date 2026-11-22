@@ -24,6 +24,7 @@
       <el-button v-permission="'contract:seal'" size="small" :disabled="c.status !== 'REVIEWED'" @click="seal">用印登记</el-button>
       <el-button v-permission="'contract:confirm'" size="small" :disabled="c.status !== 'SIGNED'" @click="goFiling">建档备案</el-button>
       <el-button size="small" @click="aiRisk">AI 风险</el-button>
+      <el-button size="small" type="primary" icon="el-icon-magic-stick" :loading="aiSumLoading" @click="genAiSummary">AI 摘要</el-button>
       <div class="spacer"></div>
       <el-button size="small" icon="el-icon-back" @click="$router.push('/ct/contract')">返回台账</el-button>
     </div>
@@ -35,6 +36,20 @@
       <!-- 3 主体信息（左 16 列，语义分组） -->
       <el-col :span="16">
         <el-card shadow="never">
+          <pt-form-section title="AI 要点摘要">
+            <div v-if="aiSummary">
+              <div style="font-size: 12px; color: var(--ink-2); margin-bottom: 6px">
+                {{ aiSummary.engine === 'hermes' ? 'Hermes 生成' : '规则摘要（AI 降级）' }}
+                <el-tag v-if="aiSummary.engine === 'hermes' && aiSummary.confidence !== null" size="mini" style="margin-left: 6px">conf {{ aiSummary.confidence }}</el-tag>
+                <el-tag v-if="aiSummary.masked" size="mini" type="info" style="margin-left: 6px">商务条款已脱敏</el-tag>
+              </div>
+              <p style="margin: 0 0 8px; line-height: 1.7">{{ aiSummary.summary }}</p>
+              <template v-if="aiSummary.highlights && aiSummary.highlights.length">
+                <div v-for="(h, i) in aiSummary.highlights" :key="'dh' + i" style="font-size: 13px">· {{ h }}</div>
+              </template>
+            </div>
+            <div v-else style="color: var(--ink-3); font-size: 13px">点击右上角「AI 摘要」生成要点概述（Hermes 生成；AI 不可用自动走规则摘要）</div>
+          </pt-form-section>
           <pt-form-section title="基本信息">
             <el-descriptions :column="2" size="small" border>
               <el-descriptions-item label="合同性质">{{ c.nature }}</el-descriptions-item>
@@ -282,6 +297,8 @@ export default {
   data() {
     return {
       c: {},
+      aiSumLoading: false,
+      aiSummary: null,
       related: { projects: [], invoices: [], paymentPlans: [] },
       approval: {},
       approvalNodes: [],
@@ -346,6 +363,14 @@ export default {
     seal() { this.$http.post(`/contract/${this.id}/seal`, { copyCount: 1 }).then(() => { this.$message.success('已用印'); this.load() }).catch(showError) },
     goFiling() { this.$router.push(`/ct/contract/${this.id}/filing`) },
     aiRisk() { this.$message.info('AI 风险分析入口见台账页（含降级链）') },
+    genAiSummary() {
+      // R31：AI 智能摘要（AI-018；载荷为脱敏后 summary——脱敏贯通 AI 链；降级走规则摘要）
+      this.aiSumLoading = true
+      this.aiSummary = null
+      this.$http.get('/contract/' + this.$route.params.id + '/ai-summary').then(body => {
+        this.aiSummary = body.data
+      }).catch(showError).finally(() => { this.aiSumLoading = false })
+    },
 
     /* ---------- SPRINT-UID-R15：财务与交底闭环（原 4 组端点无 Web 入口） ---------- */
     createInvoice() {

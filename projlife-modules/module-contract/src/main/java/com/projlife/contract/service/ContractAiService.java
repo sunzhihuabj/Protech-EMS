@@ -30,15 +30,18 @@ public class ContractAiService {
     private final CtContractMapper contractMapper;
     private final CtContractRiskMapper riskMapper;
     private final AiFeedbackMapper feedbackMapper;
+    private final ContractService contractService;
     private final org.springframework.transaction.support.TransactionTemplate txTemplate;
 
     public ContractAiService(AiGatewayClient gatewayClient, CtContractMapper contractMapper,
                              CtContractRiskMapper riskMapper, AiFeedbackMapper feedbackMapper,
+                             ContractService contractService,
                              org.springframework.transaction.PlatformTransactionManager transactionManager) {
         this.gatewayClient = gatewayClient;
         this.contractMapper = contractMapper;
         this.riskMapper = riskMapper;
         this.feedbackMapper = feedbackMapper;
+        this.contractService = contractService;
         // SEC-R26：AI 网关 HTTP（真实 LLM 17-150s）不得占用事务/连接池——落库段改编程式短事务
         this.txTemplate = new org.springframework.transaction.support.TransactionTemplate(transactionManager);
     }
@@ -132,6 +135,81 @@ public class ContractAiService {
             result.put("note", "AI 提取不可用，请手工填写（FR-CT-10），不阻塞归档");
         }
         return result;
+    }
+
+    /**
+     * R31：AI 智能摘要（要点式概述 + 风险提示 + 下一步建议）。
+     * 脱敏贯通：载荷直接复用 contractService.contractSummary 的脱敏后输出——
+     * 无 contract:view_price 的调用方载荷不含金额，AI 输出自然不含（服务端收口贯穿 AI 链）。
+     * AI 不可用/降级 → 规则拼接摘要兜底（deterministic，engine=fallback 标记），业务不阻塞。
+     */
+    public Map<String, Object> aiSummary(Long contractId) {
+        Map<String, Object> brief = contractService.contractSummary(contractId);
+        Map<String, Object> result = new HashMap<>();
+        Map<String, Object> response = null;
+        try {
+            response = gatewayClient.call("AI-018", "ct_contract", contractId, brief);
+        } catch (Exception ex) {
+            org.slf4j.LoggerFactory.getLogger(ContractAiService.class)
+                    .warn("AI-018 调用异常，走规则摘要兜底：{}", ex.getMessage());
+        }
+        boolean ok = response != null && "SUCCESS".equals(response.get("status"));
+        if (ok) {
+            Object data = response.get("data");
+            if (data instanceof Map) {
+                Map<?, ?> d = (Map<?, ?>) data;
+                Object summary = d.get("summary");
+                if (summary != null && !String.valueOf(summary).isEmpty()) {
+                    result.put("engine", "hermes");
+                    result.put("summary", String.valueOf(summary));
+                    result.put("highlights", d.get("highlights"));
+                    result.put("riskHints", d.get("riskHints"));
+                    result.put("nextActions", d.get("nextActions"));
+                    result.put("confidence", response.get("confidence"));
+                    result.put("masked", brief.get("masked"));
+                    return result;
+                }
+            }
+        }
+        // 兜底：规则拼接摘要（要素来自脱敏后 brief，masked 口径一致）
+        result.put("engine", "fallback");
+        result.put("summary", ruleSummary(brief));
+        result.put("highlights", java.util.Collections.emptyList());
+        result.put("riskHints", java.util.Collections.emptyList());
+        result.put("nextActions", java.util.Collections.emptyList());
+        result.put("confidence", null);
+        result.put("masked", brief.get("masked"));
+        return result;
+    }
+
+    /** 规则摘要兜底（要素式拼接，仅使用脱敏后 brief 中存在的字段） */
+    @SuppressWarnings("unchecked")
+    private String ruleSummary(Map<String, Object> brief) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("合同「").append(brief.get("contractName")).append("」");
+        Object no = brief.get("contractNo");
+        sb.append(no == null ? "（草稿未取号）" : "（编号 " + no + "）");
+        sb.append("，甲方 ").append(brief.get("partyA")).append("，乙方 ").append(brief.get("partyB"));
+        sb.append("，状态 ").append(brief.get("status")).append("。");
+        Object amount = brief.get("amount");
+        sb.append(amount == null ? "商务条款已脱敏。" : "合同金额 ").append(amount == null ? "" : amount).append("。");
+        Object ps = brief.get("performStart");
+        Object pe = brief.get("performEnd");
+        if (ps != null && pe != null) {
+            sb.append("履行期 ").append(ps).append(" 至 ").append(pe).append("。");
+        }
+        Object wm = brief.get("warrantyMonths");
+        if (wm != null) {
+            sb.append("质保 ").append(wm).append(" 个月。");
+        }
+        Map<String, Object> approval = (Map<String, Object>) brief.get("approval");
+        if (approval != null) {
+            sb.append("评审 ").append(approval.get("status")).append("（节点 ")
+              .append(approval.get("currentNode")).append("/").append(approval.get("totalNodes")).append("）。");
+        } else {
+            sb.append("尚未发起评审。");
+        }
+        return sb.toString();
     }
 
     private Map<String, Object> fieldsOf(Object data) {
