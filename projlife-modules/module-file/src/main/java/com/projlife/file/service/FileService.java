@@ -8,6 +8,7 @@ import com.projlife.file.entity.SysAttachment;
 import com.projlife.file.mapper.SysAttachmentMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -39,13 +40,29 @@ public class FileService {
 
     private final SysAttachmentMapper attachmentMapper;
     private final WatermarkService watermarkService;
+    /** R32 专家评审 B-7：附件横向读面校验 SPI——业务模块按 bizType 注册实现（可无实现=放行） */
+    private final ObjectProvider<com.projlife.file.access.AttachmentAccessValidator> accessValidators;
 
     @Value("${projlife.storage.root:./data/storage}")
     private String storageRoot;
 
-    public FileService(SysAttachmentMapper attachmentMapper, WatermarkService watermarkService) {
+    public FileService(SysAttachmentMapper attachmentMapper, WatermarkService watermarkService,
+                       ObjectProvider<com.projlife.file.access.AttachmentAccessValidator> accessValidators) {
         this.attachmentMapper = attachmentMapper;
         this.watermarkService = watermarkService;
+        this.accessValidators = accessValidators;
+    }
+
+    /** R32 专家评审 B-7：bizType 命中的校验实现全部放行才可读；无实现命中=放行（file-service 独立部署/COMMON 通用附件） */
+    private void assertAttachmentReadable(String bizType, String bizId) {
+        java.util.List<com.projlife.file.access.AttachmentAccessValidator> collected =
+                accessValidators.stream().collect(java.util.stream.Collectors.toList());
+        for (com.projlife.file.access.AttachmentAccessValidator v : collected) {
+            if (v.supports(bizType) && !v.canRead(bizType, bizId)) {
+                throw com.projlife.common.exception.BizException.of(
+                        com.projlife.common.exception.ErrorCode.FORBIDDEN, "无权限访问该业务对象的附件");
+            }
+        }
     }
 
     public SysAttachment upload(MultipartFile file, String bizType, String bizId) throws IOException {
@@ -94,6 +111,8 @@ public class FileService {
         if (attachment == null) {
             throw BizException.of(ErrorCode.NOT_FOUND, "文件不存在");
         }
+        // R32 专家评审 B-7：下载横向面收口——按业务对象归属校验（bizType 命中的 SPI 实现说了算）
+        assertAttachmentReadable(attachment.getBizType(), attachment.getBizId());
         Path original = requireSafePath(Paths.get(storageRoot, "original", attachment.getFilePath()),
                 Paths.get(storageRoot, "original"));
         if (!Files.exists(original)) {
@@ -140,6 +159,7 @@ public class FileService {
     }
 
     public List<SysAttachment> listByBiz(String bizType, String bizId) {
+        assertAttachmentReadable(bizType, bizId);
         return attachmentMapper.selectList(new LambdaQueryWrapper<SysAttachment>()
                 .eq(SysAttachment::getBizType, bizType)
                 .eq(SysAttachment::getBizId, bizId)
