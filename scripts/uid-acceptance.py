@@ -217,6 +217,18 @@ ok.append('验收 19 键盘焦点环兜底：base.css 全局 :focus-visible 规�
 if not focus_ok:
     fail.append('全局 :focus-visible 兜底规则回潮')
 
+# ---------- 验收 20（R29-UI 新增）：暗色随动回退语义（离开 t14 恢复用户原 mode） ----------
+# 背景：浏览器实测发现进 t14 强制 dark 后切回其他主题 mode 停留 dark（随动单向）。
+# 修复=记忆语义：侧门键存进入前 mode（不入三元 JSON 漫游契约），离开恢复，显式 setMode 即清。
+theme_src = (WEB / 'src/theme/theme.js').read_text(encoding='utf-8')
+mode_ok = ("PREV_MODE_KEY" in theme_src
+           and "prevModeStore('set'" in theme_src
+           and "prevModeStore('get')" in theme_src
+           and "prevModeStore('clear')" in theme_src)
+ok.append('验收 20 暗色随动回退：theme.js 记忆/恢复/显式清除三段逻辑 ' + ('在位' if mode_ok else '缺失'))
+if not mode_ok:
+    fail.append('暗色随动回退语义回潮')
+
 # ---------- 输出 ----------
 print('=' * 64)
 for line in ok:

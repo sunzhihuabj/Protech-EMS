@@ -34,10 +34,25 @@ export const DENSITIES = [
 const THEME_DENSITY = { t13: 'comfortable', t14: 'compact' }
 /** 主题建议明暗（重设计 2026-11-21）：C 玄青=暗色优先（小样 C 核心语言），其余不动。 */
 const THEME_MODE = { t14: 'dark' }
+/** R29-UI 随动回退侧门键：进入暗色随动主题前记住用户原 mode，离开时恢复。
+ *  不入偏好三元 JSON（{theme,mode,density} 漫游契约不变），仅本机辅助记忆；
+ *  用户手动设置明暗（applyMode）即清——显式设置永远优先于随动记忆。 */
+const PREV_MODE_KEY = 'protech:ui:pref:prevMode'
+
+function prevModeStore(action, value) {
+  try {
+    if (action === 'get') return localStorage.getItem(PREV_MODE_KEY)
+    if (action === 'set') localStorage.setItem(PREV_MODE_KEY, value)
+    if (action === 'clear') localStorage.removeItem(PREV_MODE_KEY)
+  } catch (e) { /* 无痕模式忽略 */ }
+  return null
+}
 
 /** 兼容旧 API：切换主题（persist 参数保留以兼容调用点，持久化由引擎统一收口） */
 export function applyTheme(themeKey, persist = true) {
   if (ProtechTheme && ProtechTheme.setTheme) {
+    const prevTheme = ProtechTheme.get ? ProtechTheme.get().theme : null
+    const wasSuggested = prevTheme && THEME_MODE[prevTheme]
     ProtechTheme.setTheme(themeKey, { defer: 120 })
     const suggested = THEME_DENSITY[themeKey]
     if (suggested && ProtechTheme.setDensity) {
@@ -45,15 +60,28 @@ export function applyTheme(themeKey, persist = true) {
     }
     const suggestedMode = THEME_MODE[themeKey]
     if (suggestedMode && ProtechTheme.setMode) {
+      // 进入随动主题：记住用户当前 mode（仅首次，重复切回不覆盖用户原值）
+      if (!wasSuggested && prevModeStore('get') == null && ProtechTheme.get) {
+        prevModeStore('set', ProtechTheme.get().mode || 'light')
+      }
       ProtechTheme.setMode(suggestedMode)
+    } else if (wasSuggested && ProtechTheme.setMode) {
+      // R29-UI：离开暗色随动主题——恢复进入前的用户 mode（记忆语义，R21 偏好漫游本意）
+      const restore = prevModeStore('get')
+      if (restore) {
+        ProtechTheme.setMode(restore)
+      }
+      prevModeStore('clear')
     }
   }
 }
 
-/** 明暗模式：light / dark / system（UID-04 §三，禁止业务层直写 dataset） */
+/** 明暗模式：light / dark / system（UID-04 §三，禁止业务层直写 dataset）。
+ *  用户显式设置即清随动回退记忆（显式设置优先）。 */
 export function applyMode(mode) {
   if (ProtechTheme && ProtechTheme.setMode) {
     ProtechTheme.setMode(mode)
+    prevModeStore('clear')
   }
 }
 
