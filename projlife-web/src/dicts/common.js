@@ -4,6 +4,45 @@
  * 全站状态/枚举文案只在此目录维护，页面一律 import，禁止页面内联字典串。
  */
 
+/** E-20 计量单位（受控 8 种，B1 遗留——MaterialsTab 下拉/显示曾直出英文） */
+export const UNIT_E20 = 'PCS:件,M:米,M2:平方米,KG:千克,T:吨,L:升,SET:套,ROOT:根'
+
+/** 盘点归因（CountTab 下拉，值与后端 InventoryCountService 一致） */
+export const CHECK_CAUSE = 'DOC_LAG:单据滞后,REPLENISH_UNBOOKED:补录未记账,MIX_ENTITY:混法人库存,PICK_ERROR:拣选错误,LOST:丢失,MEASURE:计量误差'
+
+/** 成本项类型（CostCenter 下拉，值与后端 cost_item 一致） */
+export const COST_TYPE = 'MATERIAL:材料费,LABOR:人工费,EQUIPMENT:设备费,SUBCONTRACT:分包费,DESIGN:设计费,FINANCE:财务费用,OTHER:其他'
+
+/** 操作日志模块（Logs 下拉——sys_operation_log.module 取值域） */
+export const LOG_MODULE = 'org:组织权限,system:系统管理,contract:合同,mdm:主数据,file:文件,opportunity:商机'
+
+/** Hermes 推理档位（AgentConfig 下拉，值与 sys_config ai.agent.hermes.reasoning 一致） */
+export const REASONING = 'none:不限制,minimal:最小,low:低,medium:中,high:高'
+
+/** BOM 13 条校验级别（Boms 校验结果 tag） */
+export const VERIFY_LEVEL = 'ERROR:错误,WARN:警告,INFO:提示'
+
+/** 主数据聚类候选状态（MdmAiClusterService 人工确认流） */
+export const CLUSTER_STATUS = 'NEW:待确认,CONFIRMED:已确认,REJECTED:已驳回'
+
+/** 看板灯色（Kanban 灯色列——值即后端 kb_card 灯色口径） */
+export const KB_LIGHT = 'GREEN:绿灯,YELLOW:黄灯,RED:红灯'
+
+/** 看板卡片状态（KbMy 卡片 tag，KbCardService 状态机） */
+export const KB_CARD_STATUS = 'TODO:待办,BLOCKED:阻塞,ESCALATED:已升级,DONE:已闭环'
+
+/** 主数据项目档案状态（MdProjectService 状态机） */
+export const MDM_PROJECT_STATUS = 'SIGNED_PENDING:签约待启动,IN_PROGRESS:进行中,CLOSED:已关闭'
+
+/** APS 排产状态（ApsService 状态机） */
+export const APS_STATUS = 'CALCULATING:计算中,PLANNED:已排产,ADJUSTED:已调整,PUBLISHED:已发布'
+
+/** QMS 检验结论（E-28 PASS/CONCESSION/REJECT/SCREEN + 前端待检验兜底） */
+export const QMS_RESULT = 'PENDING:待检验,PASS:合格,CONCESSION:让步接收,REJECT:拒收,SCREEN:全检筛选'
+
+/** 第三方人员状态（DispatchTab 工人下拉 label 后缀） */
+export const WORKER_STATUS = 'ACTIVE:在职,PENDING:待激活,FROZEN:已冻结'
+
 /** 通用审批节点状态（R05/R08 审批流节点、合同变更单审批） */
 export const APPROVAL_STATUS = 'PENDING:待审批,APPROVED:已通过,REJECTED:已驳回,SKIPPED:已跳过'
 

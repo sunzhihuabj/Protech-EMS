@@ -104,7 +104,7 @@
           <el-select v-model="form.docType" style="width: 100%">
             <el-option value="作业指导书" label="作业指导书" />
             <el-option value="工艺流程" label="工艺流程" />
-            <el-option value="PFMEA" label="PFMEA" />
+            <el-option value="PFMEA" label="过程 FMEA（PFMEA）" />
           </el-select>
         </el-form-item>
         <el-form-item label="产品线" required>

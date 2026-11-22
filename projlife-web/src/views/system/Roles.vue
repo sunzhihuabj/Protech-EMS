@@ -15,7 +15,7 @@
         <el-table-column prop="remark" label="说明" min-width="260" show-overflow-tooltip />
         <el-table-column prop="status" label="状态" width="80">
           <template slot-scope="{ row }">
-            <el-tag size="mini" :type="row.status === 'ACTIVE' ? 'success' : 'info'">{{ row.status }}</el-tag>
+            <el-tag size="mini" :type="row.status === 'ACTIVE' ? 'success' : 'info'">{{ dictLabel(USER_STATUS, row.status) }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column label="操作" width="90">

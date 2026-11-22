@@ -10,7 +10,7 @@
             <div class="kb-my-meta">{{ b.boardCode }} · {{ b.rhythm || '日板' }}</div>
             <div class="kb-my-level">
               <el-tag v-if="b.boardLevel" size="mini" type="info">{{ b.boardLevel }}</el-tag>
-              <el-tag v-if="b.status && b.status !== 'ACTIVE'" size="mini" type="warning">{{ b.status }}</el-tag>
+              <el-tag v-if="b.status && b.status !== 'ACTIVE'" size="mini" type="warning">{{ dictLabel(KB_CARD_STATUS, b.status) }}</el-tag>
             </div>
           </el-card>
         </el-col>
@@ -23,6 +23,7 @@
 
 <script>
 import { showError } from '@/api/request'
+import { KB_CARD_STATUS } from '@/dicts/common'
 
 /**
  * SPRINT-UID-R15：修复硬编码壳页——原 9 个看板写死在 data()，

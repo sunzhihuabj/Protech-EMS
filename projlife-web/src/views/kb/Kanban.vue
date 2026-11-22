@@ -35,7 +35,7 @@
           <el-table-column prop="targetValue" label="目标" width="110" />
           <el-table-column prop="status" label="灯色" width="100">
             <template slot-scope="{ row }">
-              <el-tag size="mini" :type="row.status === 'GREEN' ? 'success' : row.status === 'YELLOW' ? 'warning' : 'danger'">{{ row.status }}</el-tag>
+              <el-tag size="mini" :type="row.status === 'GREEN' ? 'success' : row.status === 'YELLOW' ? 'warning' : 'danger'">{{ dictLabel(KB_LIGHT, row.status) }}</el-tag>
             </template>
           </el-table-column>
         </el-table>
@@ -72,6 +72,7 @@
 
 <script>
 import http from '@/api/request'
+import { KB_LIGHT } from '@/dicts/common'
 import { showError } from '@/api/request'
 import { PtTable, PtStatusTag } from '@/components/pt'
 

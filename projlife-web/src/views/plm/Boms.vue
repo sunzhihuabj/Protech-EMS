@@ -98,7 +98,7 @@
       <div v-if="issues.length" class="issues">
         <div v-for="(iss, idx) in issues" :key="idx">
           <el-tag size="mini" :type="iss.level === 'ERROR' ? 'danger' : iss.level === 'WARN' ? 'warning' : 'info'">
-            规则{{ iss.rule }} {{ iss.level }}
+            规则{{ iss.rule }} {{ dictLabel(VERIFY_LEVEL, iss.level) }}
           </el-tag> {{ iss.message }}
         </div>
       </div>
@@ -135,6 +135,7 @@
 
 <script>
 import { showError } from '@/api/request'
+import { VERIFY_LEVEL } from '@/dicts/common'
 
 export default {
   name: 'BomsPage',

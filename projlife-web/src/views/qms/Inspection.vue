@@ -43,7 +43,7 @@
     <!-- 纠正登记（FR AI 改判留痕：置 human_corrected=1，联动 MES 工序放行） -->
     <el-dialog title="检验纠正登记（人工改判留痕）" :visible.sync="correctDialog" width="440px">
       <div v-if="correctTarget" class="muted" style="margin-bottom: 10px">
-        {{ correctTarget.inspectionNo }} · 当前结论：{{ correctTarget.result }}
+        {{ correctTarget.inspectionNo }} · 当前结论：{{ dictLabel(QMS_RESULT, correctTarget.result || 'PENDING') }}
       </div>
       <el-form label-width="90px" size="small">
         <el-form-item label="新结论" required>
@@ -99,6 +99,7 @@
 
 <script>
 import { PtTable, PtStatusTag } from '@/components/pt'
+import { QMS_RESULT } from '@/dicts/common'
 import { showError } from '@/api/request'
 
 export default {

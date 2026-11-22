@@ -47,7 +47,7 @@
           <el-select v-model="dpForm.leaderId" filterable placeholder="选定班组后联动在册人员" style="width: 100%"
                      :disabled="!dpForm.crewId">
             <el-option v-for="w in dispatchWorkers" :key="w.id" :value="w.id"
-                       :label="w.name + (w.status === 'ACTIVE' ? '' : '（' + w.status + '）')" />
+                       :label="w.name + (w.status === 'ACTIVE' ? '' : '（' + dictLabel(WORKER_STATUS, w.status) + '）')" />
           </el-select>
         </el-form-item>
         <el-form-item label="计划开始" required><el-date-picker v-model="dpForm.planStart" type="date" value-format="yyyy-MM-dd" style="width: 100%" /></el-form-item>
@@ -63,6 +63,7 @@
 
 <script>
 import http from '@/api/request'
+import { WORKER_STATUS } from '@/dicts/eng'
 import { showError } from '@/api/request'
 import { PtTable, PtStatusTag } from '@/components/pt'
 

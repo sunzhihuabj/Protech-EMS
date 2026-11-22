@@ -5,7 +5,7 @@
         <b>审计日志（只读，禁改禁删，03 册 §七）</b>
         <div class="spacer"></div>
         <el-select v-model="module" size="small" clearable placeholder="模块" style="width: 140px" @change="load">
-          <el-option v-for="m in modules" :key="m" :value="m" :label="m" />
+          <el-option v-for="m in modules" :key="m" :value="m" :label="dictLabel(LOG_MODULE, m)" />
         </el-select>
         <el-button size="small" type="primary" icon="el-icon-search" @click="load">查询</el-button>
       </div>

@@ -190,7 +190,7 @@
           <el-descriptions-item label="订单类型">{{ orderTypeLabel(detail.orderType) }}</el-descriptions-item>
           <el-descriptions-item label="期次/台数">{{ detail.phase || '—' }} / {{ detail.setQty || '—' }}</el-descriptions-item>
           <el-descriptions-item label="产品线">{{ detail.productLines || '—' }}</el-descriptions-item>
-          <el-descriptions-item label="状态">{{ detail.status }}</el-descriptions-item>
+          <el-descriptions-item label="状态">{{ dictLabel(MDM_PROJECT_STATUS, detail.status) }}</el-descriptions-item>
         </el-descriptions>
         <div class="wiz-section" style="margin-top: 14px"><b>挂产品子项（FR-MDM-16 一期次一产品线一档案）</b></div>
         <el-form inline size="small">
@@ -218,6 +218,7 @@
 
 <script>
 import http from '@/api/request'
+import { MDM_PROJECT_STATUS } from '@/dicts/common'
 import { showError } from '@/api/request'
 
 /** E-07 订单类型 */

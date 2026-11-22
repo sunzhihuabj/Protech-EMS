@@ -34,7 +34,7 @@
             <el-descriptions-item label="冲突数">
               <el-tag size="mini" :type="Number(l1Result.conflictCount) > 0 ? 'danger' : 'success'">{{ l1Result.conflictCount }}</el-tag>
             </el-descriptions-item>
-            <el-descriptions-item label="状态">{{ l1Result.status }}</el-descriptions-item>
+            <el-descriptions-item label="状态">{{ dictLabel(APS_STATUS, l1Result.status) }}</el-descriptions-item>
           </el-descriptions>
           <el-alert v-for="(c, i) in (l1Result ? l1Result.conflicts : [])" :key="i" style="margin-top: 8px"
                     :title="'冲突：' + c.type + ' — ' + c.message" type="warning" :closable="false" show-icon />
@@ -77,6 +77,7 @@
 
 <script>
 import { fmtShort } from '@/utils/format'
+import { APS_STATUS } from '@/dicts/common'
 import http from '@/api/request'
 
 const GANTT_PX_PER_MIN = 0.4

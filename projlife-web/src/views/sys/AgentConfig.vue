@@ -9,7 +9,7 @@
           </el-form-item></el-col>
           <el-col :span="12"><el-form-item label="推理档位">
             <el-select v-model="form.reasoning" style="width:100%">
-              <el-option v-for="r in reasonings" :key="r" :value="r" :label="r" />
+              <el-option v-for="r in reasonings" :key="r" :value="r" :label="dictLabel(REASONING, r)" />
             </el-select>
           </el-form-item></el-col>
           <el-col :span="12"><el-form-item label="工具集（逗号分隔）">
@@ -75,6 +75,7 @@
 
 <script>
 import { PtFormSection, PtStatusTag } from '@/components/pt'
+import { REASONING } from '@/dicts/common'
 import { showError } from '@/api/request'
 
 export default {

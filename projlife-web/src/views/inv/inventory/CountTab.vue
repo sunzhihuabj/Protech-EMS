@@ -96,7 +96,7 @@
         <el-table-column>
           <template slot-scope="{ row }">
             <el-select v-model="row.cause" size="mini" placeholder="归因" clearable style="width: 100%">
-              <el-option v-for="c in causes" :key="c" :value="c" :label="c" />
+              <el-option v-for="c in causes" :key="c" :value="c" :label="dictLabel(CHECK_CAUSE, c)" />
             </el-select>
           </template>
         </el-table-column>
@@ -111,6 +111,7 @@
 
 <script>
 import http from '@/api/request'
+import { CHECK_CAUSE } from '@/dicts/common'
 import { showError } from '@/api/request'
 
 const CAUSES = ['DOC_LAG', 'REPLENISH_UNBOOKED', 'MIX_ENTITY', 'PICK_ERROR', 'LOST', 'MEASURE']

@@ -83,7 +83,7 @@
         <el-form-item label="项目ID" required><el-input v-model.trim="itemForm.projectId" /></el-form-item>
         <el-form-item label="成本项" required>
           <el-select v-model="itemForm.costType" style="width: 100%">
-            <el-option v-for="t in types" :key="t" :value="t" :label="t" />
+            <el-option v-for="t in types" :key="t" :value="t" :label="dictLabel(COST_TYPE, t)" />
           </el-select>
         </el-form-item>
         <el-form-item label="金额" required><el-input v-model.trim="itemForm.amount" /></el-form-item>
@@ -104,6 +104,7 @@
 
 <script>
 import http from '@/api/request'
+import { COST_TYPE } from '@/dicts/common'
 import { showError } from '@/api/request'
 
 export default {

@@ -37,7 +37,7 @@
       <el-table-column label="状态" width="90">
         <template slot-scope="{ row }">
           <el-tag size="mini" :type="row.status === 'CONFIRMED' ? 'success' : row.status === 'REJECTED' ? 'danger' : 'info'">
-            {{ row.status === 'CONFIRMED' ? '已确认' : row.status === 'REJECTED' ? '已驳回' : '待确认' }}
+            {{ dictLabel(CLUSTER_STATUS, row.status) }}
           </el-tag>
         </template>
       </el-table-column>
@@ -69,7 +69,7 @@
         </el-form-item>
         <el-form-item label="计量单位" prop="unit" required>
           <el-select v-model="matForm.unit" style="width: 100%">
-            <el-option v-for="u in units" :key="u" :value="u" :label="u" />
+            <el-option v-for="u in units" :key="u" :value="u" :label="dictLabel(UNIT_E20, u)" />
           </el-select>
         </el-form-item>
       </el-form>
@@ -87,6 +87,7 @@
 
 <script>
 import http from '@/api/request'
+import { CLUSTER_STATUS, UNIT_E20 } from '@/dicts/common'
 import { showError } from '@/api/request'
 
 /** E-20 受控计量单位 8 种（FR-PLM-15 同口径） */
