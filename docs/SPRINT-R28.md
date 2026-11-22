@@ -51,6 +51,16 @@
 
 ## 五、运行态注意事项（合并后首次启动）
 
-- **job-runner 凭据**：InternalJobInvoker 默认值已清空——启动须注入 `PROJLIFE_JOB_SYSTEM-USERNAME/PASSWORD`（launch_services.py 需同步补 env，当前 launch 未注入=job 链 401，入档待办）
+- **job-runner 凭据**：InternalJobInvoker 默认值已清空——launch_services.py 已补 **job 启动项**（env 注入 `PROJLIFE_JOB_SYSTEM_USERNAME=job-runner / PROJLIFE_JOB_SYSTEM_PASSWORD=12345678`，V32 种子密码口径；`python scripts/launch_services.py job` 按需拉起，all 亦含）
 - **AI 引擎**：网关重启后 `/ai/v1/health` 应报 `mode=HERMES`——WSL Hermes 服务 + LM Studio 沿用 dev 线已配置态
 - **MySQL live 对账**：dev 线 V25-V28 内容此前已直导共享 MySQL（menu/permissions/mdm_cluster_candidate）；重编号 V35-V38 在 flyway_schema_history 中不存在——若开发态 Flyway 启用会重放，四文件均为 INSERT IGNORE 幂等口径（V27 明示），重放无害；生产部署前核对 history
+
+## 六、运行态重启实录（2026-11-22）
+
+- 勘测：8080/8090 旧进程（合并前代码）在跑 → taskkill；8088 已停；WSL hermes-gateway **active** ✓；LM Studio :1234 三模型在线（e2b/e4b/nomic）✓
+- `python scripts/launch_services.py all` 分离拉起 api/gateway/web/**job**（新增项）四进程
+- **闭环验证全过**：
+  - login `admin@demo/12345678` code=0（V32 种子密码口径）
+  - `GET :8090/ai/v1/health` → **`{"mode":"HERMES","status":"UP","model":"google/gemma-4-e2b"}`**（旧 mock 遗留正式终结）
+  - `POST /api/v1/ai/chat` 实测 → **`isMock:false, engine:hermes, status:SUCCESS, agentDurationMs:16200`**，sessionId 随响应返回（会话记忆可用）
+- **launch_services.py 两处修复**：①web 项 cwd 指向 projlife-web/ 子目录（根目录 npm run dev 无 package.json 静默退出）；②job 项 env 注入（同 §五）
