@@ -93,6 +93,13 @@ export default {
     emptyActionText: { type: String, default: '' },
     emptyHint: { type: String, default: '' }
   },
+  watch: {
+    // R36（评审两轮点名+G2 记录）：父组件筛选重置 page.pageNum 后同步 pager 高亮——
+    // 原实现 currentPage 仅初始化一次，外部 page 变更不回发导致 pager 显示滞后
+    'page.pageNum'(v) {
+      this.currentPage = v
+    }
+  },
   data() {
     return { selectedRows: [], currentPage: this.page.pageNum }
   },
