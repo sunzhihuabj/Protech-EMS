@@ -25,11 +25,21 @@ class HermesAgentEngineTest {
 
     private HermesAgentEngine engine(HermesAgentEngine.HermesRunner runner) {
         HermesConfigService cfg = new HermesConfigService(key -> null, om,
-                true, "Ubuntu", "/home/t/hermes", "z-ai/glm-5.3-flash", "minimal", "memory",
-                3, 150, 180000L, true, "", "ai.agent.hermes", 0,
-                "http://lm:1234/v1/chat/completions", "stub/vision-1", false, false, "stub/vision-e4b",
-                "", 200);
+                props("z-ai/glm-5.3-flash", 180000L));
         return new HermesAgentEngine(cfg, om, runner);
+    }
+
+    /** E3 收敛：HermesProps 构造。差异化字段显式覆盖，其余沿用代码缺省值（与原 @Value 逐参一致） */
+    private HermesConfigService.HermesProps props(String model, long timeoutMs) {
+        HermesConfigService.HermesProps p = new HermesConfigService.HermesProps();
+        p.setHermesBinary("/home/t/hermes");
+        p.setModel(model);
+        p.setTimeoutMs(timeoutMs);
+        p.setCacheTtlMs(0);
+        p.setVisionUrl("http://lm:1234/v1/chat/completions");
+        p.setVisionModel("stub/vision-1");
+        p.setCrossModel("stub/vision-e4b");
+        return p;
     }
 
     private Map<String, Object> config() {
@@ -124,10 +134,7 @@ class HermesAgentEngineTest {
     void invokeDisabled() {
         // 通过 sys_config 桩注入 enabled=false（面板停用口径）
         HermesConfigService cfg = new HermesConfigService(key -> "{\"enabled\":false}", om,
-                true, "Ubuntu", "/home/t/hermes", "m", "minimal", "memory",
-                3, 150, 1000L, true, "", "ai.agent.hermes", 0,
-                "http://lm:1234/v1/chat/completions", "stub/vision-1", false, false, "stub/vision-e4b",
-                "", 200);
+                props("m", 1000L));
         HermesAgentEngine eng = new HermesAgentEngine(cfg, om, (cmd, t) -> null);
         HermesAgentEngine.HermesInvocationException ex = assertThrows(
                 HermesAgentEngine.HermesInvocationException.class,

@@ -7,7 +7,7 @@
                 :page.sync="page" aria-label="报价单台账" empty-type="no-result"
                 empty-label="报价单" empty-hint="调整筛选条件，或新建第一条报价单"
                 empty-action-text="新建报价单" @empty-action="openCreate"
-                @page-change="load" @row-click="openLines">
+                @page-change="onPage" @row-click="openLines">
         <template slot="toolbar">
           <el-button v-permission="'opportunity:create'" size="small" type="primary" icon="el-icon-plus" @click="openCreate">新建报价单</el-button>
           <el-button size="small" icon="el-icon-data-line" @click="loadConversion">来源转化统计</el-button>
@@ -81,17 +81,19 @@
 import http from '@/api/request'
 import { showError } from '@/api/request'
 import { PtFilterBar, PtTable, PtStatusTag } from '@/components/pt'
+// 字典单一来源（B1）：报价单状态对照 QuotationService 状态机（DRAFT→SUBMITTED→WON/LOST）
+import { dictOptions } from '@/dicts/common'
+import { QUOTATION_STATUS } from '@/dicts/crm'
 
 export default {
   name: 'Quotations',
   components: { PtFilterBar, PtTable, PtStatusTag },
   data() {
     return {
+      // 筛选参数对齐后端 GET /api/v1/crm/quotations（page 仅支持 opportunityId/status）：
+      // 原"报价单号"keyword 筛选后端 page 不消费（假筛选，UID 第二批"不造假"裁决）——已删除
       filterFields: [
-        { prop: 'keyword', label: '报价单号' },
-        { prop: 'status', label: '状态', type: 'select', options: [
-          { value: 'DRAFT', label: '草稿' }, { value: 'SUBMITTED', label: '已提交' },
-          { value: 'WON', label: '已定标' }, { value: 'LOST', label: '未中标' }] }
+        { prop: 'status', label: '状态', type: 'select', options: dictOptions(QUOTATION_STATUS) }
       ],
       columns: [
         { prop: 'quotationNo', label: '报价单号', width: 180 },
@@ -103,8 +105,8 @@ export default {
         { prop: 'validUntil', label: '有效期至', width: 112 },
         { prop: 'createdAt', label: '创建时间', minWidth: 150 }
       ],
-      statusDict: 'DRAFT:草稿,SUBMITTED:已提交,WON:已定标,LOST:未中标',
-      query: { pageNum: 1, pageSize: 20, keyword: '', status: '' },
+      statusDict: QUOTATION_STATUS,
+      query: { pageNum: 1, pageSize: 20, status: '' },
       page: { pageNum: 1, pageSize: 20 },
       records: [], total: 0, loading: false,
       drawer: false, detail: null, lines: [],
@@ -119,21 +121,17 @@ export default {
       .then(body => { this.customers = (body.data && body.data.records) || [] }).catch(() => {})
   },
   methods: {
-    statusLabel(s) {
-      return { DRAFT: '草稿', SUBMITTED: '已提交', WON: '已定标', LOST: '未中标' }[s] || s
-    },
+    onPage(p) { this.query.pageNum = p.pageNum; this.query.pageSize = p.pageSize; this.load() },
     load() {
       this.loading = true
-      this.query.pageNum = this.page.pageNum
-      this.query.pageSize = this.page.pageSize
       http.get('/crm/quotations', { params: this.query }).then(body => {
         this.records = body.data.records || []
         this.total = body.data.total || 0
         // URL 即状态（UID-02 §五）：筛选与分页写入 query，刷新后重建
-        this.$router.replace({ query: { keyword: this.query.keyword || undefined, status: this.query.status || undefined, pageNum: this.page.pageNum > 1 ? this.page.pageNum : undefined } }).catch(() => {})
+        this.$router.replace({ query: { status: this.query.status || undefined, pageNum: this.query.pageNum > 1 ? this.query.pageNum : undefined } }).catch(() => {})
       }).catch(showError).finally(() => { this.loading = false })
     },
-    onSearch() { this.page.pageNum = 1; this.load() },
+    onSearch() { this.query.pageNum = 1; this.page.pageNum = 1; this.load() },
     openLines(row) {
       this.detail = row
       this.drawer = true

@@ -1,48 +1,39 @@
 <template>
   <div class="pl-page">
     <el-card shadow="never">
-      <div class="pl-toolbar">
-        <el-select v-model="query.bomForm" size="small" style="width: 110px" clearable placeholder="形态" @change="load">
-          <el-option value="A" label="A 标准" /><el-option value="B" label="B 参数化" /><el-option value="C" label="C 工程" />
-        </el-select>
-        <el-select v-model="query.bomView" size="small" style="width: 110px" clearable placeholder="视图" @change="load">
-          <el-option value="EBOM" label="EBOM 设计" /><el-option value="MBOM" label="MBOM 制造" /><el-option value="SBOM" label="SBOM 服务" />
-        </el-select>
-        <el-button size="small" type="primary" icon="el-icon-search" @click="load">查询</el-button>
-        <div class="spacer"></div>
-        <el-button v-permission="'bom:create'" size="small" type="primary" icon="el-icon-plus" @click="openCreate">新建 BOM</el-button>
-      </div>
-      <el-table :data="records" v-loading="loading" size="small">
-        <el-table-column prop="bomNo" label="BOM 编号" min-width="220" />
-        <el-table-column prop="bomForm" label="形态" width="90">
-          <template slot-scope="{ row }">
-            <el-tag size="mini" :type="row.bomForm === 'A' ? 'success' : row.bomForm === 'B' ? '' : 'warning'">
-              {{ { A: '标准', B: '参数化', C: '工程' }[row.bomForm] }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="bomView" label="视图" width="80" />
-        <el-table-column prop="productModel" label="型号" width="120" />
-        <el-table-column prop="version" label="版本" width="70" />
-        <el-table-column label="现行" width="70">
-          <template slot-scope="{ row }">
-            <el-tag v-if="row.isCurrent" size="mini" type="success">现行</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="status" label="状态" width="90" />
-        <el-table-column label="操作" min-width="300">
-          <template slot-scope="{ row }">
-            <el-button v-if="row.status === 'DRAFT'" size="mini" type="text" @click="addLine(row)">加行</el-button>
-            <el-button v-if="row.status === 'DRAFT'" size="mini" type="text" @click="validate(row)">13 条校验</el-button>
-            <el-button v-if="row.status === 'DRAFT'" size="mini" type="text" @click="release(row)">发布</el-button>
-            <el-button v-if="row.bomView === 'EBOM' && row.status === 'RELEASED'" size="mini" type="text" @click="convert(row)">转 SBOM</el-button>
-            <el-button v-if="row.bomView === 'EBOM' && row.status === 'RELEASED'" size="mini" type="text" @click="derive(row)">派生项目 BOM</el-button>
-            <el-button size="mini" type="text" @click="ecn(row)">ECN</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-      <el-pagination background layout="total, prev, pager, next" :total="total"
-                     :page-size="query.pageSize" :current-page.sync="query.pageNum" @current-change="load" />
+      <!-- ① PtFilterBar 筛选（筛选参数对齐后端 GET /api/v1/plm/bom：Controller page 实参为
+           form/view/productLine——原页面发送的 bomForm/bomView 参数名后端从不消费（筛选实际失效），
+           本次对齐修正；keyword/status 后端 page 不支持，按"不造假"裁决不加） -->
+      <pt-filter-bar :fields="filterFields" :model.sync="query" collapsed @search="onFilter" @reset="onFilter" />
+
+      <!-- ②③④ PtTable：toolbar slot 操作 / cell 插槽承载原模板 / 内置分页（page-change 回写 query 后 load） -->
+      <pt-table :columns="columns" :data="records" :loading="loading" :total="total"
+                :page.sync="page" @page-change="onPage"
+                aria-label="BOM 台账" empty-type="no-data" empty-label="BOM"
+                empty-action-text="新建 BOM" @empty-action="openCreate">
+        <template slot="toolbar">
+          <el-button v-permission="'bom:create'" size="small" type="primary" icon="el-icon-plus" @click="openCreate">新建 BOM</el-button>
+        </template>
+        <template slot="cell-bomForm" slot-scope="{ row }">
+          <el-tag size="mini" :type="row.bomForm === 'A' ? 'success' : row.bomForm === 'B' ? '' : 'warning'">
+            {{ dictLabel(BOM_FORM, row.bomForm) }}
+          </el-tag>
+        </template>
+        <template slot="cell-isCurrent" slot-scope="{ row }">
+          <el-tag v-if="row.isCurrent" size="mini" type="success">现行</el-tag>
+        </template>
+        <template slot="cell-status" slot-scope="{ row }">
+          <pt-status-tag :value="row.status" :dict="BOM_STATUS" />
+        </template>
+        <template slot="actions" slot-scope="{ row }">
+          <el-button v-if="row.status === 'DRAFT'" size="mini" type="text" @click="addLine(row)">加行</el-button>
+          <el-button v-if="row.status === 'DRAFT'" size="mini" type="text" @click="validate(row)">13 条校验</el-button>
+          <el-button v-if="row.status === 'DRAFT'" size="mini" type="text" @click="release(row)">发布</el-button>
+          <el-button v-if="row.bomView === 'EBOM' && row.status === 'RELEASED'" size="mini" type="text" @click="convert(row)">转 SBOM</el-button>
+          <el-button v-if="row.bomView === 'EBOM' && row.status === 'RELEASED'" size="mini" type="text" @click="derive(row)">派生项目 BOM</el-button>
+          <el-button size="mini" type="text" @click="ecn(row)">ECN</el-button>
+        </template>
+      </pt-table>
     </el-card>
 
     <el-dialog title="新建 BOM（FR-PLM-11）" :visible.sync="dialog" width="520px">
@@ -135,14 +126,37 @@
 
 <script>
 import http, { showError } from '@/api/request'
-import { VERIFY_LEVEL } from '@/dicts/common'
+import { PtFilterBar, PtTable, PtStatusTag } from '@/components/pt'
+// 字典单一来源（B1/第二批）：BOM 状态/形态/视图对照 BomService 状态机与 E-17/E-18；校验级别 R34 已核实
+import { VERIFY_LEVEL, dictLabel, dictOptions } from '@/dicts/common'
+import { BOM_STATUS, BOM_FORM, BOM_VIEW } from '@/dicts/plm'
 
 export default {
   name: 'BomsPage',
+  components: { PtFilterBar, PtTable, PtStatusTag },
   data() {
     return {
+      filterFields: [
+        { prop: 'form', label: '形态', type: 'select',
+          options: dictOptions(BOM_FORM).map(o => ({ value: o.value, label: o.value + ' ' + o.label })) },
+        { prop: 'view', label: '视图', type: 'select',
+          options: dictOptions(BOM_VIEW).map(o => ({ value: o.value, label: o.value + ' ' + o.label })) },
+        { prop: 'productLine', label: '产品线', type: 'select',
+          options: ['LADDER', 'CLIMBER', 'CLIMB', 'RAIL', 'CCTV', 'FIRE', 'COVER', 'OTHER'].map(v => ({ value: v, label: v })) }
+      ],
+      columns: [
+        { prop: 'bomNo', label: 'BOM 编号', minWidth: 220 },
+        { prop: 'bomForm', label: '形态', width: 90 },
+        { prop: 'bomView', label: '视图', width: 80 },
+        { prop: 'productModel', label: '型号', width: 120 },
+        { prop: 'version', label: '版本', width: 70 },
+        { prop: 'isCurrent', label: '现行', width: 70 },
+        { prop: 'status', label: '状态', width: 96 }
+      ],
+      BOM_STATUS, BOM_FORM, VERIFY_LEVEL,
       records: [], total: 0, loading: false,
-      query: { pageNum: 1, pageSize: 20, bomForm: '', bomView: '' },
+      query: { pageNum: 1, pageSize: 20, form: '', view: '', productLine: '' },
+      page: { pageNum: 1, pageSize: 20 },
       dialog: false, form: {},
       lineDialog: false, lines: [], lineForm: {}, lineTarget: null, issues: [], materials: [],
       ecoDialog: false, ecoForm: {}, impactConfirmed: false, ecoTarget: null,
@@ -155,6 +169,9 @@ export default {
     this.loadEcns()
   },
   methods: {
+    dictLabel,
+    onPage(p) { this.query.pageNum = p.pageNum; this.query.pageSize = p.pageSize; this.load() },
+    onFilter() { this.query.pageNum = 1; this.page.pageNum = 1; this.load() },
     viewsFor(form) {
       if (form === 'C') {
         return [{ value: 'EBOM', label: 'EBOM 工程物料清单' }, { value: 'SBOM', label: 'SBOM 设备档案' }]
@@ -198,6 +215,16 @@ export default {
       this.issues = []
       this.lineDialog = true
       http.get(`/plm/bom/${row.id}/lines`).then(body => { this.lines = body.data || [] }).catch(() => {})
+    },
+    /** 列表"13 条校验"入口（原按钮引用的 validate(row) 方法缺失，点击即抛错——本次按既有端点补齐实现） */
+    validate(row) {
+      this.lineTarget = row
+      this.issues = []
+      this.lineDialog = true
+      http.get(`/plm/bom/${row.id}/validate`).then(body => {
+        this.issues = body.data || []
+        if (this.issues.length === 0) this.$message.success('13 条校验全部通过')
+      }).catch(showError)
     },
     saveLine() {
       if (!this.lineForm.materialId || !this.lineForm.lineNo || !this.lineForm.unit) {

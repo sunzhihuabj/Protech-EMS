@@ -3,37 +3,33 @@
     <el-row :gutter="16">
       <el-col :span="16">
         <el-card shadow="never">
-          <div class="pl-toolbar">
-            <el-input v-model="query.keyword" placeholder="商机名称" size="small" style="width: 200px" clearable @keyup.enter.native="load" />
-            <el-select v-model="query.status" size="small" style="width: 120px" clearable placeholder="状态" @change="load">
-              <el-option value="TRACKING" label="跟踪中" />
-              <el-option value="WON" label="已成交" />
-              <el-option value="LOST" label="已关闭" />
-            </el-select>
-            <el-button size="small" type="primary" icon="el-icon-search" @click="load">查询</el-button>
-            <div class="spacer"></div>
-            <el-button v-permission="'opportunity:create'" size="small" type="primary" icon="el-icon-plus" @click="openCreate">商机登记</el-button>
-          </div>
-  <pt-table :columns="columns" :data="records" :loading="loading" :total="total"
-                :page.sync="page" aria-label="商机台账" empty-type="no-result"
+          <!-- ① PtFilterBar 筛选（筛选参数对齐后端 GET /api/v1/crm/opportunities：
+               keyword(oppName like)/status/intentionLevel 均为 Controller page 实参，不造假） -->
+          <pt-filter-bar :fields="filterFields" :model.sync="query" collapsed @search="onFilter" @reset="onFilter" />
+
+          <!-- ②③④ PtTable：toolbar slot 操作 / 内置分页（page-change 回写 query 后 load） -->
+          <pt-table :columns="columns" :data="records" :loading="loading" :total="total"
+                :page.sync="page" @page-change="onPage"
+                aria-label="商机台账" empty-type="no-result"
                 empty-label="商机" empty-action-text="新建商机" @empty-action="openCreate"
-                @page-change="load" @row-click="openDetail">
-          <template slot="cell-intentionLevel" slot-scope="{ value }">
-            <pt-status-tag :value="value" :dict="INTENTION_LEVEL" />
-          </template>
-          <template slot="cell-status" slot-scope="{ value }">
-            <pt-status-tag :value="value" :dict="statusDict" />
-          </template>
-          <template slot="actions" slot-scope="{ row }">
-            <el-button size="mini" type="text" @click.stop="openFollowup(row)">跟进</el-button>
-            <el-button v-if="row.status === 'TRACKING'" size="mini" type="text" class="opp-win"
-                       v-permission="'opportunity:convert'" @click.stop="convert(row)">赢单转合同</el-button>
-            <el-button v-if="row.status === 'TRACKING'" size="mini" type="text" @click.stop="lose(row)">丢单</el-button>
-            <el-button v-if="row.status === 'LOST'" size="mini" type="text" @click.stop="reopen(row)">重激活</el-button>
-          </template>
-        </pt-table>
-          <el-pagination background layout="total, prev, pager, next" :total="total"
-                         :page-size="query.pageSize" :current-page.sync="query.pageNum" @current-change="load" />
+                @row-click="openDetail">
+            <template slot="toolbar">
+              <el-button v-permission="'opportunity:create'" size="small" type="primary" icon="el-icon-plus" @click="openCreate">商机登记</el-button>
+            </template>
+            <template slot="cell-intentionLevel" slot-scope="{ value }">
+              <pt-status-tag :value="value" :dict="levelDict" />
+            </template>
+            <template slot="cell-status" slot-scope="{ value }">
+              <pt-status-tag :value="value" :dict="statusDict" />
+            </template>
+            <template slot="actions" slot-scope="{ row }">
+              <el-button size="mini" type="text" @click.stop="openFollowup(row)">跟进</el-button>
+              <el-button v-if="row.status === 'TRACKING'" size="mini" type="text" class="opp-win"
+                         v-permission="'opportunity:convert'" @click.stop="convert(row)">赢单转合同</el-button>
+              <el-button v-if="row.status === 'TRACKING'" size="mini" type="text" @click.stop="lose(row)">丢单</el-button>
+              <el-button v-if="row.status === 'LOST'" size="mini" type="text" @click.stop="reopen(row)">重激活</el-button>
+            </template>
+          </pt-table>
         </el-card>
       </el-col>
       <el-col :span="8">
@@ -71,7 +67,7 @@
         <el-form-item label="需求简述"><el-input v-model="form.summary" type="textarea" :rows="2" /></el-form-item>
         <el-form-item label="意向等级">
           <el-select v-model="form.intentionLevel" style="width: 100%">
-            <el-option value="H" label="H 高" /><el-option value="M" label="M 中" /><el-option value="L" label="L 低" />
+            <el-option v-for="o in levelOptions" :key="o.value" :value="o.value" :label="o.value + ' ' + o.label" />
           </el-select>
         </el-form-item>
         <el-form-item label="预计金额(元)"><el-input-number v-model="form.expectAmount" :min="0" style="width: 100%" /></el-form-item>
@@ -104,14 +100,21 @@
 
 <script>
 import http, { showError } from '@/api/request'
-import { INTENTION_LEVEL } from '@/dicts/common'
-import { PtTable, PtStatusTag } from '@/components/pt'
+import { PtFilterBar, PtTable, PtStatusTag } from '@/components/pt'
+// 字典单一来源（B1）：意向等级 H/M/L 来自 common，商机状态来自 crm（对照 OpportunityService 状态机）
+import { INTENTION_LEVEL, dictOptions } from '@/dicts/common'
+import { OPPORTUNITY_STATUS } from '@/dicts/crm'
 
 export default {
   name: 'OpportunitiesPage',
-  components: { PtTable, PtStatusTag },
+  components: { PtFilterBar, PtTable, PtStatusTag },
   data() {
     return {
+      filterFields: [
+        { prop: 'keyword', label: '商机名称' },
+        { prop: 'intentionLevel', label: '意向等级', type: 'select', options: dictOptions(INTENTION_LEVEL) },
+        { prop: 'status', label: '状态', type: 'select', options: dictOptions(OPPORTUNITY_STATUS) }
+      ],
       columns: [
         { prop: 'oppNo', label: '编号', width: 150 },
         { prop: 'oppName', label: '商机名称', minWidth: 200 },
@@ -120,11 +123,13 @@ export default {
         { prop: 'status', label: '状态', width: 96 },
         { prop: 'expectSignDate', label: '预计签约', width: 112 }
       ],
-      statusDict: 'TRACKING:跟踪中,WON:已成交,LOST:已关闭',
+      statusDict: OPPORTUNITY_STATUS,
+      levelDict: INTENTION_LEVEL,
+      levelOptions: dictOptions(INTENTION_LEVEL),
       page: { pageNum: 1, pageSize: 20 },
 
       records: [], total: 0, loading: false,
-      query: { pageNum: 1, pageSize: 20, keyword: '', status: '' },
+      query: { pageNum: 1, pageSize: 20, keyword: '', intentionLevel: '', status: '' },
       dialog: false, form: {},
       followDialog: false, followForm: {}, current: null, followups: [],
       funnel: null, customers: []
@@ -136,8 +141,14 @@ export default {
     this.loadCustomers()
   },
   methods: {
-    statusLabel(status) {
-      return { TRACKING: '跟踪中', WON: '已成交', LOST: '已关闭' }[status] || status
+    onPage(p) { this.query.pageNum = p.pageNum; this.query.pageSize = p.pageSize; this.load() },
+    onFilter() { this.query.pageNum = 1; this.page.pageNum = 1; this.load() },
+    /** 行点击下钻：加载该商机的跟进时间线到右侧面板（FR-CRM-03；修复原 openDetail 缺失的点击报错） */
+    openDetail(row) {
+      this.current = row
+      http.get(`/crm/opportunities/${row.id}/followups`).then(body => {
+        this.followups = body.data || []
+      }).catch(() => {})
     },
     load() {
       this.loading = true
