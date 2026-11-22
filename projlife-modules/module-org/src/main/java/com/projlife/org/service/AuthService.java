@@ -153,7 +153,17 @@ public class AuthService {
     public LoginResp refresh(String refreshToken) {
         Claims claims = jwtUtil.parse(refreshToken);
         // A-1：iat 不晚于所属用户撤销点即拒绝（登出/改密/重置密码后，被盗 refresh 不再可复活）
-        if (blacklist.isRevoked(claims) || blacklist.isUserRevoked(claims)) {
+        if (blacklist.isUserRevoked(claims)) {
+            throw BizException.of(ErrorCode.UNAUTHORIZED, "刷新令牌已失效");
+        }
+        // R32 P2（安全 A-3）：重用检测——已轮换过的 refresh 再次出现=重放攻击。
+        // 语义裁决（S31 rotation 契约实证）：重放只拒绝+告警，**不写撤销点**——
+        // rotation 下攻击者持旧令牌（已在 jti 黑名单=废），用户持新令牌；熔断会误杀
+        // 用户手中合法新会话（rotation 链上 iat 早于撤销点），边际收益为零。
+        if (blacklist.isRevoked(claims)) {
+            org.slf4j.LoggerFactory.getLogger(AuthService.class)
+                    .warn("refresh 重用检测触发（重放已被拒绝） uid={} jti={}",
+                            userIdOf(claims), claims.getId());
             throw BizException.of(ErrorCode.UNAUTHORIZED, "刷新令牌已失效");
         }
         if (!JwtUtil.TYPE_REFRESH.equals(claims.get("typ"))) {

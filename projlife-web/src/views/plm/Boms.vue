@@ -134,7 +134,7 @@
 </template>
 
 <script>
-import { showError } from '@/api/request'
+import http, { showError } from '@/api/request'
 import { VERIFY_LEVEL } from '@/dicts/common'
 
 export default {
@@ -163,13 +163,13 @@ export default {
     },
     load() {
       this.loading = true
-      this.$http.get('/plm/bom', { params: this.query }).then(body => {
+      http.get('/plm/bom', { params: this.query }).then(body => {
         this.records = (body.data && body.data.records) || []
         this.total = Number((body.data && body.data.total) || 0) || 0
       }).catch(showError).finally(() => { this.loading = false })
     },
     loadMaterials() {
-      this.$http.get('/mdm/materials', { params: { pageNum: 1, pageSize: 100 } }).then(body => {
+      http.get('/mdm/materials', { params: { pageNum: 1, pageSize: 100 } }).then(body => {
         this.materials = (body.data && body.data.records) || []
       }).catch(() => {})
     },
@@ -186,7 +186,7 @@ export default {
         this.$message.warning('C 类 MBOM 不适用（BR-PLM-07）')
         return
       }
-      this.$http.post('/plm/bom', this.form).then(() => {
+      http.post('/plm/bom', this.form).then(() => {
         this.$message.success('BOM 已创建')
         this.dialog = false
         this.load()
@@ -197,26 +197,26 @@ export default {
       this.lineForm = { qtyPerUnit: 1 }
       this.issues = []
       this.lineDialog = true
-      this.$http.get(`/plm/bom/${row.id}/lines`).then(body => { this.lines = body.data || [] }).catch(() => {})
+      http.get(`/plm/bom/${row.id}/lines`).then(body => { this.lines = body.data || [] }).catch(() => {})
     },
     saveLine() {
       if (!this.lineForm.materialId || !this.lineForm.lineNo || !this.lineForm.unit) {
         this.$message.warning('物料/层级/单位必填')
         return
       }
-      this.$http.post(`/plm/bom/${this.lineTarget.id}/lines`, this.lineForm).then(() => {
+      http.post(`/plm/bom/${this.lineTarget.id}/lines`, this.lineForm).then(() => {
         this.$message.success('已加行')
-        this.$http.get(`/plm/bom/${this.lineTarget.id}/lines`).then(body => { this.lines = body.data || [] })
+        http.get(`/plm/bom/${this.lineTarget.id}/lines`).then(body => { this.lines = body.data || [] })
       }).catch(showError)
     },
     removeLine(row) {
-      this.$http.delete(`/plm/bom/lines/${row.id}`).then(() => {
+      http.delete(`/plm/bom/lines/${row.id}`).then(() => {
         this.$message.success('已软删（BR-PLM-06）')
-        this.$http.get(`/plm/bom/${this.lineTarget.id}/lines`).then(body => { this.lines = body.data || [] })
+        http.get(`/plm/bom/${this.lineTarget.id}/lines`).then(body => { this.lines = body.data || [] })
       }).catch(showError)
     },
     runValidate() {
-      this.$http.get(`/plm/bom/${this.lineTarget.id}/validate`).then(body => {
+      http.get(`/plm/bom/${this.lineTarget.id}/validate`).then(body => {
         this.issues = body.data || []
         if (this.issues.length === 0) {
           this.$message.success('13 条校验全部通过')
@@ -224,21 +224,21 @@ export default {
       }).catch(showError)
     },
     doRelease() {
-      this.$http.post(`/plm/bom/${this.lineTarget.id}/release`).then(body => {
+      http.post(`/plm/bom/${this.lineTarget.id}/release`).then(body => {
         this.$message.success(`已发布（${body.data.bomNo}），警告 ${body.data.warnings} 条`)
         this.lineDialog = false
         this.load()
       }).catch(showError)
     },
     convert(row) {
-      this.$http.post(`/plm/bom/${row.id}/convert?targetView=SBOM`).then(body => {
+      http.post(`/plm/bom/${row.id}/convert?targetView=SBOM`).then(body => {
         this.$message.success('已生成 SBOM（受控件口径，A-17）')
         this.load()
       }).catch(showError)
     },
     derive(row) {
       this.$prompt('输入项目档案 id（从主数据页复制）', '派生项目 BOM', { inputPattern: /^\d+$/ })
-        .then(({ value }) => this.$http.post(`/plm/bom/${row.id}/derive?mdProjectId=${value}`))
+        .then(({ value }) => http.post(`/plm/bom/${row.id}/derive?mdProjectId=${value}`))
         .then(() => {
           this.$message.success('已派生（差异 0 处，只允许改量/删行/加项目专用行）')
           this.load()
@@ -255,7 +255,7 @@ export default {
         this.$message.warning('变更类型与原因必填')
         return
       }
-      this.$http.post(`/plm/bom/${this.ecoTarget.id}/ecn`,
+      http.post(`/plm/bom/${this.ecoTarget.id}/ecn`,
         { ...this.ecoForm, impactConfirmed: this.impactConfirmed ? 1 : 0 }).then(body => {
         this.$message.success(`ECN 已提交（${body.data.changeNo || '编号见列表'}）`)
         this.ecoDialog = false
@@ -264,7 +264,7 @@ export default {
     },
     loadEcns() {
       this.ecnsLoading = true
-      this.$http.get('/plm/ecn', { params: { status: this.ecnStatus || undefined } }).then(body => {
+      http.get('/plm/ecn', { params: { status: this.ecnStatus || undefined } }).then(body => {
         this.ecns = body.data || []
       }).catch(showError).finally(() => { this.ecnsLoading = false })
     },
@@ -273,7 +273,7 @@ export default {
       this.$confirm(`确认${action} ${row.changeNo}？` + (approved ? '将生成新版本并置为现行，旧版转 OBSOLETE。' : ''), 'ECN 审批', {
         confirmButtonText: action, cancelButtonText: '取消', type: approved ? 'warning' : 'info'
       }).then(() => {
-        this.$http.post(`/plm/ecn/${row.id}/publish`, { approved }).then(body => {
+        http.post(`/plm/ecn/${row.id}/publish`, { approved }).then(body => {
           this.$message.success(approved ? `已发布新版本 ${body.data.newVersion}（新 BOM #${body.data.newBomId}）` : '已驳回')
           this.loadEcns()
           this.load()

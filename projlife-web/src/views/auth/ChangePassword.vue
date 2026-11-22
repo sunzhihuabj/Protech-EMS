@@ -29,7 +29,7 @@
 </template>
 
 <script>
-import { showError } from '@/api/request'
+import http, { showError } from '@/api/request'
 
 export default {
   name: 'ChangePassword',
@@ -76,7 +76,7 @@ export default {
       this.$refs.form.validate(valid => {
         if (!valid) return
         this.loading = true
-        this.$http.put('/auth/me/password', {
+        http.put('/auth/me/password', {
           oldPassword: this.form.oldPassword,
           newPassword: this.form.newPassword
         }).then(() => {

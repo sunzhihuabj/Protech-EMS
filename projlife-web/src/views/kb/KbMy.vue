@@ -22,7 +22,7 @@
 </template>
 
 <script>
-import { showError } from '@/api/request'
+import http, { showError } from '@/api/request'
 import { KB_CARD_STATUS } from '@/dicts/common'
 
 /**
@@ -41,7 +41,7 @@ export default {
   methods: {
     load() {
       this.loading = true
-      this.$http.get('/kb/boards').then(body => { this.boards = body.data || [] })
+      http.get('/kb/boards').then(body => { this.boards = body.data || [] })
         .catch(showError).finally(() => { this.loading = false })
     },
     go(b) {

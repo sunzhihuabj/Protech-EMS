@@ -1,0 +1,92 @@
+/* 全部取色走主题令牌（UID-01：禁自创 hex），暗色主题自动成立 */
+.wb { padding-bottom: 24px; }
+
+/* --- 问候区 --- */
+.wb-hero { display: flex; align-items: flex-end; justify-content: space-between; padding: 4px 4px 16px; }
+.wb-hello { margin: 0 0 6px; font-size: 20px; font-weight: 600; color: var(--ink); letter-spacing: .5px; }
+.wb-sub { margin: 0; font-size: 13px; color: var(--ink-3); display: flex; align-items: center; gap: 8px; }
+.wb-scope-tag { margin-right: 2px; }
+
+/* --- 指标卡：状态色左条 + 数值层级 + 环比 --- */
+.wb-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.wb-stat {
+  position: relative; background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--r-3); padding: 14px 16px 12px 18px; overflow: hidden;
+  transition: box-shadow 180ms ease, transform 180ms ease;
+}
+.wb-stat::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  background: var(--line-2);
+}
+.wb-stat.is-green::before { background: var(--ok); }
+.wb-stat.is-yellow::before { background: var(--warn); }
+.wb-stat.is-red::before { background: var(--danger); }
+.wb-stat:hover { box-shadow: var(--elev-2); transform: translateY(-1px); }
+.wb-stat-label { font-size: 12px; color: var(--ink-3); }
+.wb-stat-value { font-size: 26px; font-weight: 600; color: var(--ink); margin: 6px 0 4px; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.wb-stat-target { font-size: 12px; color: var(--ink-4); font-weight: 400; }
+.wb-stat-trend { font-size: 12px; font-weight: 600; margin-left: 8px; }
+.wb-stat-trend.up { color: var(--down-ink); }
+.wb-stat-trend.down { color: var(--up-ink); }
+.wb-stat-foot { font-family: var(--mono); font-size: 11px; color: var(--ink-4); }
+.wb-stat--empty { display: flex; flex-direction: column; justify-content: center; }
+.wb-stat-empty-text { font-size: 13px; color: var(--ink-4); margin-top: 6px; }
+
+/* --- SPRINT-UI-2：12 期 sparkline（卡片右下角淡入，不抢数值主体） --- */
+.wb-spark {
+  position: absolute; right: 12px; bottom: 10px; width: 88px; height: 26px;
+  opacity: .75; pointer-events: none;
+}
+.wb-spark-line {
+  fill: none; stroke: var(--pri-400, var(--ink-3)); stroke-width: 1.6;
+  stroke-linecap: round; stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.wb-spark-dot { fill: var(--pri-500, var(--ink-2)); }
+
+/* --- 卡片头三段式：标题 / 副题 / 操作 --- */
+.wb-card { border-color: var(--line); }
+.wb-card-head { display: flex; align-items: baseline; gap: 8px; }
+.wb-card-title { font-weight: 600; color: var(--ink); }
+.wb-card-sub { font-size: 12px; color: var(--ink-4); flex: 1; }
+.wb-card-op { padding: 0; }
+
+.wb-row { margin-top: 2px; }
+
+/* --- 红灯卡 --- */
+.wb-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+.wb-dot--red { background: var(--danger); box-shadow: 0 0 0 3px var(--danger-bg); }
+.wb-overdue { color: var(--danger-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* --- 通知 --- */
+.wb-empty { color: var(--ink-4); font-size: 13px; padding: 24px 0; text-align: center; }
+.wb-notif { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px dashed var(--line); font-size: 13px; color: var(--ink-2); }
+.wb-notif:last-of-type { border-bottom: none; }
+.wb-notif-ico { color: var(--ink-4); flex-shrink: 0; }
+.wb-notif.is-unread .wb-notif-title { color: var(--ink); font-weight: 600; }
+.wb-notif-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-notif-time { font-size: 12px; color: var(--ink-4); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.wb-notif-loading { min-height: 0; }
+
+/* --- 快捷入口：图标磁贴 --- */
+.wb-quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.wb-quick-item {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 12px 4px 10px; border: 1px solid var(--line); border-radius: var(--r-3);
+  background: var(--surface); cursor: pointer; font-size: 12px; color: var(--ink-2);
+  font-family: inherit; transition: box-shadow 180ms ease, border-color 180ms ease, transform 180ms ease, color 180ms ease;
+}
+.wb-quick-item i { font-size: 20px; color: var(--pri-500); }
+.wb-quick-item:hover {
+  border-color: var(--pri-300); box-shadow: var(--elev-1);
+  transform: translateY(-1px); color: var(--pri-text);
+}
+
+.wb-notif-skel { height: 28px; margin: 6px 0; border-radius: 4px;
+  background: linear-gradient(90deg, var(--surface-2, #eef1f6) 25%, var(--surface-3, #f8fafc) 50%, var(--surface-2, #eef1f6) 75%);
+  background-size: 200% 100%; animation: wb-shimmer 1.4s infinite; }
+@keyframes wb-shimmer { 0% { background-position: 200% 0 } 100% { background-position: -200% 0 } }
+/* R29-UI：动效可达性（WCAG 2.3.3）——shimmer 与 PtTable/PtEmpty 同口径豁免 */
+@media (prefers-reduced-motion: reduce) {
+  .wb-notif-skel { animation: none; }
+}

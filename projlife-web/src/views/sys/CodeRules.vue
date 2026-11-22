@@ -19,7 +19,7 @@
 </template>
 <script>
 import { PtTable } from '@/components/pt'
-import { showError } from '@/api/request'
+import http, { showError } from '@/api/request'
 
 /** preview 端点支持的真实取号类型（后端 CodeController.preview 的 8 类演示口径） */
 const PREVIEWABLE = ['CONTRACT', 'PROJECT_ARCHIVE', 'OPPORTUNITY', 'PURCHASE_ORDER', 'DISPATCH', 'ECN', 'CUSTOMER', 'SUPPLIER']
@@ -45,11 +45,11 @@ export default {
     load() {
       this.loading = true
       // SPRINT-UID-R15：修复死链——原 GET /org/codes 后端不存在（404），改调规则目录端点
-      this.$http.get('/system/codes/rules').then(body => { this.records = body.data || [] })
+      http.get('/system/codes/rules').then(body => { this.records = body.data || [] })
         .catch(showError).finally(() => { this.loading = false })
     },
     preview(type) {
-      this.$http.get('/system/codes/preview', { params: { type } }).then(body => {
+      http.get('/system/codes/preview', { params: { type } }).then(body => {
         const d = body.data || {}
         this.$alert(`<div style="line-height:1.9">
             <div><b>作用域键：</b><span style="font-family:var(--mono,monospace)">${d.scopeKey || '—'}</span></div>

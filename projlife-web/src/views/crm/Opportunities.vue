@@ -103,7 +103,7 @@
 </template>
 
 <script>
-import { showError } from '@/api/request'
+import http, { showError } from '@/api/request'
 import { INTENTION_LEVEL } from '@/dicts/common'
 import { PtTable, PtStatusTag } from '@/components/pt'
 
@@ -141,16 +141,16 @@ export default {
     },
     load() {
       this.loading = true
-      this.$http.get('/crm/opportunities', { params: this.query }).then(body => {
+      http.get('/crm/opportunities', { params: this.query }).then(body => {
         this.records = (body.data && body.data.records) || []
         this.total = (body.data && body.data.total) || 0
       }).catch(showError).finally(() => { this.loading = false })
     },
     loadFunnel() {
-      this.$http.get('/crm/funnel').then(body => { this.funnel = body.data }).catch(() => {})
+      http.get('/crm/funnel').then(body => { this.funnel = body.data }).catch(() => {})
     },
     loadCustomers() {
-      this.$http.get('/mdm/customers', { params: { pageNum: 1, pageSize: 100 } }).then(body => {
+      http.get('/mdm/customers', { params: { pageNum: 1, pageSize: 100 } }).then(body => {
         this.customers = (body.data && body.data.records) || []
       }).catch(() => {})
     },
@@ -163,7 +163,7 @@ export default {
         this.$message.warning('商机名称与客户主体必填')
         return
       }
-      this.$http.post('/crm/opportunities', this.form).then(() => {
+      http.post('/crm/opportunities', this.form).then(() => {
         this.$message.success('已登记（编号自动生成，状态跟踪中）')
         this.dialog = false
         this.load()
@@ -174,7 +174,7 @@ export default {
       this.current = row
       this.followForm = { followType: '电话' }
       this.followDialog = true
-      this.$http.get(`/crm/opportunities/${row.id}/followups`).then(body => {
+      http.get(`/crm/opportunities/${row.id}/followups`).then(body => {
         this.followups = body.data || []
       }).catch(() => {})
     },
@@ -183,16 +183,16 @@ export default {
         this.$message.warning('跟进内容必填')
         return
       }
-      this.$http.post(`/crm/opportunities/${this.current.id}/followups`, this.followForm).then(() => {
+      http.post(`/crm/opportunities/${this.current.id}/followups`, this.followForm).then(() => {
         this.$message.success('已记录')
-        this.$http.get(`/crm/opportunities/${this.current.id}/followups`).then(body => { this.followups = body.data || [] })
+        http.get(`/crm/opportunities/${this.current.id}/followups`).then(body => { this.followups = body.data || [] })
       }).catch(showError)
     },
     lose(row) {
       this.$prompt('丢单原因（价格过高/竞对优势/预算取消/其他+说明）', `丢单：${row.oppName}`, {
         inputPattern: /^.{4,}$/, inputErrorMessage: '原因至少 4 个字'
       }).then(({ value }) => {
-        return this.$http.post(`/crm/opportunities/${row.id}/lose`, { lostReason: value })
+        return http.post(`/crm/opportunities/${row.id}/lose`, { lostReason: value })
       }).then(() => {
         this.$message.success('已关闭（商机不物理删除，BR-CRM-01）')
         this.load()
@@ -205,7 +205,7 @@ export default {
         inputPattern: /^\d+$/, inputErrorMessage: '请输入合同 ID（纯数字）',
         confirmButtonText: '确认赢单', cancelButtonText: '取消'
       }).then(({ value }) => {
-        return this.$http.post(`/crm/opportunities/${row.id}/convert`, { contractId: Number(value) })
+        return http.post(`/crm/opportunities/${row.id}/convert`, { contractId: Number(value) })
       }).then(() => {
         this.$message.success('已赢单并关联合同（漏斗转入合同阶段）')
         this.load()
@@ -213,7 +213,7 @@ export default {
       }).catch(e => { if (e !== 'cancel') showError(e) })
     },
     reopen(row) {
-      this.$http.post(`/crm/opportunities/${row.id}/reopen`).then(() => {
+      http.post(`/crm/opportunities/${row.id}/reopen`).then(() => {
         this.$message.success('已重新激活为跟踪中')
         this.load()
         this.loadFunnel()

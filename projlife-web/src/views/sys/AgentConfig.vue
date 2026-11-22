@@ -35,6 +35,15 @@
             <el-switch v-model="form.allowHands" active-text="允许（对话页'动手'档才可用）" inactive-text="禁止" />
             <div style="font-size:12px;color:var(--ink-2)">开启后 AI 对话'动手'档可执行文件/终端操作（有审计与限额），默认禁止</div>
           </el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="动手白名单">
+            <el-input v-model.trim="form.handsOperators" maxlength="500"
+                      placeholder="逗号分隔用户编码，留空=全部拒绝动手档" />
+            <div style="font-size:12px;color:var(--ink-2)">仅白名单内用户可使用'动手'档（≤500 字符）</div>
+          </el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="日配额">
+            <el-input-number v-model="form.dailyCallLimit" :min="0" :max="10000" style="width:100%" />
+            <div style="font-size:12px;color:var(--ink-2)">'动手'档单日调用上限，0=不限（0-10000）</div>
+          </el-form-item></el-col>
           <el-col :span="24"><el-form-item label="hermes 路径">
             <el-input v-model.trim="form.hermesBinary" placeholder="/home/.../venv/bin/hermes" />
           </el-form-item></el-col>
@@ -76,7 +85,7 @@
 <script>
 import { PtFormSection, PtStatusTag } from '@/components/pt'
 import { REASONING } from '@/dicts/common'
-import { showError } from '@/api/request'
+import http, { showError } from '@/api/request'
 
 export default {
   name: 'SysAgentConfig',
@@ -86,6 +95,7 @@ export default {
       form: {
         model: 'z-ai/glm-5.3-flash', reasoning: 'minimal', toolsets: 'memory',
         maxTurns: 3, timeoutMs: 180000, allowHands: false, crossCheck: false, crossModel: 'google/gemma-4-e4b',
+        handsOperators: '', dailyCallLimit: 200,
         outputRules: '', wslDistro: 'Ubuntu',
         hermesBinary: '/home/sunzhihua/.hermes-web-ui/desktop-runtime/hermes/0.22.5/linux-x64/python/venv/bin/hermes'
       },
@@ -104,11 +114,11 @@ export default {
   mounted() { this.load() },
   methods: {
     load() {
-      this.$http.get('/ai/agent/config').then(body => { this.form = body.data }).catch(showError)
+      http.get('/ai/agent/config').then(body => { this.form = body.data }).catch(showError)
     },
     save() {
       this.saving = true
-      this.$http.put('/ai/agent/config', this.form).then(body => {
+      http.put('/ai/agent/config', this.form).then(body => {
         this.form = body.data
         this.$message.success('配置已保存，30s 内热生效')
       }).catch(showError).finally(() => { this.saving = false })
@@ -116,7 +126,7 @@ export default {
     runTest() {
       this.testing = true
       this.testResult = null
-      this.$http.post('/ai/agent/test', {}).then(body => {
+      http.post('/ai/agent/test', {}).then(body => {
         this.testResult = body.data
         if (body.data.status === 'SUCCESS') {
           this.$message.success(`链路正常（${body.data.wallMs}ms）`)

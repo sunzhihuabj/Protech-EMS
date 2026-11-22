@@ -124,7 +124,7 @@ export default {
   methods: {
     async aiExplain() {
       this.aiExplaining = true
-      this.$http.post('/ai/explain-report', {
+      http.post('/ai/explain-report', {
         report: { byType: this.summary.byType, total: this.summary.total },
         overrun: this.overrun || null
       }).then(body => {

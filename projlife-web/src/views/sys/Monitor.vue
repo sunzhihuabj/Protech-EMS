@@ -155,7 +155,7 @@
 </template>
 
 <script>
-import { showError } from '@/api/request'
+import http, { showError } from '@/api/request'
 import { PtStatusTag } from '@/components/pt'
 // B1：运维健康字典单一来源（布尔量→状态值，消除 effect="dark" 满屏实心 tag）
 import { OPS_SWITCH, OPS_HEALTH, OPS_CONFIG } from '@/dicts/common'
@@ -184,44 +184,44 @@ export default {
       try { return JSON.stringify(v, null, 2) } catch (e) { return String(v) }
     },
     dtHealth() {
-      this.$http.get('/integ/ops/dingtalk/health').then(b => { this.dt = b.data || {} }).catch(showError)
+      http.get('/integ/ops/dingtalk/health').then(b => { this.dt = b.data || {} }).catch(showError)
     },
     dtTestNotify() { this.dtTest = { channel: 'AUTO', title: 'Protech 钉钉通道测试', content: '这是一条来自业务总台的测试通知。', receiverId: '', dingUserId: '' }; this.dtTestDialog = true },
     doDtTest() {
       const body = { channel: this.dtTest.channel, title: this.dtTest.title, content: this.dtTest.content }
       if (this.dtTest.channel === 'AUTO' && this.dtTest.receiverId) body.receiverId = Number(this.dtTest.receiverId)
       if (this.dtTest.channel === 'WORK' && this.dtTest.dingUserId) body.dingUserId = this.dtTest.dingUserId
-      this.$http.post('/integ/ops/dingtalk/test-notify', body).then(b => {
+      http.post('/integ/ops/dingtalk/test-notify', body).then(b => {
         this.$message.success('发送结果: ' + (JSON.stringify(b.data) || 'ok'))
         this.dtTestDialog = false
       }).catch(showError)
     },
     dtRefresh() {
-      this.$http.post('/integ/ops/dingtalk/refresh-token').then(b => {
+      http.post('/integ/ops/dingtalk/refresh-token').then(b => {
         const d = b.data || {}
         if (d.refreshed) { this.$message.success('Token 已刷新'); this.dtHealth() }
         else this.$message.error('刷新失败: ' + (d.reason || '未知'))
       }).catch(showError)
     },
     shbHealth() {
-      this.$http.get('/integ/ops/shb/health').then(b => { this.shb = b.data || {} }).catch(showError)
+      http.get('/integ/ops/shb/health').then(b => { this.shb = b.data || {} }).catch(showError)
     },
     shbSync() {
       this.$confirm('手动增量对账将调用 SHB 事件接口并逐条落同步日志（maxPages=10），是否继续？', 'SHB 同步').then(() => {
-        this.$http.post('/integ/ops/shb/sync-events', { hours: 24, pageSize: 50, maxPages: 10 }).then(b => {
+        http.post('/integ/ops/shb/sync-events', { hours: 24, pageSize: 50, maxPages: 10 }).then(b => {
           this.shbSyncResult = b.data || {}
           this.$message.success(`拉取 ${this.shbSyncResult.total || 0} 条事件`)
         }).catch(showError)
       }).catch(() => {})
     },
     tplusHealth() {
-      this.$http.get('/integ/ops/tplus/health').then(b => { this.tplus = b.data || {} }).catch(showError)
+      http.get('/integ/ops/tplus/health').then(b => { this.tplus = b.data || {} }).catch(showError)
     },
     tplusQuery() { this.tq = { service: 'Inventory', method: 'Query', args: '{"code":""}' }; this.tplusQueryDialog = true },
     doTplusQuery() {
       let args = {}
       try { args = JSON.parse(this.tq.args || '{}') } catch (e) { this.$message.warning('Args 不是合法 JSON'); return }
-      this.$http.post('/integ/ops/tplus/query', { service: this.tq.service, method: this.tq.method, args }).then(b => {
+      http.post('/integ/ops/tplus/query', { service: this.tq.service, method: this.tq.method, args }).then(b => {
         this.tplusQueryResult = b.data
         this.$message.success('查询完成')
       }).catch(showError)

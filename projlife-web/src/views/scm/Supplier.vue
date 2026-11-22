@@ -96,7 +96,7 @@
 </template>
 <script>
 import { PtStatusTag } from '@/components/pt'
-import { showError } from '@/api/request'
+import http, { showError } from '@/api/request'
 
 /** 与后端 ScmService.STAGES 一致（REJECTED 为拒绝终态） */
 const STAGES = [
@@ -131,7 +131,7 @@ export default {
       const params = { pageNum: this.page.pageNum, pageSize: this.page.pageSize }
       if (this.query.keyword) params.keyword = this.query.keyword
       if (this.query.status) params.status = this.query.status
-      this.$http.get('/scm/suppliers', { params }).then(body => {
+      http.get('/scm/suppliers', { params }).then(body => {
         const pageData = body.data || {}
         this.suppliers = pageData.records || []
         this.total = pageData.total || 0
@@ -139,7 +139,7 @@ export default {
     },
     register() {
       if (!this.registerForm.supplierId) { this.$message.warning('供应商ID必填'); return }
-      this.$http.post(`/scm/suppliers/${this.registerForm.supplierId}/register`).then(() => {
+      http.post(`/scm/suppliers/${this.registerForm.supplierId}/register`).then(() => {
         this.$message.success('准入档案已注册（REGISTERED，可开始推进）')
         this.registerDialog = false
         this.load()
@@ -151,7 +151,7 @@ export default {
     },
     viewOnboarding(row) {
       this.onboardingDrawer = true
-      this.$http.get(`/scm/suppliers/${row.id}/onboarding`).then(body => {
+      http.get(`/scm/suppliers/${row.id}/onboarding`).then(body => {
         this.onboarding = body.data
         this.stageIndex = this.onboarding ? (STAGE_MAP[this.onboarding.currentStage] ? STAGE_MAP[this.onboarding.currentStage].step : 0) : 0
       }).catch(() => { this.onboarding = null; this.stageIndex = 0 })
@@ -162,7 +162,7 @@ export default {
       this.advDialog = true
     },
     doAdvance() {
-      this.$http.post(`/scm/suppliers/${this.advTarget.supplierId}/advance`, this.advForm).then(body => {
+      http.post(`/scm/suppliers/${this.advTarget.supplierId}/advance`, this.advForm).then(body => {
         const next = body.data && body.data.currentStage
         this.$message.success(next === 'REJECTED' ? '已标记不通过（REJECTED 终态）' : '推进至：' + this.stageLabel(next))
         this.advDialog = false

@@ -15,11 +15,10 @@ import router from '@/router'
 import store from '@/store'
 import permission from '@/directive/permission'
 import ProtechTheme from '@/theme'
-import http, { showError } from '@/api/request'
+import { showError } from '@/api/request'
 
 Vue.use(ElementUI, { size: 'small' })
-// 全局挂载：组件内 this.$http / this.$showError
-Vue.prototype.$http = http
+// 全局挂载：组件内 this.$showError（http 统一显式 import @/api/request，不再挂 $http）
 Vue.prototype.$showError = showError
 Vue.directive('permission', permission)
 Vue.config.productionTip = false

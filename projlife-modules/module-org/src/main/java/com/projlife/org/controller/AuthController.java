@@ -37,7 +37,12 @@ public class AuthController {
     public ApiResponse<LoginResp> login(@Valid @RequestBody LoginReq req,
                                         @RequestHeader(value = "X-Forwarded-For", required = false) String forwarded,
                                         javax.servlet.http.HttpServletRequest request) {
-        String ip = forwarded == null ? request.getRemoteAddr() : forwarded.split(",")[0].trim();
+        // R32 P2（安全 A-4）：X-Forwarded-For 客户端可伪造——登录审计 IP 取真实 TCP 对端（remoteAddr），
+        // XFF 仅在有值时以备注形式追加（取证信息不丢失、不可被伪造覆盖）
+        String ip = request.getRemoteAddr();
+        if (forwarded != null && !forwarded.isEmpty()) {
+            ip = ip + " (XFF: " + forwarded.split(",")[0].trim() + ")";
+        }
         return ApiResponse.ok(authService.login(req, ip));
     }
 

@@ -218,7 +218,7 @@
 
 <script>
 import { PtFormSection, PtStatusTag } from '@/components/pt'
-import { showError } from '@/api/request'
+import http, { showError } from '@/api/request'
 
 const PX_PER_DAY = 14
 
@@ -279,24 +279,24 @@ export default {
   mounted() { this.load() },
   methods: {
     load() {
-      this.$http.get(`/project/${this.id}`).then(b => { this.project = b.data || {} }).catch(showError)
-      this.$http.get(`/project/${this.id}/tasks`).then(b => {
+      http.get(`/project/${this.id}`).then(b => { this.project = b.data || {} }).catch(showError)
+      http.get(`/project/${this.id}/tasks`).then(b => {
         this.tasks = b.data || []
         // 任务加载完后逐个拉门控状态（Promise.all 并发；失败吞掉）
         Promise.all(this.gateTasks.map(t =>
-          this.$http.get(`/project/${this.id}/gate/${t.id}`).then(g => ({ id: t.id, ...(g.data || {}) })).catch(() => ({ id: t.id }))
+          http.get(`/project/${this.id}/gate/${t.id}`).then(g => ({ id: t.id, ...(g.data || {}) })).catch(() => ({ id: t.id }))
         )).then(results => {
           const m = {}
           results.forEach(r => { m[r.id] = r })
           this.gateMap = m
         })
       }).catch(showError)
-      this.$http.get(`/project/${this.id}/critical-path`).then(b => {
+      http.get(`/project/${this.id}/critical-path`).then(b => {
         this.cpm = b.data || {}
       }).catch(() => { this.cpm = {} }) // 无任务/环时 CPM 422，甘特仍可看
       // SPRINT-UID-R16：成员 + ECO
-      this.$http.get(`/project/${this.id}/members`).then(b => { this.members = b.data || [] }).catch(() => {})
-      this.$http.get(`/project/${this.id}/ecos`).then(b => { this.ecos = b.data || [] }).catch(() => {})
+      http.get(`/project/${this.id}/members`).then(b => { this.members = b.data || [] }).catch(() => {})
+      http.get(`/project/${this.id}/ecos`).then(b => { this.ecos = b.data || [] }).catch(() => {})
     },
     onDragStart(e, row) {
       if (!this.canAdjust) return
@@ -314,7 +314,7 @@ export default {
       if (!deltaDays) return
       const newEnd = new Date(new Date(task.planEnd).getTime() + deltaDays * 86400000)
         .toISOString().slice(0, 10)
-      this.$http.post(`/project/tasks/${id}/adjust-date`, { planEnd: newEnd }).then(() => {
+      http.post(`/project/tasks/${id}/adjust-date`, { planEnd: newEnd }).then(() => {
         this.$message.success(`完成日调整为 ${newEnd}，CPM 已重算`)
         this.load()
       }).catch(err => {
@@ -334,7 +334,7 @@ export default {
     doAddMember() {
       const userId = Number(this.addMemberForm.userId)
       if (!userId || userId <= 0) { this.$message.warning('请输入合法用户ID'); return }
-      this.$http.post(`/project/${this.id}/members`, { userId, roleCode: this.addMemberForm.roleCode }).then(() => {
+      http.post(`/project/${this.id}/members`, { userId, roleCode: this.addMemberForm.roleCode }).then(() => {
         this.$message.success('成员已添加')
         this.addMemberDialog = false
         this.load()
@@ -342,7 +342,7 @@ export default {
     },
     removeMember(row) {
       this.$confirm(`确定将成员 ${row.userId} 移出本项目？`, '移除成员').then(() => {
-        this.$http.post(`/project/${this.id}/members/${row.userId}/remove`).then(() => {
+        http.post(`/project/${this.id}/members/${row.userId}/remove`).then(() => {
           this.$message.success('已移除')
           this.load()
         }).catch(showError)
@@ -355,7 +355,7 @@ export default {
     showEcoImpact(row) {
       this.ecoImpactTarget = row
       this.ecoImpactDialog = true
-      this.$http.get(`/project/ecos/${row.id}/affected-tasks`, { params: { projectId: this.id } })
+      http.get(`/project/ecos/${row.id}/affected-tasks`, { params: { projectId: this.id } })
         .then(b => { this.ecoImpactTasks = b.data || [] })
         .catch(() => { this.ecoImpactTasks = [] })
     },
@@ -368,7 +368,7 @@ export default {
         this.$message.warning('任务不能依赖自身')
         return
       }
-      this.$http.post(`/project/tasks/${this.depForm.taskId}/dependencies`, this.depForm).then(() => {
+      http.post(`/project/tasks/${this.depForm.taskId}/dependencies`, this.depForm).then(() => {
         this.$message.success('依赖已建立，CPM 将重算')
         this.depForm = { taskId: null, preTaskId: null, depType: 'FS', lagDays: 0 }
         this.load()
@@ -391,7 +391,7 @@ export default {
         type: info.gateOpen ? 'warning' : 'info'
       }).then(() => {
         if (!info.gateOpen) return
-        this.$http.post(`/project/gate/${row.id}/pass`).then(() => {
+        http.post(`/project/gate/${row.id}/pass`).then(() => {
           this.$message.success('门控已通过，下一阶段可开工')
           this.load()
         }).catch(showError)

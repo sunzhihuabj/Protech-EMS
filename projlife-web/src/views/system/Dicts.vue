@@ -87,6 +87,8 @@
 </template>
 
 <script>
+import http from '@/api/request'
+
 export default {
   name: 'DictsPage',
   data() {
@@ -109,14 +111,14 @@ export default {
   methods: {
     loadTypes() {
       this.loading = true
-      this.$http.get('/system/dicts').then(body => { this.types = body.data || [] })
+      http.get('/system/dicts').then(body => { this.types = body.data || [] })
         .catch(e => this.$showError(e)).finally(() => { this.loading = false })
     },
     selectType(row) {
       this.currentType = row
       if (row) {
         this.itemsLoading = true
-        this.$http.get('/system/dicts/items', { params: { typeId: row.id } }).then(body => {
+        http.get('/system/dicts/items', { params: { typeId: row.id } }).then(body => {
           this.items = body.data || []
         }).catch(e => this.$showError(e)).finally(() => { this.itemsLoading = false })
       } else {
@@ -135,8 +137,8 @@ export default {
     },
     saveType() {
       const req = this.typeDialogIsEdit
-        ? this.$http.put(`/system/dicts/types/${this.typeForm.id}`, this.typeForm)
-        : this.$http.post('/system/dicts/types', this.typeForm)
+        ? http.put(`/system/dicts/types/${this.typeForm.id}`, this.typeForm)
+        : http.post('/system/dicts/types', this.typeForm)
       req.then(() => {
         this.$message.success('已保存')
         this.typeDialog = false
@@ -145,7 +147,7 @@ export default {
     },
     removeType(row) {
       this.$confirm(`确认删除字典「${row.typeName}」？系统内置枚举将被拒绝（422）`, '删除确认', { type: 'warning' })
-        .then(() => this.$http.delete(`/system/dicts/types/${row.id}`))
+        .then(() => http.delete(`/system/dicts/types/${row.id}`))
         .then(() => {
           this.$message.success('已删除')
           this.loadTypes()
@@ -161,8 +163,8 @@ export default {
     },
     saveItem() {
       const req = this.itemForm.id
-        ? this.$http.put(`/system/dicts/items/${this.itemForm.id}`, this.itemForm)
-        : this.$http.post('/system/dicts/items', this.itemForm)
+        ? http.put(`/system/dicts/items/${this.itemForm.id}`, this.itemForm)
+        : http.post('/system/dicts/items', this.itemForm)
       req.then(() => {
         this.$message.success('已保存')
         this.itemDialog = false

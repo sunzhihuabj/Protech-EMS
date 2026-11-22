@@ -57,7 +57,7 @@
 
 <script>
 import { PtTable, PtStatusTag } from '@/components/pt'
-import { showError } from '@/api/request'
+import http, { showError } from '@/api/request'
 export default {
   name: 'MyTask',
   components: { PtTable, PtStatusTag },
@@ -84,7 +84,7 @@ export default {
     onPage(p) { this.page.pageNum = p.pageNum; this.page.pageSize = p.pageSize; this.load() },
     load() {
       this.loading = true
-      this.$http.get('/project/my-tasks', { params: { pageNum: this.page.pageNum, pageSize: this.page.pageSize } })
+      http.get('/project/my-tasks', { params: { pageNum: this.page.pageNum, pageSize: this.page.pageSize } })
         .then(body => {
           this.tasks = (body.data && body.data.records) || []
           this.total = (body.data && body.data.total) || 0
@@ -95,7 +95,7 @@ export default {
       const range = this.loadQuery.range || []
       if (!range[0] || !range[1]) { this.$message.warning('请选择日期范围'); return }
       this.loadLoading = true
-      this.$http.get('/project/load', {
+      http.get('/project/load', {
         params: { deptId: this.loadQuery.deptId, start: range[0], end: range[1] }
       }).then(body => {
         this.loadRows = body.data || []

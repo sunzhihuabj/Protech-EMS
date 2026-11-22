@@ -100,7 +100,7 @@
 <script>
 import { PtTable, PtStatusTag } from '@/components/pt'
 import { QMS_RESULT } from '@/dicts/common'
-import { showError } from '@/api/request'
+import http, { showError } from '@/api/request'
 
 export default {
   name: 'QmsInspection',
@@ -130,13 +130,13 @@ export default {
       this.loading = true
       this.query.pageNum = this.page.pageNum
       this.query.pageSize = this.page.pageSize
-      this.$http.get('/qms/inspections', { params: this.query }).then(body => {
+      http.get('/qms/inspections', { params: this.query }).then(body => {
         this.records = body.data.records || []
         this.total = body.data.total || 0
       }).catch(showError).finally(() => { this.loading = false })
     },
     create() {
-      this.$http.post('/qms/inspections', this.form).then(body => {
+      http.post('/qms/inspections', this.form).then(body => {
         this.$message.success('检验单已创建 ' + body.data)
         this.dialog = false
         this.load()
@@ -159,7 +159,7 @@ export default {
       let okCount = 0
       const errs = []
       const chain = rows.reduce((p, row) => p.then(() =>
-        this.$http.post(`/qms/inspections/${row.id}/correct`, form)
+        http.post(`/qms/inspections/${row.id}/correct`, form)
           .then(() => { okCount++ })
           .catch(e => errs.push((row.inspectionNo || row.id) + '：' + ((e.response && e.response.data && e.response.data.message) || '失败')))
       ), Promise.resolve())
@@ -181,7 +181,7 @@ export default {
         this.$message.warning('新结论与改判理由均必填（人工改判留痕）')
         return
       }
-      this.$http.post(`/qms/inspections/${this.correctTarget.id}/correct`, this.correctForm)
+      http.post(`/qms/inspections/${this.correctTarget.id}/correct`, this.correctForm)
         .then(() => {
           this.$message.success('改判已留痕（human_corrected=1）')
           this.correctDialog = false

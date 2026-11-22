@@ -167,11 +167,16 @@ public class MdmAiClusterService {
         }
     }
 
-    /** 人工确认/驳回候选组（AGT-03 Step2） */
+    /** 人工确认/驳回候选组（AGT-03 Step2）。
+     *  R32 P2（安全 B-5）：decided_by 取当前操作人（原恒为配置 operator=admin@demo——审计不可归责）；
+     *  无登录态（内部批处理确认路径理论不达）回退 operator。 */
     public int decide(Long id, boolean confirmed, String remark) {
+        com.projlife.common.context.LoginUser lu = com.projlife.common.context.UserContextHolder.get();
+        String decidedBy = (lu != null && lu.getUserCode() != null) ? lu.getUserCode()
+                : (lu != null && lu.getUsername() != null ? lu.getUsername() : operator);
         return jdbcTemplate.update("UPDATE mdm_cluster_candidate SET status = ?, decided_by = ?, "
                         + "decided_at = NOW(), remark = ? WHERE id = ? AND status = 'NEW'",
-                confirmed ? "CONFIRMED" : "REJECTED", operator, remark == null ? "" : remark, id);
+                confirmed ? "CONFIRMED" : "REJECTED", decidedBy, remark == null ? "" : remark, id);
     }
 
     public List<Map<String, Object>> candidates(String status, String batchNo) {

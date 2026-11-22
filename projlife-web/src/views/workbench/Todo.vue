@@ -70,7 +70,7 @@
 
 <script>
 import { PtStatusTag } from '@/components/pt'
-import { showError } from '@/api/request'
+import http, { showError } from '@/api/request'
 
 export default {
   name: 'WorkbenchTodo',
@@ -85,7 +85,7 @@ export default {
   mounted() { this.load() },
   methods: {
     load() {
-      this.$http.get('/approval/my-pending').then(body => {
+      http.get('/approval/my-pending').then(body => {
         this.pendingList = body.data || []
       }).catch(showError)
     },
@@ -95,7 +95,7 @@ export default {
     },
     selectNode(n) { this.selected = n },
     approve() {
-      this.$http.post(`/approval/nodes/${this.selected.id}/approve`, { comment: this.comment })
+      http.post(`/approval/nodes/${this.selected.id}/approve`, { comment: this.comment })
         .then(() => { this.$message.success('已通过'); this.selected = null; this.load() })
         .catch(showError)
     },
@@ -104,17 +104,17 @@ export default {
         this.$message.warning('驳回理由须 ≥10 字（FR-CT-14）')
         return
       }
-      this.$http.post(`/approval/nodes/${this.selected.id}/reject`, { reason: this.comment })
+      http.post(`/approval/nodes/${this.selected.id}/reject`, { reason: this.comment })
         .then(() => { this.$message.success('已驳回'); this.selected = null; this.load() })
         .catch(showError)
     },
     doDelegate() {
-      this.$http.post(`/approval/nodes/${this.selected.id}/delegate`, { newApproverId: Number(this.delegateTo) })
+      http.post(`/approval/nodes/${this.selected.id}/delegate`, { newApproverId: Number(this.delegateTo) })
         .then(() => { this.$message.success('已转办'); this.delegateDialog = false; this.load() })
         .catch(showError)
     },
     doAddSign() {
-      this.$http.post(`/approval/${this.selected.approvalId}/addsign`, { userId: Number(this.addSignUser) })
+      http.post(`/approval/${this.selected.approvalId}/addsign`, { userId: Number(this.addSignUser) })
         .then(() => { this.$message.success('已加签'); this.addSignDialog = false; this.load() })
         .catch(showError)
     }

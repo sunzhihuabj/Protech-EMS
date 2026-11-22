@@ -36,6 +36,8 @@
 </template>
 
 <script>
+import http from '@/api/request'
+
 export default {
   name: 'ConfigsPage',
   data() {
@@ -47,7 +49,7 @@ export default {
   methods: {
     load() {
       this.loading = true
-      this.$http.get('/system/configs').then(body => { this.configs = body.data || [] })
+      http.get('/system/configs').then(body => { this.configs = body.data || [] })
         .catch(e => this.$showError(e)).finally(() => { this.loading = false })
     },
     openEdit(row) {
@@ -55,7 +57,7 @@ export default {
       this.dialog = true
     },
     save() {
-      this.$http.put('/system/configs', this.form).then(() => {
+      http.put('/system/configs', this.form).then(() => {
         this.$message.success('已保存（配置变更已留审计）')
         this.dialog = false
         this.load()

@@ -75,7 +75,7 @@
 </template>
 
 <script>
-import { showError } from '@/api/request'
+import http, { showError } from '@/api/request'
 
 export default {
   name: 'SysFiles',
@@ -114,12 +114,12 @@ export default {
       if (!this.listBizType) { this.$message.info('请先选择业务类型'); return }
       if (!this.listBizId) { this.$message.info('请输入业务单号'); return }
       this.listLoading = true
-      this.$http.get('/files', { params: { bizType: this.listBizType, bizId: this.listBizId } })
+      http.get('/files', { params: { bizType: this.listBizType, bizId: this.listBizId } })
         .then(body => { this.files = body.data || [] }).catch(showError).finally(() => { this.listLoading = false })
     },
     download(row) {
       // 走 axios 携带 Authorization（拦截器注入 token）；响应为水印合成件二进制
-      this.$http.get(`/files/${row.id}/download`, { responseType: 'blob' }).then(blob => {
+      http.get(`/files/${row.id}/download`, { responseType: 'blob' }).then(blob => {
         const url = URL.createObjectURL(blob)
         const a = document.createElement('a')
         a.href = url

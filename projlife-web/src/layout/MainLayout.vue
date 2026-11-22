@@ -89,7 +89,7 @@
 
 <script>
 import SidebarNode from './SidebarNode.vue'
-import { showError } from '@/api/request'
+import http, { showError } from '@/api/request'
 import ProtechTheme from '@/theme'
 
 const SIDEBAR_KEY = 'protech:sidebar:collapsed'
@@ -199,10 +199,10 @@ export default {
         this.searching = true
         const kw = { keyword }
         Promise.all([
-          this.$http.get('/contract', { params: { pageNum: 1, pageSize: 5, ...kw } }).catch(() => null),
-          this.$http.get('/mdm/projects', { params: { pageNum: 1, pageSize: 5, ...kw } }).catch(() => null),
-          this.$http.get('/mdm/materials', { params: { pageNum: 1, pageSize: 5, ...kw } }).catch(() => null),
-          this.$http.get('/mdm/customers', { params: { pageNum: 1, pageSize: 5, ...kw } }).catch(() => null)
+          http.get('/contract', { params: { pageNum: 1, pageSize: 5, ...kw } }).catch(() => null),
+          http.get('/mdm/projects', { params: { pageNum: 1, pageSize: 5, ...kw } }).catch(() => null),
+          http.get('/mdm/materials', { params: { pageNum: 1, pageSize: 5, ...kw } }).catch(() => null),
+          http.get('/mdm/customers', { params: { pageNum: 1, pageSize: 5, ...kw } }).catch(() => null)
         ]).then(([ct, prj, mat, cust]) => {
           const hits = []
           const push = (type, typeLabel, resp, no, text) => {
@@ -218,7 +218,7 @@ export default {
       }, 300)
     },
     loadTodoCount() {
-      this.$http.get('/notifications/summary').then(body => {
+      http.get('/notifications/summary').then(body => {
         this.todoCount = (body.data && body.data.unread) || 0
       }).catch(() => {})
     },

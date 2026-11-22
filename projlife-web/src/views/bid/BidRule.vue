@@ -39,7 +39,7 @@
   </div>
 </template>
 <script>
-import { showError } from '@/api/request'
+import http, { showError } from '@/api/request'
 
 /**
  * SPRINT-UID-R15：修复空壳页——原表格恒为空（无任何 API 调用），
@@ -57,12 +57,12 @@ export default {
   methods: {
     load() {
       this.loading = true
-      this.$http.get('/bid/subscribe').then(body => {
+      http.get('/bid/subscribe').then(body => {
         if (body.data) { this.form = { ...this.form, ...body.data } }
       }).catch(showError).finally(() => { this.loading = false })
     },
     save() {
-      this.$http.post('/bid/subscribe', this.form).then(() => {
+      http.post('/bid/subscribe', this.form).then(() => {
         this.$message.success('订阅规则已保存')
         this.load()
       }).catch(showError)

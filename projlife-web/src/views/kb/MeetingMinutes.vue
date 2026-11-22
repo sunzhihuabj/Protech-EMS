@@ -61,7 +61,7 @@
 
 <script>
 import { PtStatusTag } from '@/components/pt'
-import { showError } from '@/api/request'
+import http, { showError } from '@/api/request'
 
 export default {
   name: 'MeetingMinutes',
@@ -99,7 +99,7 @@ export default {
         return
       }
       this.aiParsing = true
-      this.$http.post('/ai/parse-minutes', { raw: this.aiRaw }).then(body => {
+      http.post('/ai/parse-minutes', { raw: this.aiRaw }).then(body => {
         this.aiParsing = false
         if (body.data.status === 'SUCCESS') {
           try { this.aiParsed = JSON.parse(body.data.data.text) } catch (e) { this.aiParsed = body.data.data }
@@ -111,7 +111,7 @@ export default {
     },
     load() {
       const id = this.$route.params.id
-      this.$http.get('/kb/meetings/' + id).then(body => {
+      http.get('/kb/meetings/' + id).then(body => {
         this.meeting = body.data.meeting || {}
         this.items = body.data.items || []
         this.minutesText = body.data.minutesText || ''
@@ -119,7 +119,7 @@ export default {
     },
     exportPdf() {
       const id = this.$route.params.id
-      this.$http.get('/kb/meetings/' + id + '/pdf', { responseType: 'blob' }).then(blob => {
+      http.get('/kb/meetings/' + id + '/pdf', { responseType: 'blob' }).then(blob => {
         const url = URL.createObjectURL(blob)
         const a = document.createElement('a')
         a.href = url

@@ -32,7 +32,7 @@
   </div>
 </template>
 <script>
-import { showError } from '@/api/request'
+import http, { showError } from '@/api/request'
 export default {
   name: 'EamAsset',
   data() { return { assets: [], loading: false, dialog: false, form: {} } },
@@ -40,13 +40,13 @@ export default {
   methods: {
     load() {
       this.loading = true
-      this.$http.get('/eam/assets').then(body => { this.assets = (body.data && body.data.records) || body.data || [] }).catch(showError).finally(() => { this.loading = false })
+      http.get('/eam/assets').then(body => { this.assets = (body.data && body.data.records) || body.data || [] }).catch(showError).finally(() => { this.loading = false })
     },
     create() {
-      this.$http.post('/eam/assets', this.form).then(() => { this.$message.success('设备已登记'); this.dialog = false; this.load() }).catch(showError)
+      http.post('/eam/assets', this.form).then(() => { this.$message.success('设备已登记'); this.dialog = false; this.load() }).catch(showError)
     },
     viewMtbf(row) {
-      this.$http.get(`/qms/assets/${row.id}/mtbf`).then(body => {
+      http.get(`/qms/assets/${row.id}/mtbf`).then(body => {
         this.$notify.info({ title: 'MTBF', message: JSON.stringify(body.data) })
       }).catch(showError)
     }

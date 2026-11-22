@@ -307,6 +307,16 @@ export default {
     this.loadCustomers()
     this.loadProjects()
   },
+  computed: {
+    formErrorCount() {
+      const fields = this.$refs.draftForm && this.$refs.draftForm.fields
+      if (!fields) return 0
+      return fields.filter(f => f.validateState === 'error').length
+    },
+    dialogWidth() {
+      return window.innerWidth < 960 ? '92vw' : '960px'
+    }
+  },
   methods: {
     dictLabel,
     openSummary(row) {

@@ -50,7 +50,7 @@
 
 <script>
 import { PtTable, PtStatusTag } from '@/components/pt'
-import { showError } from '@/api/request'
+import http, { showError } from '@/api/request'
 export default {
   name: 'KbMetricDefs',
   components: { PtTable, PtStatusTag },
@@ -70,12 +70,12 @@ export default {
   methods: {
     load() {
       this.loading = true
-      this.$http.get('/kb/metrics/S17.MO.DELIVERY/trend', { params: { periods: 12 } }).then(body => {
+      http.get('/kb/metrics/S17.MO.DELIVERY/trend', { params: { periods: 12 } }).then(body => {
         this.records = (body.data && body.data.periods) || []
       }).catch(showError).finally(() => { this.loading = false })
     },
     create() {
-      this.$http.post('/kb/metrics', this.form).then(() => {
+      http.post('/kb/metrics', this.form).then(() => {
         this.$message.success('指标已定义'); this.dialog = false; this.load()
       }).catch(showError)
     },
@@ -88,7 +88,7 @@ export default {
     doSnap() {
       if (!this.snapForm.period) { this.$message.warning('期间必填'); return }
       if (this.snapForm.value === '' || isNaN(Number(this.snapForm.value))) { this.$message.warning('取值必须为数值'); return }
-      this.$http.post(`/kb/metrics/${this.snapTarget.metricCode}/snapshots`, {
+      http.post(`/kb/metrics/${this.snapTarget.metricCode}/snapshots`, {
         period: this.snapForm.period,
         value: Number(this.snapForm.value)
       }).then(() => {

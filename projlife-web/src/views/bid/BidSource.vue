@@ -37,7 +37,7 @@
 
 <script>
 import { PtTable, PtStatusTag } from '@/components/pt'
-import { showError } from '@/api/request'
+import http, { showError } from '@/api/request'
 export default {
   name: 'BidSource',
   components: { PtTable, PtStatusTag },
@@ -57,17 +57,17 @@ export default {
   methods: {
     load() {
       this.loading = true
-      this.$http.get('/bid/sources', { params: { pageNum: 1, pageSize: 50 } }).then(body => {
+      http.get('/bid/sources', { params: { pageNum: 1, pageSize: 50 } }).then(body => {
         this.records = body.data.records || []
         this.total = (body.data && body.data.total) || this.records.length
       }).catch(showError).finally(() => { this.loading = false })
     },
     create() {
-      this.$http.post('/bid/sources', this.form).then(() => { this.$message.success('已登记'); this.dialog = false; this.load() }).catch(showError)
+      http.post('/bid/sources', this.form).then(() => { this.$message.success('已登记'); this.dialog = false; this.load() }).catch(showError)
     },
     review(row) {
       const active = row.status !== 'ACTIVE'
-      this.$http.post(`/bid/sources/${row.id}/review`, { status: active ? 'ACTIVE' : 'DISABLED', robotsStatusCode: active ? 200 : null })
+      http.post(`/bid/sources/${row.id}/review`, { status: active ? 'ACTIVE' : 'DISABLED', robotsStatusCode: active ? 200 : null })
         .then(() => { this.$message.success(active ? '已启用' : '已停用'); this.load() }).catch(showError)
     }
   }

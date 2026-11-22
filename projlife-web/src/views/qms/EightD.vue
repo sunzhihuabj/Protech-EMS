@@ -70,7 +70,7 @@
 
 <script>
 import { PtTable, PtStatusTag } from '@/components/pt'
-import { showError } from '@/api/request'
+import http, { showError } from '@/api/request'
 export default {
   name: 'EightD',
   components: { PtTable, PtStatusTag },
@@ -100,7 +100,7 @@ export default {
       this.loading = true
       const params = { pageNum: this.query.pageNum, pageSize: this.query.pageSize }
       if (this.query.status) params.status = this.query.status
-      this.$http.get('/qms/8ds', { params }).then(body => {
+      http.get('/qms/8ds', { params }).then(body => {
         const pageData = body.data || {}
         this.records = pageData.records || []
         this.total = pageData.total || 0
@@ -108,7 +108,7 @@ export default {
     },
     create() {
       if (!this.form.problemDesc) { this.$message.warning('问题描述必填'); return }
-      this.$http.post('/qms/8ds', this.form).then(body => {
+      http.post('/qms/8ds', this.form).then(body => {
         this.$message.success('8D 报告已发起 ' + body.data)
         this.dialog = false
         this.form = {}
@@ -130,7 +130,7 @@ export default {
         this.$message.warning('D1 团队 / D4 根因 / D6 效果验证均必填（FR-QMS-13 关闭校验）')
         return
       }
-      this.$http.post(`/qms/8ds/${this.closeTarget.id}/close`, this.closeForm)
+      http.post(`/qms/8ds/${this.closeTarget.id}/close`, this.closeForm)
         .then(() => {
           this.$message.success('8D 报告已关闭')
           this.closeDialog = false

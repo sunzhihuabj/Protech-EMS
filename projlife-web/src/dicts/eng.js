@@ -5,6 +5,10 @@
  */
 
 /** 三方人员项目授权状态（ThdWorkerProject：GRANTED/REVOKED/FROZEN；EXPIRED 由 job 到期扫描置入） */
+/** 第三方人员状态（DispatchTab 工人下拉 label 后缀） */
+export const WORKER_STATUS = 'ACTIVE:在职,PENDING:待激活,FROZEN:已冻结'
+
+/** 第三方授权状态（ThdPortal） */
 export const THD_GRANT_STATUS = 'GRANTED:生效中,REVOKED:已撤销,FROZEN:已冻结,EXPIRED:已到期'
 
 /** 三方黑名单状态（ThdBlacklist：ACTIVE/RELEASED） */

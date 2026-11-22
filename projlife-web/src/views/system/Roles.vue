@@ -56,6 +56,8 @@
 </template>
 
 <script>
+import http from '@/api/request'
+
 export default {
   name: 'RolesPage',
   data() {
@@ -78,11 +80,11 @@ export default {
     },
     load() {
       this.loading = true
-      this.$http.get('/org/roles').then(body => { this.roles = body.data || [] })
+      http.get('/org/roles').then(body => { this.roles = body.data || [] })
         .catch(e => this.$showError(e)).finally(() => { this.loading = false })
     },
     loadPermTree() {
-      this.$http.get('/org/roles/permissions').then(body => { this.permTree = body.data || [] }).catch(() => {})
+      http.get('/org/roles/permissions').then(body => { this.permTree = body.data || [] }).catch(() => {})
     },
     openCreate() {
       this.form = { dataScope: 'SELF' }
@@ -102,8 +104,8 @@ export default {
       const permIds = this.$refs.permTree.getCheckedKeys().concat(this.$refs.permTree.getHalfCheckedKeys())
       const payload = { ...this.form, permIds }
       const req = this.form.id
-        ? this.$http.put(`/org/roles/${this.form.id}`, payload)
-        : this.$http.post('/org/roles', payload)
+        ? http.put(`/org/roles/${this.form.id}`, payload)
+        : http.post('/org/roles', payload)
       req.then(() => {
         this.$message.success('已保存，相关用户权限即时生效')
         this.dialog = false

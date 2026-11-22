@@ -57,7 +57,7 @@
 
 <script>
 import { PtTable, PtStatusTag } from '@/components/pt'
-import { showError } from '@/api/request'
+import http, { showError } from '@/api/request'
 
 export default {
   name: 'QmsGauges',
@@ -89,7 +89,7 @@ export default {
       this.loading = true
       const params = { pageNum: this.query.pageNum, pageSize: this.query.pageSize }
       if (this.query.status) params.status = this.query.status
-      this.$http.get('/qms/gauges', { params }).then(body => {
+      http.get('/qms/gauges', { params }).then(body => {
         const pageData = body.data || {}
         this.rows = pageData.records || []
         this.total = pageData.total || 0
@@ -108,7 +108,7 @@ export default {
     },
     doCalibrate() {
       if (!this.calForm.nextDate) { this.$message.warning('下次校准日必填'); return }
-      this.$http.post(`/qms/gauges/${this.calTarget.id}/calibrate`, {
+      http.post(`/qms/gauges/${this.calTarget.id}/calibrate`, {
         nextDate: this.calForm.nextDate,
         result: this.calForm.result,
         certificateNo: this.calForm.certificateNo

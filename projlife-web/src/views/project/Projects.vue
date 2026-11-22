@@ -130,7 +130,7 @@
 </template>
 
 <script>
-import { showError } from '@/api/request'
+import http, { showError } from '@/api/request'
 import { PtTable, PtStatusTag, PtEmpty } from '@/components/pt'
 // B1：状态字典单一来源（E-14 项目状态 / E-16 任务状态；原 CREATED/SIGNED_PENDING 内联串为错误枚举）
 import { PROJECT_STATUS, TASK_STATUS } from '@/dicts/eng'
@@ -195,19 +195,19 @@ columns: [
     load() {
       this.loading = true
       // 分页状态以 pt-table 的 page 为准（修复此前双分页失步：query 与 page 各持一份 pageNum）
-      this.$http.get('/project', { params: { ...this.query, ...this.page } }).then(body => {
+      http.get('/project', { params: { ...this.query, ...this.page } }).then(body => {
         this.records = (body.data && body.data.records) || []
         this.total = (body.data && body.data.total) || 0
       }).catch(showError).finally(() => { this.loading = false })
     },
     loadTemplates() {
-      this.$http.get('/project/templates').then(body => { this.templates = body.data || [] }).catch(() => {})
+      http.get('/project/templates').then(body => { this.templates = body.data || [] }).catch(() => {})
     },
     loadMdProjects() {
-      this.$http.get('/mdm/projects', { params: { pageNum: 1, pageSize: 100 } }).then(body => {
+      http.get('/mdm/projects', { params: { pageNum: 1, pageSize: 100 } }).then(body => {
         this.mdProjects = (body.data && body.data.records) || []
       }).catch(() => {})
-      this.$http.get('/org/users', { params: { pageNum: 1, pageSize: 100 } }).then(body => {
+      http.get('/org/users', { params: { pageNum: 1, pageSize: 100 } }).then(body => {
         this.users = (body.data && body.data.records) || []
       }).catch(() => {})
     },
@@ -223,7 +223,7 @@ columns: [
           this.$message.warning('计划结束日期必填且不得早于开始日期')
           return
         }
-        this.$http.post(`/project?templateId=${this.templateId || ''}`, this.form).then(body => {
+        http.post(`/project?templateId=${this.templateId || ''}`, this.form).then(body => {
           this.$message.success(`立项成功（执行号见列表），任务树已按模板生成`)
           this.dialog = false
           this.load()
@@ -236,7 +236,7 @@ columns: [
     },
     refreshDetail() {
       this.detailLoading = true
-      this.$http.get(`/project/${this.current.id}/tasks`).then(body => {
+      http.get(`/project/${this.current.id}/tasks`).then(body => {
         this.tasks = this.buildTree(body.data || [])
       }).catch(showError).finally(() => { this.detailLoading = false })
     },
@@ -254,7 +254,7 @@ columns: [
       return roots
     },
     startTask(row) {
-      this.$http.post(`/project/tasks/${row.id}/start`).then(() => {
+      http.post(`/project/tasks/${row.id}/start`).then(() => {
         this.$message.success('已开工')
         this.refreshDetail()
       }).catch(showError)
@@ -263,7 +263,7 @@ columns: [
       this.$prompt('完成说明（若模板要求产出物，需先在附件上传）', `完工：${row.taskName}`, {
         inputType: 'textarea'
       }).then(({ value }) => {
-        return this.$http.post(`/project/tasks/${row.id}/finish`, { finishNote: value || '' })
+        return http.post(`/project/tasks/${row.id}/finish`, { finishNote: value || '' })
       }).then(() => {
         this.$message.success('已提交完工' )
         this.refreshDetail()
@@ -274,7 +274,7 @@ columns: [
         inputValue: row.planEnd,
         inputPattern: /^\d{4}-\d{2}-\d{2}$/, inputErrorMessage: '格式 yyyy-MM-dd'
       }).then(({ value }) => {
-        return this.$http.post(`/project/tasks/${row.id}/adjust-date`, { planEnd: value })
+        return http.post(`/project/tasks/${row.id}/adjust-date`, { planEnd: value })
       }).then(body => {
         this.$message.success(`已调整，顺延 ${body.data} 个后续任务`)
         this.refreshDetail()
@@ -286,19 +286,19 @@ columns: [
       this.ecoDialog = true
     },
     saveEco() {
-      this.$http.post(`/project/${this.ecoTarget.id}/ecos`, this.ecoForm).then(() => {
+      http.post(`/project/${this.ecoTarget.id}/ecos`, this.ecoForm).then(() => {
         this.$message.success('ECO 已提交（ECN 编号生成），待审批')
         this.ecoDialog = false
       }).catch(showError)
     },
     loadEcos(row) {
-      this.$http.get(`/project/${row.id}/ecos`).then(body => {
+      http.get(`/project/${row.id}/ecos`).then(body => {
         this.ecos = body.data || []
         this.ecoListDialog = true
       }).catch(showError)
     },
     approveEco(row) {
-      this.$http.post(`/project/ecos/${row.id}/approve`, { approved: true }).then(() => {
+      http.post(`/project/ecos/${row.id}/approve`, { approved: true }).then(() => {
         this.$message.success('ECO 已批准生效')
         this.loadEcos(this.ecoTarget || row)
       }).catch(showError)

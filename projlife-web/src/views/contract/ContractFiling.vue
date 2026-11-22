@@ -44,7 +44,7 @@
 
 <script>
 import { PtFormSection } from '@/components/pt'
-import { showError } from '@/api/request'
+import http, { showError } from '@/api/request'
 
 export default {
   name: 'ContractFiling',
@@ -71,10 +71,10 @@ export default {
   mounted() { this.load() },
   methods: {
     load() {
-      this.$http.get(`/contract/${this.id}`).then(body => { this.c = body.data }).catch(showError)
+      http.get(`/contract/${this.id}`).then(body => { this.c = body.data }).catch(showError)
     },
     submitFiling() {
-      this.$http.post(`/contract/${this.id}/filing`, this.c).then(() => {
+      http.post(`/contract/${this.id}/filing`, this.c).then(() => {
         this.$message.success('备案已提交')
         this.$router.push('/ct/contract')
       }).catch(showError)

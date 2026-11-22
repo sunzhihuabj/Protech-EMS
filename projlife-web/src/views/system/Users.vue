@@ -114,6 +114,7 @@
 import { PtStatusTag } from '@/components/pt'
 // B1：状态字典单一来源（org user：ACTIVE/FROZEN）
 import { USER_STATUS } from '@/dicts/common'
+import http from '@/api/request'
 
 export default {
   name: 'UsersPage',
@@ -144,16 +145,16 @@ export default {
   methods: {
     load() {
       this.loading = true
-      this.$http.get('/org/users', { params: this.query }).then(body => {
+      http.get('/org/users', { params: this.query }).then(body => {
         this.records = (body.data && body.data.records) || []
         this.total = (body.data && body.data.total) || 0
       }).catch(e => this.$showError(e)).finally(() => { this.loading = false })
     },
     loadRoles() {
-      this.$http.get('/org/roles').then(body => { this.roles = body.data || [] }).catch(() => {})
+      http.get('/org/roles').then(body => { this.roles = body.data || [] }).catch(() => {})
     },
     loadDepts() {
-      this.$http.get('/org/depts/tree').then(body => {
+      http.get('/org/depts/tree').then(body => {
         this.deptTree = body.data || []
         this.flatDepts = []
         this.flatten(this.deptTree, '')
@@ -186,8 +187,8 @@ export default {
         return
       }
       const req = this.form.id
-        ? this.$http.put(`/org/users/${this.form.id}`, this.form)
-        : this.$http.post('/org/users', this.form)
+        ? http.put(`/org/users/${this.form.id}`, this.form)
+        : http.post('/org/users', this.form)
       req.then(() => {
         this.$message.success('已保存')
         this.dialog = false
@@ -196,7 +197,7 @@ export default {
     },
     toggleFreeze(row) {
       const status = row.status === 'ACTIVE' ? 'FROZEN' : 'ACTIVE'
-      this.$http.put(`/org/users/${row.id}/status`, { status }).then(() => {
+      http.put(`/org/users/${row.id}/status`, { status }).then(() => {
         this.$message.success(status === 'ACTIVE' ? '已解冻' : '已冻结')
         this.load()
       }).catch(e => this.$showError(e))
@@ -207,7 +208,7 @@ export default {
         inputPattern: /^.{8,64}$/,
         inputErrorMessage: '密码长度需在 8-64 位之间'
       }).then(({ value }) => {
-        return this.$http.put(`/org/users/${row.id}/password/reset`, { newPassword: value })
+        return http.put(`/org/users/${row.id}/password/reset`, { newPassword: value })
       }).then(() => {
         this.$message.success('已重置')
       }).catch(e => { if (e !== 'cancel') this.$showError(e) })
@@ -226,7 +227,7 @@ export default {
       const formData = new FormData()
       formData.append('file', fileEl.files[0])
       formData.append('dryRun', this.importDryRun)
-      this.$http.post('/org/users/import', formData, { headers: { 'Content-Type': 'multipart/form-data' } })
+      http.post('/org/users/import', formData, { headers: { 'Content-Type': 'multipart/form-data' } })
         .then(body => {
           this.importResult = body.data
           if (!this.importDryRun) {
@@ -236,7 +237,7 @@ export default {
         }).catch(e => this.$showError(e))
     },
     exportUsers() {
-      this.$http.post('/org/users/export', null, { responseType: 'blob' }).then(blob => {
+      http.post('/org/users/export', null, { responseType: 'blob' }).then(blob => {
         const url = URL.createObjectURL(blob)
         const a = document.createElement('a')
         a.href = url

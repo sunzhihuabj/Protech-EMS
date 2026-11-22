@@ -294,7 +294,7 @@
 
 <script>
 import { PtStatusTag, PtFormSection, PtBlockAlert } from '@/components/pt'
-import { showError } from '@/api/request'
+import http, { showError } from '@/api/request'
 import { fmtMoney, fmtDateTime } from '@/utils/format'
 // B1：状态字典单一来源（E-13 补 REVIEWING；E-11/E-12 及开票/收款计划/变更类型；项目状态 E-14 用于关联单据）
 import {
@@ -362,7 +362,7 @@ export default {
     dictLabel,
     /** B1：相对方 ID→名称（counterpartyId 权威指向 md_customer；/mdm/customers 端点已核实，无权限静默降级） */
     loadCustomers() {
-      this.$http.get('/mdm/customers', { params: { pageNum: 1, pageSize: 200 } }).then(body => {
+      http.get('/mdm/customers', { params: { pageNum: 1, pageSize: 200 } }).then(body => {
         this.customers = (body.data && body.data.records) || []
       }).catch(() => {})
     },
@@ -378,12 +378,12 @@ export default {
       return 'ID:' + v
     },
     load() {
-      this.$http.get(`/contract/${this.id}`).then(body => { this.c = body.data }).catch(showError)
+      http.get(`/contract/${this.id}`).then(body => { this.c = body.data }).catch(showError)
       // SPRINT-PRJ2：R8 审批流真实实例（CONTRACT_REVIEW by target）+ 节点
-      this.$http.get(`/approval/target/CONTRACT_REVIEW/${this.id}`).then(body => {
+      http.get(`/approval/target/CONTRACT_REVIEW/${this.id}`).then(body => {
         this.approval = body.data || {}
         if (this.approval.id) {
-          this.$http.get(`/approval/${this.approval.id}/nodes`).then(nb => {
+          http.get(`/approval/${this.approval.id}/nodes`).then(nb => {
             this.approvalNodes = nb.data || []
           }).catch(() => {})
         } else {
@@ -391,27 +391,27 @@ export default {
         }
       }).catch(() => {})
       // SPRINT-PRJ1（F9）：关联单据链（项目/开票/收款计划）
-      this.$http.get(`/contract/${this.id}/related`).then(body => {
+      http.get(`/contract/${this.id}/related`).then(body => {
         this.related = body.data || { projects: [], invoices: [], paymentPlans: [] }
       }).catch(() => {})
-      this.$http.get('/system/logs', { params: { pageNum: 1, pageSize: 10, targetType: 'ct_contract', targetId: this.id } })
+      http.get('/system/logs', { params: { pageNum: 1, pageSize: 10, targetType: 'ct_contract', targetId: this.id } })
         .then(body => { this.logs = (body.data && body.data.records) || [] }).catch(() => {})
       // SPRINT-UID-R16：变更台账 + 附件
-      this.$http.get(`/contract/${this.id}/changes`).then(body => { this.changes = body.data || [] }).catch(() => {})
-      this.$http.get('/files', { params: { bizType: 'CONTRACT', bizId: String(this.id) } })
+      http.get(`/contract/${this.id}/changes`).then(body => { this.changes = body.data || [] }).catch(() => {})
+      http.get('/files', { params: { bizType: 'CONTRACT', bizId: String(this.id) } })
         .then(body => { this.attachments = body.data || [] }).catch(() => {})
       // SPRINT-UID-R18：交底台账
-      this.$http.get(`/contract/${this.id}/dispatches`).then(body => { this.dispatches = body.data || [] }).catch(() => {})
+      http.get(`/contract/${this.id}/dispatches`).then(body => { this.dispatches = body.data || [] }).catch(() => {})
     },
-    submitReview() { this.$http.post(`/contract/${this.id}/review/submit`).then(() => { this.$message.success('已提交评审'); this.load() }).catch(showError) },
-    seal() { this.$http.post(`/contract/${this.id}/seal`, { copyCount: 1 }).then(() => { this.$message.success('已用印'); this.load() }).catch(showError) },
+    submitReview() { http.post(`/contract/${this.id}/review/submit`).then(() => { this.$message.success('已提交评审'); this.load() }).catch(showError) },
+    seal() { http.post(`/contract/${this.id}/seal`, { copyCount: 1 }).then(() => { this.$message.success('已用印'); this.load() }).catch(showError) },
     goFiling() { this.$router.push(`/ct/contract/${this.id}/filing`) },
     aiRisk() { this.$message.info('AI 风险分析入口见台账页（含降级链）') },
     genAiSummary() {
       // R31：AI 智能摘要（AI-018；载荷为脱敏后 summary——脱敏贯通 AI 链；降级走规则摘要）
       this.aiSumLoading = true
       this.aiSummary = null
-      this.$http.get('/contract/' + this.$route.params.id + '/ai-summary').then(body => {
+      http.get('/contract/' + this.$route.params.id + '/ai-summary').then(body => {
         this.aiSummary = body.data
       }).catch(showError).finally(() => { this.aiSumLoading = false })
     },
@@ -422,7 +422,7 @@ export default {
         this.$message.warning('金额与开票日期必填')
         return
       }
-      this.$http.post('/contract/invoices', { ...this.invForm, contractId: Number(this.id) }).then(() => {
+      http.post('/contract/invoices', { ...this.invForm, contractId: Number(this.id) }).then(() => {
         this.$message.success('开票已登记（待确认）')
         this.invDialog = false
         this.invForm = { invoiceType: 'VAT_SPECIAL' }
@@ -430,7 +430,7 @@ export default {
       }).catch(showError)
     },
     confirmInvoice(invoice) {
-      this.$http.post(`/contract/invoices/${invoice.id}/confirm`).then(() => {
+      http.post(`/contract/invoices/${invoice.id}/confirm`).then(() => {
         this.$message.success('开票已确认')
         this.load()
       }).catch(showError)
@@ -446,10 +446,10 @@ export default {
         this.rcForm = { method: 'BANK' }
         this.load()
       }
-      this.$http.post('/contract/receipts', { ...this.rcForm, contractId: Number(this.id) }).then(body => {
+      http.post('/contract/receipts', { ...this.rcForm, contractId: Number(this.id) }).then(body => {
         const rid = body.data
         if (andConfirm) {
-          return this.$http.post(`/contract/receipts/${rid}/confirm`)
+          return http.post(`/contract/receipts/${rid}/confirm`)
             .then(() => finish('回款已登记并确认（回款进度指标取数）'))
         }
         finish('回款已登记（待确认）')
@@ -461,7 +461,7 @@ export default {
         inputValidator: v => !!(v && v.trim()) || '原因必填',
         confirmButtonText: '解除', cancelButtonText: '取消'
       }).then(({ value }) => {
-        this.$http.post(`/contract/${this.id}/unfreeze`, { reason: value.trim() }).then(() => {
+        http.post(`/contract/${this.id}/unfreeze`, { reason: value.trim() }).then(() => {
           this.$message.success('已解除冻结')
           this.load()
         }).catch(showError)
@@ -473,7 +473,7 @@ export default {
         this.$message.warning('请输入接收人ID列表')
         return
       }
-      this.$http.post(`/contract/${this.id}/dispatch`, { receiverIds }).then(body => {
+      http.post(`/contract/${this.id}/dispatch`, { receiverIds }).then(body => {
         this.$message.success('交底已发送 ' + (body.data || 0) + ' 人（及时率取数）')
         this.dpDialog = false
         this.dpForm = {}
@@ -482,7 +482,7 @@ export default {
     },
     /* ---------- SPRINT-UID-R18：交底回执 ---------- */
     confirmRead(d) {
-      this.$http.post(`/contract/dispatches/${d.id}/read`).then(() => {
+      http.post(`/contract/dispatches/${d.id}/read`).then(() => {
         this.$message.success('已确认阅读（交底回执闭环）')
         this.load()
       }).catch(showError)
@@ -491,7 +491,7 @@ export default {
     /* ---------- SPRINT-UID-R16：变更审批行内化 + 附件 ---------- */
     approveChange(row, approved) {
       this.$confirm(`确定${approved ? '通过' : '驳回'}变更单 ${row.changeNo || row.id}？`, '变更审批').then(() => {
-        this.$http.post(`/contract/changes/${row.id}/approve`, { approved }).then(() => {
+        http.post(`/contract/changes/${row.id}/approve`, { approved }).then(() => {
           this.$message.success(approved ? '已通过' : '已驳回')
           this.load()
         }).catch(showError)
@@ -508,7 +508,7 @@ export default {
     onFileError(err) { showError(err) },
     downloadFile(row) {
       // 走 axios 携带 Authorization（拦截器注入 token）；BR-07 水印合成件
-      this.$http.get(`/files/${row.id}/download`, { responseType: 'blob' }).then(blob => {
+      http.get(`/files/${row.id}/download`, { responseType: 'blob' }).then(blob => {
         const url = URL.createObjectURL(blob)
         const a = document.createElement('a')
         a.href = url

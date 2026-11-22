@@ -35,7 +35,13 @@ http.interceptors.response.use(
         && error.config && !error.config.__retried && !(error.config.url || '').includes('/auth/')) {
       return tryRefresh().then(newToken => {
         error.config.__retried = true
-        error.config.headers.Authorization = `Bearer ${newToken}`
+        // R32（vitest 第一测抓到的产品 bug）：axios 1.7 config.headers 是 AxiosHeaders 实例——
+        // 属性赋值不进头存储，重试仍携带旧 token 二次 401 踢用户；必须用 .set()
+        if (typeof error.config.headers.set === 'function') {
+          error.config.headers.set('Authorization', `Bearer ${newToken}`)
+        } else {
+          error.config.headers.Authorization = `Bearer ${newToken}`
+        }
         return http.request(error.config)
       }).catch(() => {
         store.dispatch('forceLogout')

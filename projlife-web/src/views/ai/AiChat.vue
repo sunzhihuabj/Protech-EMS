@@ -127,7 +127,7 @@
 </template>
 
 <script>
-import { showError } from '@/api/request'
+import http, { showError } from '@/api/request'
 
 const STORE_KEY = 'protech:ai:conversations'
 const SESSION_KEY = 'protech:ai:activeConv'
@@ -338,7 +338,7 @@ export default {
 
       // WorkBuddy 式中断：AbortController
       this.httpAbort = new AbortController()
-      this.$http.post('/ai/chat', payloadBody, { signal: this.httpAbort.signal }).then(body => {
+      http.post('/ai/chat', payloadBody, { signal: this.httpAbort.signal }).then(body => {
         this.thinking = false
         this.clearPhase()
         const d = body.data
@@ -507,7 +507,7 @@ export default {
   },
   mounted() {
     this.restore()
-    this.$http.get('/ai/agent/config').then(body => {
+    http.get('/ai/agent/config').then(body => {
       this.engineModel = body.data.model || ''
     }).catch(() => {})
     window.addEventListener('paste', this.onPaste)

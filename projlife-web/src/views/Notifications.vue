@@ -32,6 +32,8 @@
 </template>
 
 <script>
+import http from '@/api/request'
+
 export default {
   name: 'Notifications',
   data() {
@@ -47,13 +49,13 @@ export default {
   },
   methods: {
     load() {
-      this.$http.get('/notifications', { params: { ...this.query, unreadOnly: this.unreadOnly } }).then(body => {
+      http.get('/notifications', { params: { ...this.query, unreadOnly: this.unreadOnly } }).then(body => {
         this.records = (body.data && body.data.records) || []
         this.total = (body.data && body.data.total) || 0
       }).catch(e => this.$showError(e))
     },
     markRead(row) {
-      this.$http.put(`/notifications/${row.id}/read`).then(() => {
+      http.put(`/notifications/${row.id}/read`).then(() => {
         this.load()
         this.$store.dispatch('fetchMe')
       }).catch(e => this.$showError(e))

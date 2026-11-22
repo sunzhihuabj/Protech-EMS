@@ -47,7 +47,7 @@
   </div>
 </template>
 <script>
-import { showError } from '@/api/request'
+import http, { showError } from '@/api/request'
 import { PtStatusTag } from '@/components/pt'
 // B1：状态字典单一来源（E-34 po_status）
 import { PO_STATUS } from '@/dicts/scm'
@@ -67,11 +67,11 @@ export default {
   methods: {
     load() {
       this.loading = true
-      this.$http.get('/scm/orders', { params: { pageNum: 1, pageSize: 50 } }).then(body => { this.orders = body.data.records || body.data || [] }).catch(showError).finally(() => { this.loading = false })
+      http.get('/scm/orders', { params: { pageNum: 1, pageSize: 50 } }).then(body => { this.orders = body.data.records || body.data || [] }).catch(showError).finally(() => { this.loading = false })
     },
     /** B1：供应商列表懒加载（GET /scm/suppliers 需 scm:supplier:manage；无权限静默降级 ID:{id} 格式化） */
     loadSuppliers() {
-      this.$http.get('/scm/suppliers', { params: { pageNum: 1, pageSize: 200 } }).then(body => {
+      http.get('/scm/suppliers', { params: { pageNum: 1, pageSize: 200 } }).then(body => {
         this.suppliers = (body.data && body.data.records) || []
       }).catch(() => {})
     },
@@ -81,13 +81,13 @@ export default {
       return hit && hit.supplierName ? hit.supplierName : 'ID:' + v
     },
     showDetail(row) {
-      this.$http.get(`/scm/orders/${row.id}`).then(body => { this.detail = body.data; this.detailDrawer = true }).catch(showError)
+      http.get(`/scm/orders/${row.id}`).then(body => { this.detail = body.data; this.detailDrawer = true }).catch(showError)
     },
     create() {
-      this.$http.post('/scm/orders', this.form).then(() => { this.$message.success('PO 已创建'); this.dialog = false; this.load() }).catch(showError)
+      http.post('/scm/orders', this.form).then(() => { this.$message.success('PO 已创建'); this.dialog = false; this.load() }).catch(showError)
     },
     dispatch() {
-      this.$http.post(`/scm/orders/${this.detail.id}/dispatch`).then(() => { this.$message.success('已下发'); this.load() }).catch(showError)
+      http.post(`/scm/orders/${this.detail.id}/dispatch`).then(() => { this.$message.success('已下发'); this.load() }).catch(showError)
     }
   }
 }

@@ -172,7 +172,7 @@
 
 <script>
 import { PtTable, PtStatusTag } from '@/components/pt'
-import { showError } from '@/api/request'
+import http, { showError } from '@/api/request'
 
 export default {
   name: 'PlmPcs',
@@ -218,7 +218,7 @@ export default {
       const params = { pageNum: this.query.pageNum, pageSize: this.query.pageSize }
       if (this.query.productLine) params.productLine = this.query.productLine
       if (this.query.status) params.status = this.query.status
-      this.$http.get('/plm/pcs/docs', { params }).then(body => {
+      http.get('/plm/pcs/docs', { params }).then(body => {
         const pageData = body.data || {}
         this.rows = pageData.records || []
         this.total = pageData.total || 0
@@ -239,20 +239,20 @@ export default {
         isTemp: this.form.isTempBool ? 1 : 0
       }
       if (this.form.bomHeaderId) payload.bomHeaderId = this.form.bomHeaderId
-      this.$http.post('/plm/pcs/docs', payload).then(() => {
+      http.post('/plm/pcs/docs', payload).then(() => {
         this.$message.success('工艺文件已保存（草稿）')
         this.createDialog = false
         this.load()
       }).catch(showError)
     },
     publish(row) {
-      this.$http.post(`/plm/pcs/docs/${row.id}/publish`).then(() => {
+      http.post(`/plm/pcs/docs/${row.id}/publish`).then(() => {
         this.$message.success('已发布')
         this.load()
       }).catch(showError)
     },
     pause(row) {
-      this.$http.post(`/plm/pcs/docs/${row.id}/pause`).then(() => {
+      http.post(`/plm/pcs/docs/${row.id}/pause`).then(() => {
         this.$message.success('已暂停')
         this.load()
       }).catch(showError)
@@ -272,12 +272,12 @@ export default {
           isKey: !!s.isKey, needInspection: !!s.needInspection
         }))
       }
-      this.$http.post('/plm/pcs/routes', payload).then(body => {
+      http.post('/plm/pcs/routes', payload).then(body => {
         const routeId = body.data
         this.$message.success(`工艺路线已保存（#${routeId}）`)
         this.routeDialog = false
         // 回显：后端无路线列表端点，用返回 id 拉步骤明细（契约限制，见 SPRINT-UID-R17）
-        this.$http.get(`/plm/pcs/routes/${routeId}/steps`).then(b2 => {
+        http.get(`/plm/pcs/routes/${routeId}/steps`).then(b2 => {
           this.lastRoute = { routeId, routeName: this.routeForm.routeName, steps: b2.data || [] }
           this.tab = 'routes'
         }).catch(showError)
@@ -285,7 +285,7 @@ export default {
     },
     loadCoverage() {
       this.covLoading = true
-      this.$http.get('/plm/pcs/coverage').then(body => {
+      http.get('/plm/pcs/coverage').then(body => {
         this.coverage = body.data || []
       }).catch(showError).finally(() => { this.covLoading = false })
     },

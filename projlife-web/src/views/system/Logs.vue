@@ -34,6 +34,8 @@
 </template>
 
 <script>
+import http from '@/api/request'
+
 export default {
   name: 'LogsPage',
   data() {
@@ -54,7 +56,7 @@ export default {
       this.loading = true
       const params = { ...this.query }
       if (this.module) params.module = this.module
-      this.$http.get('/system/logs', { params }).then(body => {
+      http.get('/system/logs', { params }).then(body => {
         this.records = (body.data && body.data.records) || []
         this.total = (body.data && body.data.total) || 0
       }).catch(e => this.$showError(e)).finally(() => { this.loading = false })

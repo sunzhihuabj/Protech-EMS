@@ -424,9 +424,8 @@ public class BidService {
     @RequirePermission("bid:push:subscribe")
     @Transactional
     public BidSubscribe saveSubscribe(BidSubscribe subscribe) {
-        if (subscribe.getUserId() == null) {
-            subscribe.setUserId(UserContextHolderUserId());
-        }
+        // R32 P2（安全 B-6）：订阅是本人操作——强制当前用户，忽略请求体 userId（防替他人覆写订阅规则）
+        subscribe.setUserId(UserContextHolderUserId());
         BidSubscribe existing = subscribeMapper.selectOne(new LambdaQueryWrapper<BidSubscribe>()
                 .eq(BidSubscribe::getUserId, subscribe.getUserId()).last("LIMIT 1"));
         if (existing != null) {

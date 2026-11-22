@@ -40,9 +40,6 @@ export const APS_STATUS = 'CALCULATING:计算中,PLANNED:已排产,ADJUSTED:已�
 /** QMS 检验结论（E-28 PASS/CONCESSION/REJECT/SCREEN + 前端待检验兜底） */
 export const QMS_RESULT = 'PENDING:待检验,PASS:合格,CONCESSION:让步接收,REJECT:拒收,SCREEN:全检筛选'
 
-/** 第三方人员状态（DispatchTab 工人下拉 label 后缀） */
-export const WORKER_STATUS = 'ACTIVE:在职,PENDING:待激活,FROZEN:已冻结'
-
 /** 通用审批节点状态（R05/R08 审批流节点、合同变更单审批） */
 export const APPROVAL_STATUS = 'PENDING:待审批,APPROVED:已通过,REJECTED:已驳回,SKIPPED:已跳过'
 

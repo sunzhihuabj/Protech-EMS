@@ -19,7 +19,7 @@
 
 <script>
 import { PtSpcChart } from '@/components/pt'
-import { showError } from '@/api/request'
+import http, { showError } from '@/api/request'
 
 export default {
   name: 'SpcChart',
@@ -30,7 +30,7 @@ export default {
   mounted() { this.load() },
   methods: {
     load() {
-      this.$http.get('/qms/spc', { params: { characteristic: this.characteristic || undefined } })
+      http.get('/qms/spc', { params: { characteristic: this.characteristic || undefined } })
         .then(body => { this.spcData = body.data || [] })
         .catch(showError)
     }

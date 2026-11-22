@@ -6,9 +6,14 @@
       <el-form inline size="small" @submit.native.prevent>
         <el-form-item v-for="f in visibleFields" :key="f.prop" :label="f.label">
           <el-select v-if="f.type === 'select'" v-model="model[f.prop]" clearable filterable
+                     :multiple="f.multiple === true" :collapse-tags="f.multiple === true"
                      :placeholder="f.label" style="min-width: 160px; flex: 0 1 auto" @change="$emit('search', model)">
             <el-option v-for="o in f.options || []" :key="o.value" :value="o.value" :label="o.label" />
           </el-select>
+          <el-date-picker v-else-if="f.type === 'daterange'" v-model="model[f.prop]" type="daterange"
+                          value-format="yyyy-MM-dd" range-separator="至" :start-placeholder="f.startLabel || f.label + '起'"
+                          :end-placeholder="f.endLabel || f.label + '止'" style="min-width: 240px; flex: 0 1 auto"
+                          @change="$emit('search', model)" />
           <el-date-picker v-else-if="f.type === 'date'" v-model="model[f.prop]" type="date"
                           value-format="yyyy-MM-dd" :placeholder="f.label" style="min-width: 150px; flex: 0 1 auto"
                           @change="$emit('search', model)" />

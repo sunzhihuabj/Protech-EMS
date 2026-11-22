@@ -57,6 +57,8 @@
 </template>
 
 <script>
+import http from '@/api/request'
+
 export default {
   name: 'DeptsPage',
   data() {
@@ -74,7 +76,7 @@ export default {
   methods: {
     load() {
       this.loading = true
-      this.$http.get('/org/depts/tree').then(body => {
+      http.get('/org/depts/tree').then(body => {
         this.tree = body.data || []
         this.flatDepts = []
         this.flatten(this.tree, '')
@@ -103,8 +105,8 @@ export default {
         return
       }
       const req = this.form.id
-        ? this.$http.put(`/org/depts/${this.form.id}`, this.form)
-        : this.$http.post('/org/depts', this.form)
+        ? http.put(`/org/depts/${this.form.id}`, this.form)
+        : http.post('/org/depts', this.form)
       req.then(() => {
         this.$message.success('已保存')
         this.dialog = false
@@ -113,7 +115,7 @@ export default {
     },
     remove(row) {
       this.$confirm(`确认删除部门「${row.deptName}」？有下级或有在职用户将被拒绝`, '删除确认', { type: 'warning' })
-        .then(() => this.$http.delete(`/org/depts/${row.id}`))
+        .then(() => http.delete(`/org/depts/${row.id}`))
         .then(() => {
           this.$message.success('已删除')
           this.load()

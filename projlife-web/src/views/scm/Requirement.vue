@@ -30,7 +30,7 @@
 
 <script>
 import { PtTable, PtStatusTag } from '@/components/pt'
-import { showError } from '@/api/request'
+import http, { showError } from '@/api/request'
 // B1：状态字典单一来源（后端权威值 OPEN/MERGED/CLOSED）
 import { REQ_STATUS } from '@/dicts/scm'
 export default {
@@ -54,13 +54,13 @@ export default {
   methods: {
     load() {
       this.loading = true
-      this.$http.get('/scm/requirements', { params: { pageNum: 1, pageSize: 50 } }).then(body => {
+      http.get('/scm/requirements', { params: { pageNum: 1, pageSize: 50 } }).then(body => {
         this.records = body.data.records || body.data || []
         this.total = (body.data && body.data.total) || this.records.length
       }).catch(showError).finally(() => { this.loading = false })
     },
     create() {
-      this.$http.post('/scm/requirements', this.form).then(() => {
+      http.post('/scm/requirements', this.form).then(() => {
         this.$message.success('采购需求已创建')
         this.dialog = false
         this.load()
