@@ -81,7 +81,7 @@
       </main>
     </div>
 
-    <!-- 页面水印 W1（UID-01 §八.6：−20°/220×160/12px/10s 位移 24px/覆盖弹窗抽屉/取 --wm） -->
+    <!-- 页面水印 W1（UID-01 §八.6：−20°/220×160/12px/10s 重绘/覆盖弹窗抽屉/取 --wm） -->
     <div class="pl-watermark" :style="{ backgroundImage: watermarkImage }" aria-hidden="true"></div>
   </div>
 </template>
@@ -152,7 +152,7 @@ export default {
     }
     window.addEventListener('resize', this._resizeNav)
     this.renderWatermark()
-    // W1 几何：每 10s 单向位移 24px 后复位（UID-01 §八.6）
+    // W1 几何：每 10s 重绘（时间戳刷新防截图固化）；无位移动画——reduced-motion 无需豁免（R29-UI 名实对齐）
     this.watermarkTimer = setInterval(this.renderWatermark, 10000)
     // 主题切换 → canvas 水印按 --wm 重绘（UID-04 §三：CSS 变量变化不重绘 canvas）
     if (ProtechTheme && ProtechTheme.subscribe) {

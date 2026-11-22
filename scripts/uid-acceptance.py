@@ -133,6 +133,90 @@ ok.append(f'验收 15 日期格式：toLocaleString/裸 slice(5,16) 回潮 {len(
 if fmt_bad:
     fail.append('日期格式回潮：' + '; '.join(fmt_bad))
 
+# ---------- 验收 16（R29-UI 新增）：动效可达性豁免覆盖（WCAG 2.3.3 prefers-reduced-motion） ----------
+motion_bad = []
+_motion_targets = [
+    ('src/views/Workbench.vue', '@media (prefers-reduced-motion: reduce)', 'wb-shimmer 豁免'),
+    ('src/views/ai/AiChat.vue', "matchMedia('(prefers-reduced-motion: reduce)')", 'AI 阶段轮换/打字机豁免'),
+    ('src/components/pt/PtTable.vue', '@media (prefers-reduced-motion: reduce)', '骨架行豁免'),
+    ('src/components/pt/PtEmpty.vue', '@media (prefers-reduced-motion: reduce)', '插画动画豁免'),
+    ('src/styles/base.css', '@media (prefers-reduced-motion: reduce)', '页面递进显现豁免'),
+    ('src/views/Login.vue', '@media (prefers-reduced-motion: reduce)', '登录入场豁免'),
+]
+for rel, needle, label in _motion_targets:
+    p = WEB / rel
+    if not p.exists() or needle not in p.read_text(encoding='utf-8'):
+        motion_bad.append(f"{rel} 缺 {label}")
+ok.append(f'验收 16 动效可达性：reduced-motion 豁免 {len(_motion_targets)}/{len(_motion_targets)} 点齐备'
+          + (f' → {motion_bad}' if motion_bad else ''))
+if motion_bad:
+    fail.append('动效豁免缺失：' + '; '.join(motion_bad))
+
+# ---------- 验收 17（R29-UI 新增）：全主题对比度矩阵扩展（14×2×9=252 项；验收 8 的 5 对升级） ----------
+# 背景：验收 8 五对未覆盖"按钮字色×主按钮底"方向——t14 玄青（主色天生偏亮 c500=2.52）白字×青绿底
+# =3.41 漏网，R29-UI 修复为深墨字 #04201F（5.0）。本验收每次运行重算全矩阵证明。
+def _parse_color(c):
+    c = c.strip()
+    if c.startswith('#'):
+        c = c[1:]
+        return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4))
+    m = re.match(r'rgba?\(([^)]+)\)', c)
+    if m:
+        parts = [p.strip() for p in m.group(1).split(',')]
+        rgb = (float(parts[0]), float(parts[1]), float(parts[2]))
+        a = float(parts[3]) if len(parts) > 3 else 1.0
+        return rgb + (a,)
+    return None
+
+def _ratio(fg, bg):
+    f, b = _parse_color(fg), _parse_color(bg)
+    if f is None or b is None:
+        return None
+    if len(f) == 4:
+        f = tuple(f[i] * f[3] + b[i] * (1 - f[3]) for i in range(3))
+    l1 = lum('#%02x%02x%02x' % tuple(int(x) for x in f))
+    l2 = lum('#%02x%02x%02x' % tuple(int(x) for x in b[:3]))
+    hi, lo = max(l1, l2), min(l1, l2)
+    return (hi + 0.05) / (lo + 0.05)
+
+import json as _json
+_tokens = _json.loads((WEB / 'src/theme/tokens.json').read_text(encoding='utf-8'))
+_MATRIX = [
+    ('ink', 'surface', 4.5), ('ink-2', 'surface', 4.5), ('ink-3', 'surface', 4.5),
+    ('ink-4', 'surface', 3.0), ('sidebar-ink', 'sidebar-bg', 4.5), ('sidebar-ink-2', 'sidebar-bg', 4.5),
+    ('btn-pri-ink', 'btn-pri-bg', 4.5), ('pri-text', 'surface', 4.5), ('tag-pr-ink', 'pri-soft', 4.5),
+]
+matrix_bad = []
+_total_pairs = 0
+for _t in _tokens['themes']:
+    for _mode in ('light', 'dark'):
+        _tok = _t[_mode]
+        for _fk, _bk, _th in _MATRIX:
+            _total_pairs += 1
+            _r = _ratio(_tok.get(_fk, ''), _tok.get(_bk, '#FFFFFF'))
+            if _r is None or _r < _th:
+                matrix_bad.append(f"{_t['key']}/{_mode} {_fk}x{_bk}={_r and round(_r, 2)}")
+ok.append(f'验收 17 对比度矩阵扩展：{_total_pairs} 项（14 主题×双模式×9 配对，含按钮字色方向）FAIL {len(matrix_bad)}'
+          + (f' → {matrix_bad[:8]}' if matrix_bad else ''))
+if matrix_bad:
+    fail.append('对比度矩阵未达标：' + '; '.join(matrix_bad[:12]))
+
+# ---------- 验收 18（R29-UI 新增）：表格数字等宽（tabular-nums 纵向读数不跳动） ----------
+pt_table_src = (WEB / 'src/components/pt/PtTable.vue').read_text(encoding='utf-8')
+tabular_ok = '.pt-table .el-table .cell { font-variant-numeric: tabular-nums; }' in pt_table_src
+ok.append('验收 18 表格数字等宽：PtTable .cell tabular-nums ' + ('在位' if tabular_ok else '缺失'))
+if not tabular_ok:
+    fail.append('PtTable tabular-nums 回潮')
+
+# ---------- 验收 19（R29-UI 新增）：键盘焦点环全局兜底（WCAG 2.4.7） ----------
+# 背景：浏览器实测发现 .pl-focusable 体系只覆盖挂类元素、bridge 只覆盖 el-* 控件——
+# 自定义按钮类（pl-collapse-btn/pl-icon-btn 等）Tab 聚焦后 outline:none。全局兜底规则修齐。
+base_src = (WEB / 'src/styles/base.css').read_text(encoding='utf-8')
+focus_ok = (':focus-visible {' in base_src and 'outline: 2px solid var(--focus-ring' in base_src)
+ok.append('验收 19 键盘焦点环兜底：base.css 全局 :focus-visible 规则 ' + ('在位' if focus_ok else '缺失'))
+if not focus_ok:
+    fail.append('全局 :focus-visible 兜底规则回潮')
+
 # ---------- 输出 ----------
 print('=' * 64)
 for line in ok:

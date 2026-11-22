@@ -152,6 +152,8 @@ export default {
 .pt-table-pager { height: 56px; display: flex; align-items: center; gap: 12px; }
 .pt-table-pager .spacer { flex: 1; }
 .pt-total { font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+/* R29-UI：数字/金额列等宽数字——纵向读数不跳动（tabular-nums 对非数字字形无影响，安全全局） */
+.pt-table .el-table .cell { font-variant-numeric: tabular-nums; }
 
 /* SPRINT-UI-2：首屏骨架（shimmer 扫光走令牌色，禁自创 hex） */
 .pt-skeleton { padding: 4px 0; }

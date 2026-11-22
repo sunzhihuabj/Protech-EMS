@@ -115,7 +115,8 @@
                   @keydown.enter.native="onEnter" :disabled="thinking" />
         <div class="input-btns">
           <el-button v-if="speechSupported" size="medium" :type="listening ? 'danger' : 'default'"
-                     icon="el-icon-microphone" @click="toggleMic">{{ listening ? '停止' : '🎤' }}</el-button>
+                     icon="el-icon-microphone" :aria-label="listening ? '停止语音输入' : '开始语音输入'"
+                     @click="toggleMic">{{ listening ? '停止' : '🎤' }}</el-button>
           <el-button v-if="thinking" size="medium" type="danger" icon="el-icon-video-pause"
                      @click="stopGen">停止</el-button>
           <el-button v-else type="primary" icon="el-icon-s-promotion" @click="send" class="send-btn">发送</el-button>
@@ -295,6 +296,11 @@ export default {
       this.clearPhase()
     },
     startPhase() {
+      // R29-UI：prefers-reduced-motion 用户豁免阶段轮换（前庭安全，WCAG 2.3.3）——固定单文案
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        this.phaseText = '正在处理…'
+        return
+      }
       const phases = ['正在分析需求…', 'Hermes 正在推理…', '正在整合结论…', '即将完成…']
       let i = 0
       this.phaseText = phases[0]
@@ -370,6 +376,12 @@ export default {
       const full = msg.text
       const m = { role: 'ai', text: '', meta: msg.meta }
       conv.messages.push(m)
+      // R29-UI：prefers-reduced-motion 豁免逐字显示（直接呈现全文）
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        m.text = full
+        this.scrollBottom()
+        return
+      }
       let i = 0
       const step = Math.max(2, Math.ceil(full.length / 60))
       const timer = setInterval(() => {

@@ -16,6 +16,14 @@ html, body, #app {
 
 * { box-sizing: border-box; }
 
+/* R29-UI：键盘焦点环全局兜底（WCAG 2.4.7）——浏览器实测发现 .pl-focusable 体系未覆盖自定义
+   按钮类（pl-collapse-btn 等），Tab 聚焦后 outline:none。:focus-visible 只在键盘导航时出现，
+   鼠标点击不触发；.pl-focusable 双环与 bridge 的 el-button 规则特异性更高不受影响。 */
+:focus-visible {
+  outline: 2px solid var(--focus-ring, #5C6771);
+  outline-offset: 1px;
+}
+
 /* SPRINT-UID-R15：全局数字等宽（金额/编码对齐不跳动，UID-01 §七数据可读性外延） */
 .el-table td, .el-table th, .el-descriptions__body, .el-statistic, .pl-num {
   font-variant-numeric: tabular-nums;

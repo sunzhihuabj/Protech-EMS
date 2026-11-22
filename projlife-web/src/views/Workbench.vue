@@ -330,4 +330,8 @@ export default {
   background: linear-gradient(90deg, var(--surface-2, #eef1f6) 25%, var(--surface-3, #f8fafc) 50%, var(--surface-2, #eef1f6) 75%);
   background-size: 200% 100%; animation: wb-shimmer 1.4s infinite; }
 @keyframes wb-shimmer { 0% { background-position: 200% 0 } 100% { background-position: -200% 0 } }
+/* R29-UI：动效可达性（WCAG 2.3.3）——shimmer 与 PtTable/PtEmpty 同口径豁免 */
+@media (prefers-reduced-motion: reduce) {
+  .wb-notif-skel { animation: none; }
+}
 </style>
