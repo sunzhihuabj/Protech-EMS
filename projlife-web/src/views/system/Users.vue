@@ -1,47 +1,36 @@
 <template>
   <div class="pl-page">
     <el-card shadow="never">
-      <div class="pl-toolbar">
-        <el-input v-model="query.keyword" placeholder="姓名/登录名/工号" size="small" style="width: 220px" clearable
-                  @keyup.enter.native="load" @clear="load" />
-        <el-button size="small" type="primary" icon="el-icon-search" @click="load">查询</el-button>
-        <div class="spacer"></div>
-        <el-button v-permission="'org:user:manage'" size="small" @click="openImport">批量导入</el-button>
-        <el-button v-permission="'org:user:manage'" size="small" @click="exportUsers">导出</el-button>
-        <el-button v-permission="'org:user:manage'" size="small" type="primary" icon="el-icon-plus" @click="openCreate">新增用户</el-button>
-      </div>
+      <!-- ① PtFilterBar 筛选（对齐 GET /api/v1/org/users：PageReq + UserPageQuery——
+           SysUserMapper.selectUserPage 支持 keyword(username/real_name/user_code LIKE)/deptId(eq)/status(eq)） -->
+      <pt-filter-bar :fields="filterFields" :model.sync="query" collapsed @search="onFilter" @reset="onFilter" />
 
-      <el-table :data="records" v-loading="loading" size="small" row-key="id">
-        <el-table-column prop="userCode" label="工号" width="90" />
-        <el-table-column prop="username" label="登录名" min-width="140" />
-        <el-table-column prop="realName" label="姓名" width="110" />
-        <el-table-column prop="phone" label="手机号" width="130" />
-        <el-table-column prop="deptName" label="部门" width="110">
-          <template slot-scope="{ row }">{{ deptName(row.deptId) }}</template>
-        </el-table-column>
-        <el-table-column prop="roleNames" label="角色" min-width="140">
-          <template slot-scope="{ row }">{{ (row.roleNames || []).join('、') }}</template>
-        </el-table-column>
-        <el-table-column prop="status" label="状态" width="80">
-          <template slot-scope="{ row }">
-            <!-- B1：用户状态字典（ACTIVE/FROZEN） -->
-            <pt-status-tag :value="row.status" :dict="userStatusDict" />
-          </template>
-        </el-table-column>
-        <el-table-column prop="lastLoginAt" label="最近登录" width="160" />
-        <el-table-column label="操作" width="220">
-          <template slot-scope="{ row }">
-            <el-button size="mini" type="text" @click="openEdit(row)">编辑</el-button>
-            <el-button size="mini" type="text" @click="toggleFreeze(row)">{{ row.status === 'ACTIVE' ? '冻结' : '解冻' }}</el-button>
-            <el-button size="mini" type="text" @click="resetPwd(row)">重置密码</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-      <el-pagination background layout="total, prev, pager, next" :total="total"
-                     :page-size="query.pageSize" :current-page.sync="query.pageNum" @current-change="load" />
+      <!-- ②③④ PtTable：toolbar 操作 / 内置分页（PageReq 真分页，total 接 body.data.total）；
+           操作列 编辑/冻结(解冻 confirm)/重置密码(prompt) 全保留，批量导入/导出入口保留 -->
+      <pt-table :columns="columns" :data="records" :loading="loading" :total="total"
+                :page.sync="page" @page-change="onPage"
+                aria-label="用户清单" empty-type="no-data" empty-label="用户"
+                empty-action-text="新增用户" @empty-action="openCreate">
+        <template slot="toolbar">
+          <el-button v-permission="'org:user:manage'" size="small" @click="openImport">批量导入</el-button>
+          <el-button v-permission="'org:user:manage'" size="small" @click="exportUsers">导出</el-button>
+          <el-button v-permission="'org:user:manage'" size="small" type="primary" icon="el-icon-plus" @click="openCreate">新增用户</el-button>
+        </template>
+        <template slot="cell-deptId" slot-scope="{ row }">{{ deptName(row.deptId) }}</template>
+        <template slot="cell-roleNames" slot-scope="{ row }">{{ (row.roleNames || []).join('、') }}</template>
+        <template slot="cell-status" slot-scope="{ row }">
+          <!-- B1：用户状态字典（ACTIVE/FROZEN） -->
+          <pt-status-tag :value="row.status" :dict="userStatusDict" />
+        </template>
+        <template slot="actions" slot-scope="{ row }">
+          <el-button size="mini" type="text" @click.stop="openEdit(row)">编辑</el-button>
+          <el-button size="mini" type="text" @click.stop="toggleFreeze(row)">{{ row.status === 'ACTIVE' ? '冻结' : '解冻' }}</el-button>
+          <el-button size="mini" type="text" @click.stop="resetPwd(row)">重置密码</el-button>
+        </template>
+      </pt-table>
     </el-card>
 
-    <!-- 新增/编辑 -->
+    <!-- 新增/编辑（含角色分配多选，保留） -->
     <el-dialog :title="form.id ? '编辑用户' : '新增用户'" :visible.sync="dialog" width="560px">
       <el-form label-width="70px" size="small">
         <el-form-item label="工号" required>
@@ -111,21 +100,32 @@
 </template>
 
 <script>
-import { PtStatusTag } from '@/components/pt'
-// B1：状态字典单一来源（org user：ACTIVE/FROZEN）
-import { USER_STATUS } from '@/dicts/common'
-import http from '@/api/request'
+import { PtFilterBar, PtTable, PtStatusTag } from '@/components/pt'
+// B1：状态字典单一来源（org user：ACTIVE/FROZEN，与 UserController.changeStatus 权威值一致）
+import { USER_STATUS, dictOptions } from '@/dicts/common'
+import http, { showError } from '@/api/request'
 
 export default {
   name: 'UsersPage',
-  components: { PtStatusTag },
+  components: { PtFilterBar, PtTable, PtStatusTag },
   data() {
     return {
       userStatusDict: USER_STATUS,
+      columns: [
+        { prop: 'userCode', label: '工号', width: 90 },
+        { prop: 'username', label: '登录名', minWidth: 140 },
+        { prop: 'realName', label: '姓名', width: 110 },
+        { prop: 'phone', label: '手机号', width: 130 },
+        { prop: 'deptId', label: '部门', width: 130 },
+        { prop: 'roleNames', label: '角色', minWidth: 140 },
+        { prop: 'status', label: '状态', width: 96 },
+        { prop: 'lastLoginAt', label: '最近登录', width: 160 }
+      ],
       records: [],
       total: 0,
       loading: false,
-      query: { pageNum: 1, pageSize: 20, keyword: '' },
+      query: { pageNum: 1, pageSize: 20, keyword: '', deptId: '', status: '' },
+      page: { pageNum: 1, pageSize: 20 },
       dialog: false,
       form: {},
       roles: [],
@@ -137,18 +137,35 @@ export default {
       importResult: null
     }
   },
+  computed: {
+    /** 部门下拉依赖异步加载的组织树，故为 computed */
+    filterFields() {
+      return [
+        { prop: 'keyword', label: '姓名/登录名/工号' },
+        { prop: 'deptId', label: '部门', type: 'select', options: this.flatDepts.map(d => ({ value: d.id, label: d.label })) },
+        { prop: 'status', label: '状态', type: 'select', options: dictOptions(USER_STATUS) }
+      ]
+    }
+  },
   mounted() {
     this.load()
     this.loadRoles()
     this.loadDepts()
   },
   methods: {
+    onPage(p) { this.query.pageNum = p.pageNum; this.query.pageSize = p.pageSize; this.load() },
+    onFilter() { this.query.pageNum = 1; this.page.pageNum = 1; this.load() },
     load() {
       this.loading = true
-      http.get('/org/users', { params: this.query }).then(body => {
+      // 空串不进 URL（deptId 为 Long，避免后端空串转换歧义；与 UserPageQuery 字段一一对应）
+      const params = { pageNum: this.query.pageNum, pageSize: this.query.pageSize }
+      if (this.query.keyword) params.keyword = this.query.keyword
+      if (this.query.deptId) params.deptId = this.query.deptId
+      if (this.query.status) params.status = this.query.status
+      http.get('/org/users', { params }).then(body => {
         this.records = (body.data && body.data.records) || []
         this.total = (body.data && body.data.total) || 0
-      }).catch(e => this.$showError(e)).finally(() => { this.loading = false })
+      }).catch(showError).finally(() => { this.loading = false })
     },
     loadRoles() {
       http.get('/org/roles').then(body => { this.roles = body.data || [] }).catch(() => {})
@@ -196,11 +213,14 @@ export default {
       }).catch(e => this.$showError(e))
     },
     toggleFreeze(row) {
-      const status = row.status === 'ACTIVE' ? 'FROZEN' : 'ACTIVE'
-      http.put(`/org/users/${row.id}/status`, { status }).then(() => {
-        this.$message.success(status === 'ACTIVE' ? '已解冻' : '已冻结')
-        this.load()
-      }).catch(e => this.$showError(e))
+      const freeze = row.status === 'ACTIVE'
+      this.$confirm(`确认${freeze ? '冻结' : '解冻'}用户 ${row.realName}（${row.username}）？`, freeze ? '冻结确认' : '解冻确认', { type: 'warning' })
+        .then(() => http.put(`/org/users/${row.id}/status`, { status: freeze ? 'FROZEN' : 'ACTIVE' }))
+        .then(() => {
+          this.$message.success(freeze ? '已冻结' : '已解冻')
+          this.load()
+        })
+        .catch(e => { if (e !== 'cancel') this.$showError(e) })
     },
     resetPwd(row) {
       this.$prompt('输入新密码（至少 8 位，用户首登强制修改）', `重置密码：${row.realName}`, {

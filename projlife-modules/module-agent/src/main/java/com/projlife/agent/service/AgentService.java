@@ -246,10 +246,10 @@ public class AgentService {
         return result;
     }
 
-    /** 任务状态机：ACCEPTED → RUNNING → SUCCEEDED/FAILED（演示通道由执行器回填终态） */
+    /** 任务状态机：ACCEPTED → RUNNING → SUCCEEDED/FAILED（演示通道由执行器回填终态）；评审 B-6：状态查询透传 sessionRef 做归属校验 */
     public Map<String, Object> taskStatus(String sessionRef, String taskId) {
         mustActiveSession(sessionRef);
-        return executor.taskStatus(taskId);
+        return executor.taskStatus(sessionRef, taskId);
     }
 
     // ---------- HMAC 签名校验（FR-AGT-02） ----------

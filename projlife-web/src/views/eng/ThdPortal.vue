@@ -9,40 +9,30 @@
         <el-empty description="送货单经 DN 编号登记后打印留痕（printed_at/by），字段不含价格" :image-size="70" />
       </el-tab-pane>
 
-      <!-- 人员授权 -->
+      <!-- 人员项目授权 -->
       <el-tab-pane label="人员项目授权" name="grants">
-        <div class="pl-toolbar">
-          <el-button v-permission="'thd:portal'" size="small" type="primary" icon="el-icon-key" @click="grantDialog = true">授权进场</el-button>
-          <span class="spacer"></span>
-          <el-select v-model="grantStatus" size="small" style="width:140px" @change="loadGrants">
-            <el-option value="" label="全部状态" />
-            <el-option value="GRANTED" label="生效中" />
-            <el-option value="EXPIRED" label="已到期" />
-            <el-option value="REVOKED" label="已撤销" />
-          </el-select>
-        </div>
+        <!-- ① PtFilterBar 筛选（对齐 GET /api/v1/thd/worker-projects：Controller page 实参仅
+             status(eq) 可选；keyword 后端不支持，按"不造假"裁决不加）；列表为全量 List，分页前端切片 -->
+        <pt-filter-bar :fields="grantFields" :model.sync="grantQuery" collapsed @search="onGrantFilter" @reset="onGrantFilter" />
         <p class="muted">黑名单生效人员将被拦截（THD-BLACKLISTED）；授权到期自动 EXPIRED（job 扫描）；撤销需填原因。</p>
-        <el-table :data="grants" size="small" border v-loading="grantsLoading" aria-label="授权列表">
-          <el-table-column prop="id" label="ID" width="60" />
-          <el-table-column prop="workerId" label="人员ID" width="90" />
-          <el-table-column prop="mdProjectId" label="项目ID" width="90" />
-          <el-table-column prop="authStart" label="授权起" width="110" />
-          <el-table-column prop="authEnd" label="授权止" width="110" />
-          <el-table-column label="状态" width="100">
-            <template slot-scope="{ row }">
-              <!-- B1：授权状态权威值 GRANTED/REVOKED/FROZEN（EXPIRED 由 job 置入） -->
-              <pt-status-tag :value="row.status" :dict="grantStatusDict" />
-            </template>
-          </el-table-column>
-          <el-table-column prop="frozenReason" label="冻结/撤销原因" min-width="150" show-overflow-tooltip />
-          <el-table-column label="操作" width="90" fixed="right">
-            <template slot-scope="{ row }">
-              <el-button v-if="row.status === 'GRANTED'" size="mini" type="text" class="thd-danger"
-                         v-permission="'thd:portal'" @click="revokeGrant(row)">撤销</el-button>
-              <span v-else class="pl-empty-val">—</span>
-            </template>
-          </el-table-column>
-        </el-table>
+        <!-- ②③④ PtTable：授权进场入口入 toolbar；撤销（prompt 必填原因）保留 -->
+        <pt-table :columns="grantColumns" :data="pagedGrants" :loading="grantsLoading" :total="grants.length"
+                  :page.sync="grantPage" @page-change="onGrantPage"
+                  aria-label="授权列表" empty-type="no-data" empty-label="授权记录"
+                  empty-action-text="授权进场" @empty-action="grantDialog = true">
+          <template slot="toolbar">
+            <el-button v-permission="'thd:portal'" size="small" type="primary" icon="el-icon-key" @click="grantDialog = true">授权进场</el-button>
+          </template>
+          <template slot="cell-status" slot-scope="{ row }">
+            <!-- B1：授权状态权威值 GRANTED/REVOKED/FROZEN（EXPIRED 由 job 置入） -->
+            <pt-status-tag :value="row.status" :dict="grantStatusDict" />
+          </template>
+          <template slot="actions" slot-scope="{ row }">
+            <el-button v-if="row.status === 'GRANTED'" size="mini" type="text" class="thd-danger"
+                       v-permission="'thd:portal'" @click.stop="revokeGrant(row)">撤销</el-button>
+            <span v-else class="pl-empty-val">—</span>
+          </template>
+        </pt-table>
       </el-tab-pane>
 
       <!-- 考核评价 -->
@@ -88,29 +78,21 @@
             <el-form-item><el-button v-permission="'thd:portal'" size="small" type="danger" @click="blacklistAdd">拉黑</el-button></el-form-item>
           </el-form>
           <p class="muted">解除走 /release（留解除日期）；解除后可重新授权进场。</p>
-          <el-table :data="blacklists" size="small" border v-loading="blLoading" style="margin-top:8px" aria-label="黑名单列表">
-            <el-table-column prop="id" label="ID" width="60" />
-            <el-table-column label="对象类型" width="90">
-              <template slot-scope="{ row }">{{ dictLabel(targetTypeDict, row.targetType) }}</template>
-            </el-table-column>
-            <el-table-column prop="targetId" label="对象ID" width="80" />
-            <el-table-column prop="reason" label="拉黑原因" min-width="160" show-overflow-tooltip />
-            <el-table-column prop="effectiveDate" label="生效日" width="110" />
-            <el-table-column prop="releaseDate" label="解除日" width="110" />
-            <el-table-column label="状态" width="90">
-              <template slot-scope="{ row }">
-                <!-- B1：黑名单状态权威值 ACTIVE/RELEASED（ThdBlacklist） -->
-                <pt-status-tag :value="row.status" :dict="blacklistStatusDict" />
-              </template>
-            </el-table-column>
-            <el-table-column label="操作" width="90" fixed="right">
-              <template slot-scope="{ row }">
-                <el-button v-if="row.status === 'ACTIVE'" size="mini" type="text" class="thd-danger"
-                           v-permission="'thd:portal'" @click="releaseBlacklist(row)">解除</el-button>
-                <span v-else class="pl-empty-val">—</span>
-              </template>
-            </el-table-column>
-          </el-table>
+          <!-- GET /thd/blacklist 无任何查询参数（Controller 无 @RequestParam）→ 不加筛选条（不造假）；分页前端切片 -->
+          <pt-table :columns="blColumns" :data="pagedBlacklists" :loading="blLoading" :total="blacklists.length"
+                    :page.sync="blPage" @page-change="onBlPage" style="margin-top: 8px"
+                    aria-label="黑名单列表" empty-type="no-data" empty-label="黑名单记录">
+            <template slot="cell-targetType" slot-scope="{ row }">{{ dictLabel(targetTypeDict, row.targetType) }}</template>
+            <template slot="cell-status" slot-scope="{ row }">
+              <!-- B1：黑名单状态权威值 ACTIVE/RELEASED（ThdBlacklist） -->
+              <pt-status-tag :value="row.status" :dict="blacklistStatusDict" />
+            </template>
+            <template slot="actions" slot-scope="{ row }">
+              <el-button v-if="row.status === 'ACTIVE'" size="mini" type="text" class="thd-danger"
+                         v-permission="'thd:portal'" @click.stop="releaseBlacklist(row)">解除</el-button>
+              <span v-else class="pl-empty-val">—</span>
+            </template>
+          </pt-table>
         </el-card>
       </el-tab-pane>
     </el-tabs>
@@ -147,14 +129,14 @@
 <script>
 import http from '@/api/request'
 import { showError } from '@/api/request'
-import { PtStatusTag } from '@/components/pt'
+import { PtFilterBar, PtTable, PtStatusTag } from '@/components/pt'
 // B1：状态字典单一来源（ThdWorkerProject/ThdBlacklist 权威值）
 import { THD_GRANT_STATUS, THD_BLACKLIST_STATUS } from '@/dicts/eng'
-import { THD_TARGET_TYPE, EVAL_GRADE, dictLabel } from '@/dicts/common'
+import { THD_TARGET_TYPE, EVAL_GRADE, dictLabel, dictOptions } from '@/dicts/common'
 
 export default {
   name: 'ThdPortal',
-  components: { PtStatusTag },
+  components: { PtFilterBar, PtTable, PtStatusTag },
   data() {
     return {
       tab: 'notes',
@@ -162,12 +144,47 @@ export default {
       blacklistStatusDict: THD_BLACKLIST_STATUS,
       targetTypeDict: THD_TARGET_TYPE,
       evalGradeDict: EVAL_GRADE,
+      grantColumns: [
+        { prop: 'id', label: 'ID', width: 60 },
+        { prop: 'workerId', label: '人员ID', width: 90 },
+        { prop: 'mdProjectId', label: '项目ID', width: 90 },
+        { prop: 'authStart', label: '授权起', width: 110 },
+        { prop: 'authEnd', label: '授权止', width: 110 },
+        { prop: 'status', label: '状态', width: 100 },
+        { prop: 'frozenReason', label: '冻结/撤销原因', minWidth: 150 }
+      ],
+      blColumns: [
+        { prop: 'id', label: 'ID', width: 60 },
+        { prop: 'targetType', label: '对象类型', width: 100 },
+        { prop: 'targetId', label: '对象ID', width: 80 },
+        { prop: 'reason', label: '拉黑原因', minWidth: 160 },
+        { prop: 'effectiveDate', label: '生效日', width: 110 },
+        { prop: 'releaseDate', label: '解除日', width: 110 },
+        { prop: 'status', label: '状态', width: 90 }
+      ],
       noteDialog: false, noteForm: {},
       grantDialog: false, grantForm: {},
-      grants: [], grantsLoading: false, grantStatus: '',
+      grants: [], grantsLoading: false,
+      // 筛选模型对齐 ThdPortalController.grants(status)；全量 List 返回 → 前端切片分页
+      grantQuery: { status: '' },
+      grantPage: { pageNum: 1, pageSize: 20 },
+      blPage: { pageNum: 1, pageSize: 20 },
       evalForm: { targetType: 'CREW' }, evalResult: null,
       blForm: { targetType: 'WORKER' },
       blacklists: [], blLoading: false
+    }
+  },
+  computed: {
+    grantFields() {
+      return [{ prop: 'status', label: '状态', type: 'select', options: dictOptions(THD_GRANT_STATUS) }]
+    },
+    pagedGrants() {
+      const s = (this.grantPage.pageNum - 1) * this.grantPage.pageSize
+      return this.grants.slice(s, s + this.grantPage.pageSize)
+    },
+    pagedBlacklists() {
+      const s = (this.blPage.pageNum - 1) * this.blPage.pageSize
+      return this.blacklists.slice(s, s + this.blPage.pageSize)
     }
   },
   mounted() {
@@ -181,9 +198,13 @@ export default {
     }
   },
   methods: {
+    dictLabel,
+    onGrantFilter() { this.grantPage.pageNum = 1; this.loadGrants() },
+    onGrantPage(p) { this.grantPage = { pageNum: p.pageNum, pageSize: p.pageSize } },
+    onBlPage(p) { this.blPage = { pageNum: p.pageNum, pageSize: p.pageSize } },
     loadGrants() {
       this.grantsLoading = true
-      http.get('/thd/worker-projects', { params: { status: this.grantStatus || undefined } })
+      http.get('/thd/worker-projects', { params: { status: this.grantQuery.status || undefined } })
         .then(body => { this.grants = body.data || [] })
         .catch(showError).finally(() => { this.grantsLoading = false })
     },
@@ -246,4 +267,5 @@ export default {
 <style scoped>
 .thd-danger { color: var(--danger); }
 .thd-danger:hover { color: var(--danger-ink, #B3261E); }
+.muted { color: var(--ink-3); font-size: 12px; }
 </style>

@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -99,21 +100,23 @@ public class AgentCapabilityExecutor {
             default:
                 throw BizException.blocked("AGT-FORBIDDEN", "能力未注册: " + capability, null);
         }
-        // 幂等：同 Idempotency-Key 复用结果（taskId 由服务层统一编号）
+        // 幂等：同 Idempotency-Key 复用结果（taskId 由服务层统一编号）；评审 B-6：注册时记归属 sessionRef
         Map<String, Object> record = new HashMap<>();
         record.put("taskId", taskId);
         record.put("capability", capability);
         record.put("status", "SUCCEEDED");
         record.put("idempotencyKey", idempotencyKey);
+        record.put("sessionRef", session == null ? null : session.getSessionRef());
         record.put("result", data);
         tasks.put(taskId, record);
         data.put("taskState", record.get("status"));
         return data;
     }
 
-    public Map<String, Object> taskStatus(String taskId) {
+    /** 评审 B-6：任务归属校验——仅创建任务的会话可查询状态（sessionRef 不匹配按不存在口径，防任务号枚举） */
+    public Map<String, Object> taskStatus(String sessionRef, String taskId) {
         Map<String, Object> record = tasks.get(taskId);
-        if (record == null) {
+        if (record == null || !Objects.equals(sessionRef, record.get("sessionRef"))) {
             throw BizException.notFound("任务不存在: " + taskId);
         }
         Map<String, Object> status = new HashMap<>();

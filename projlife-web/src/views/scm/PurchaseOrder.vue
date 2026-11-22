@@ -10,9 +10,9 @@
       <pt-table :columns="columns" :data="orders" :loading="loading" :total="total"
                 :page.sync="page" @page-change="onPage" @row-click="showDetail"
                 aria-label="采购订单台账" empty-type="no-data" empty-label="采购订单"
-                empty-action-text="新建采购订单" @empty-action="dialog = true">
+                empty-action-text="新建采购订单" @empty-action="openPoDialog">
         <template slot="toolbar">
-          <el-button v-permission="'scm:order:create'" size="small" type="primary" icon="el-icon-plus" @click="dialog = true">新建 PO</el-button>
+          <el-button v-permission="'scm:order:create'" size="small" type="primary" icon="el-icon-plus" @click="openPoDialog">新建 PO</el-button>
         </template>
         <template slot="cell-supplierId" slot-scope="{ row }">
           <!-- B1：supplierId → 供应商名称（GET /scm/suppliers，无权限静默降级 ID:{id}） -->
@@ -39,15 +39,38 @@
         </div>
       </div>
     </el-drawer>
-    <el-dialog title="新建采购订单" :visible.sync="dialog" width="440px">
-      <el-form label-width="75px" size="small">
-        <el-form-item label="项目ID" required><el-input v-model.trim="form.projectId" /></el-form-item>
-        <el-form-item label="供应商ID" required><el-input v-model.trim="form.supplierId" /></el-form-item>
-        <el-form-item label="金额"><el-input v-model.trim="form.amount" /></el-form-item>
+    <!-- R35-2 契约修复：对齐 createOrder（legalEntityId/items[] 必填，materialId/qty 行必填）——
+         原弹窗发 projectId/supplierId/amount 三字段（legalEntityId 缺失必 NumberFormatException 500） -->
+    <el-dialog title="新建采购订单" :visible.sync="dialog" width="560px">
+      <el-form label-width="90px" size="small">
+        <el-form-item label="我方主体" required>
+          <el-select v-model="form.legalEntityId" style="width: 100%">
+            <el-option :value="1" label="PRT 特固兰（demo）" /><el-option :value="2" label="TLD 天立达（demo）" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="供应商" required>
+          <el-select v-model="form.supplierId" filterable style="width: 100%">
+            <el-option v-for="s in suppliers" :key="s.id" :value="s.id" :label="s.supplierName || s.supplierCode" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="税率">
+          <el-input-number v-model="form.taxRate" :min="0" :max="1" :step="0.01" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="明细行" required>
+          <div v-for="(item, idx) in form.items" :key="idx" style="display: flex; gap: 6px; margin-bottom: 6px">
+            <el-select v-model="item.materialId" filterable placeholder="物料" style="width: 40%">
+              <el-option v-for="m in materials" :key="m.id" :value="m.id" :label="(m.materialCode || '') + ' ' + (m.materialName || '')" />
+            </el-select>
+            <el-input-number v-model="item.qty" :min="0.001" placeholder="数量" style="width: 26%" />
+            <el-input-number v-model="item.unitPrice" :min="0" placeholder="单价" style="width: 26%" />
+            <el-button size="mini" type="text" class="danger-text" @click="form.items.splice(idx, 1)">删</el-button>
+          </div>
+          <el-button size="mini" @click="form.items.push({ materialId: null, qty: 1, unitPrice: null })">+ 加一行</el-button>
+        </el-form-item>
       </el-form>
       <div slot="footer">
         <el-button size="small" @click="dialog = false">取消</el-button>
-        <el-button size="small" type="primary" @click="create">创建</el-button>
+        <el-button size="small" type="primary" :loading="creating" @click="create">创建</el-button>
       </div>
     </el-dialog>
   </div>
@@ -80,7 +103,9 @@ export default {
       orders: [], total: 0, loading: false,
       query: { pageNum: 1, pageSize: 20, status: '' },
       page: { pageNum: 1, pageSize: 20 },
-      dialog: false, form: {}, detail: null, detailDrawer: false
+      dialog: false, creating: false, materials: [],
+      form: { legalEntityId: 1, supplierId: null, taxRate: 0.13, items: [{ materialId: null, qty: 1, unitPrice: null }] },
+      detail: null, detailDrawer: false
     }
   },
   mounted() { this.load(); this.loadSuppliers() },
@@ -109,7 +134,31 @@ export default {
       http.get(`/scm/orders/${row.id}`).then(body => { this.detail = body.data; this.detailDrawer = true }).catch(showError)
     },
     create() {
-      http.post('/scm/orders', this.form).then(() => { this.$message.success('PO 已创建'); this.dialog = false; this.load() }).catch(showError)
+      // R35-2 契约修复：legalEntityId/items[]（materialId/qty 必填）对齐 createOrder
+      if (!this.form.supplierId) { this.$message.warning('请选择供应商'); return }
+      const items = (this.form.items || []).filter(i => i.materialId && i.qty)
+      if (!items.length) { this.$message.warning('至少一行明细（物料+数量）'); return }
+      this.creating = true
+      http.post('/scm/orders', {
+        legalEntityId: this.form.legalEntityId,
+        supplierId: this.form.supplierId,
+        taxRate: this.form.taxRate,
+        items: items
+      }).then(() => { this.$message.success('PO 已创建'); this.dialog = false; this.load() }).catch(showError).finally(() => { this.creating = false })
+    },
+    /** R35-2：打开弹窗时懒加载供应商/物料下拉数据 */
+    openPoDialog() {
+      this.dialog = true
+      if (!this.suppliers.length) {
+        http.get('/scm/suppliers', { params: { pageNum: 1, pageSize: 100 } }).then(body => {
+          this.suppliers = (body.data && body.data.records) || []
+        }).catch(showError)
+      }
+      if (!this.materials.length) {
+        http.get('/mdm/materials', { params: { pageNum: 1, pageSize: 100 } }).then(body => {
+          this.materials = (body.data && body.data.records) || []
+        }).catch(showError)
+      }
     },
     dispatch() {
       http.post(`/scm/orders/${this.detail.id}/dispatch`).then(() => { this.$message.success('已下发'); this.load() }).catch(showError)

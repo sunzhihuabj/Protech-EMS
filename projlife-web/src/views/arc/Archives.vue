@@ -18,28 +18,25 @@
             <el-form-item><el-button v-permission="'arc:manage'" size="small" type="primary" @click="borrow">借出</el-button></el-form-item>
           </el-form>
           <p class="muted">借出后可归还；应还日已过由逾期扫描置 OVERDUE（job）。</p>
-          <el-table :data="borrows" size="small" border v-loading="borrowsLoading" style="margin-top:8px" aria-label="借阅单列表">
-            <el-table-column prop="id" label="ID" width="60" />
-            <el-table-column prop="borrowNo" label="借阅单号" width="150" />
-            <el-table-column prop="archiveId" label="档案ID" width="90" />
-            <el-table-column prop="borrowerId" label="借阅人" width="80" />
-            <el-table-column prop="purpose" label="用途" min-width="150" show-overflow-tooltip />
-            <el-table-column prop="borrowDate" label="借出日" width="110" />
-            <el-table-column prop="dueDate" label="应还日" width="110" />
-            <el-table-column label="状态" width="96">
-              <template slot-scope="{ row }">
-                <!-- B1：借阅/档案状态权威值 IN/OUT/OVERDUE/RETURNED/DESTROYED -->
-                <pt-status-tag :value="row.status" :dict="arcStatusDict" />
-              </template>
-            </el-table-column>
-            <el-table-column label="操作" width="90" fixed="right">
-              <template slot-scope="{ row }">
-                <el-button v-if="row.status === 'OUT' || row.status === 'OVERDUE'" size="mini" type="text" class="arc-return"
-                           v-permission="'arc:manage'" @click="giveBack(row)">归还</el-button>
-                <span v-else class="pl-empty-val">—</span>
-              </template>
-            </el-table-column>
-          </el-table>
+          <!-- ① PtFilterBar 筛选（对齐 GET /api/v1/arc/borrows：Controller page 实参仅 status(eq) 可选；
+               keyword 后端不支持，按"不造假"裁决不加）；借阅单状态只会出现 OUT/OVERDUE/RETURNED
+               （借出置 OUT / 逾期 job 置 OVERDUE / 归还 CAS 置 RETURNED），IN/DESTROYED 属档案状态，
+               选项自 ARC_STATUS 过滤；列表为全量 List，分页前端切片 -->
+          <pt-filter-bar :fields="borrowFields" :model.sync="borrowQuery" collapsed @search="onBorrowFilter" @reset="onBorrowFilter" />
+          <!-- ②③④ PtTable：归还（confirm）操作保留 -->
+          <pt-table :columns="borrowColumns" :data="pagedBorrows" :loading="borrowsLoading" :total="borrows.length"
+                    :page.sync="borrowPage" @page-change="onBorrowPage" style="margin-top: 8px"
+                    aria-label="借阅单列表" empty-type="no-data" empty-label="借阅单">
+            <template slot="cell-status" slot-scope="{ row }">
+              <!-- B1：借阅/档案状态权威值 IN/OUT/OVERDUE/RETURNED/DESTROYED -->
+              <pt-status-tag :value="row.status" :dict="arcStatusDict" />
+            </template>
+            <template slot="actions" slot-scope="{ row }">
+              <el-button v-if="row.status === 'OUT' || row.status === 'OVERDUE'" size="mini" type="text" class="arc-return"
+                         v-permission="'arc:manage'" @click.stop="giveBack(row)">归还</el-button>
+              <span v-else class="pl-empty-val">—</span>
+            </template>
+          </pt-table>
         </el-card>
       </el-tab-pane>
 
@@ -90,29 +87,58 @@
 <script>
 import http from '@/api/request'
 import { showError } from '@/api/request'
-import { PtStatusTag } from '@/components/pt'
+import { PtFilterBar, PtTable, PtStatusTag } from '@/components/pt'
 // B1：状态字典单一来源（ArcBorrow/ArcArchive 权威值）
 import { ARC_STATUS } from '@/dicts/eng'
+import { dictOptions } from '@/dicts/common'
 
 export default {
   name: 'Archives',
-  components: { PtStatusTag },
+  components: { PtFilterBar, PtTable, PtStatusTag },
   data() {
     return {
       tab: 'archives',
       arcStatusDict: ARC_STATUS,
+      borrowColumns: [
+        { prop: 'id', label: 'ID', width: 60 },
+        { prop: 'borrowNo', label: '借阅单号', width: 150 },
+        { prop: 'archiveId', label: '档案ID', width: 90 },
+        { prop: 'borrowerId', label: '借阅人', width: 80 },
+        { prop: 'purpose', label: '用途', minWidth: 150 },
+        { prop: 'borrowDate', label: '借出日', width: 110 },
+        { prop: 'dueDate', label: '应还日', width: 110 },
+        { prop: 'status', label: '状态', width: 96 }
+      ],
+      borrowQuery: { status: '' },
+      borrowPage: { pageNum: 1, pageSize: 20 },
       archDialog: false, archForm: {}, archYear: '2026',
       borrowForm: {}, destroyForm: {}, transferForm: {},
       borrows: [], borrowsLoading: false
+    }
+  },
+  computed: {
+    /** 借阅单只会取 OUT/OVERDUE/RETURNED（ArchiveService 借出/逾期 job/归还 CAS），选项自 ARC_STATUS 过滤 */
+    borrowFields() {
+      return [{
+        prop: 'status', label: '状态', type: 'select',
+        options: dictOptions(ARC_STATUS).filter(o => ['OUT', 'OVERDUE', 'RETURNED'].indexOf(o.value) !== -1)
+      }]
+    },
+    pagedBorrows() {
+      const s = (this.borrowPage.pageNum - 1) * this.borrowPage.pageSize
+      return this.borrows.slice(s, s + this.borrowPage.pageSize)
     }
   },
   watch: {
     tab(val) { if (val === 'borrow') this.loadBorrows() }
   },
   methods: {
+    onBorrowFilter() { this.borrowPage.pageNum = 1; this.loadBorrows() },
+    onBorrowPage(p) { this.borrowPage = { pageNum: p.pageNum, pageSize: p.pageSize } },
     loadBorrows() {
       this.borrowsLoading = true
-      http.get('/arc/borrows').then(body => { this.borrows = body.data || [] })
+      http.get('/arc/borrows', { params: { status: this.borrowQuery.status || undefined } })
+        .then(body => { this.borrows = body.data || [] })
         .catch(showError).finally(() => { this.borrowsLoading = false })
     },
     /** SPRINT-UID-R15：归还（POST /arc/borrows/{id}/return）——修复"借出后无归还按钮"断链 */

@@ -1,23 +1,25 @@
 <template>
   <div>
-    <div class="pl-toolbar">
-      <el-button v-permission="'inv:count:manage'" size="small" type="primary" icon="el-icon-plus" @click="countDialog = true">新建盘点单</el-button>
-      <el-button v-permission="'inv:count:manage'" size="mini" icon="el-icon-cpu" :loading="attrLoading"
-                 :disabled="!countId || !countLines.length" @click="aiAttrib">AI 差异归因</el-button>
-    </div>
-    <el-table :data="countLines" v-loading="countLoading" size="small">
-      <el-table-column prop="id" label="行ID" width="70" />
-      <el-table-column prop="materialId" label="物料" width="90" />
-      <el-table-column prop="bookQty" label="账面" width="100" />
-      <el-table-column prop="actualQty" label="实盘" width="100" />
-      <el-table-column prop="diffQty" label="差异" width="100">
-        <template slot-scope="{ row }">
-          <span v-if="row.diffQty !== null" :style="{ color: Number(row.diffQty) < 0 ? 'var(--danger)' : 'var(--ok)' }">{{ row.diffQty }}</span>
-          <span v-else class="muted">未盘</span>
-        </template>
-      </el-table-column>
-      <el-table-column prop="cause" label="归因(E-37)" width="160" />
-    </el-table>
+    <!-- 盘点行（GET /inv/counts/{id}/lines 按 countId 全量返回，无筛选/分页参数 → 前端切片分页；
+         新建盘点单/AI 差异归因入口入 toolbar；开始盘点/复核差异单保留在表下） -->
+    <pt-table :columns="lineColumns" :data="pagedCountLines" :loading="countLoading" :total="countLines.length"
+              :page.sync="countPage" @page-change="onCountPage"
+              aria-label="盘点行" empty-type="no-data" empty-label="盘点行"
+              empty-action-text="新建盘点单" @empty-action="countDialog = true">
+      <template slot="toolbar">
+        <el-button v-permission="'inv:count:manage'" size="small" type="primary" icon="el-icon-plus" @click="countDialog = true">新建盘点单</el-button>
+        <el-button v-permission="'inv:count:manage'" size="small" icon="el-icon-cpu" :loading="attrLoading"
+                   :disabled="!countId || !countLines.length" @click="aiAttrib">AI 差异归因</el-button>
+      </template>
+      <template slot="cell-diffQty" slot-scope="{ row }">
+        <span v-if="row.diffQty !== null" :style="{ color: Number(row.diffQty) < 0 ? 'var(--danger)' : 'var(--ok)' }">{{ row.diffQty }}</span>
+        <span v-else class="muted">未盘</span>
+      </template>
+      <template slot="cell-cause" slot-scope="{ row }">
+        <!-- E-37 归因中文标签（R34 CHECK_CAUSE 同源） -->
+        {{ row.cause ? dictLabel(checkCauseDict, row.cause) : '—' }}
+      </template>
+    </pt-table>
     <div class="pl-toolbar" style="margin-top: 8px">
       <el-button v-permission="'inv:count:manage'" size="mini" :disabled="!countId" @click="startCount">开始盘点</el-button>
       <el-button v-permission="'inv:count:manage'" size="mini" type="warning" :disabled="!countId" @click="reviewCount">复核生成差异单</el-button>
@@ -25,43 +27,33 @@
 
     <!-- SPRINT-ORPHAN1：差异单台账（此前复核生成后无查询/审批入口） -->
     <h4 class="inv-sub">差异单（A-31 分级：&lt;1 万 L1 / &lt;10 万 L2 / 其余 L3；R11 审 L1，R10/R15 审 L2/L3）</h4>
-    <div class="pl-toolbar" style="margin-bottom: 6px">
-      <el-select v-model="diffFilter" size="mini" style="width: 120px" clearable placeholder="审批状态" @change="loadDiffs">
-        <el-option value="pending" label="待审批" /><el-option value="approved" label="已审批" />
-      </el-select>
-      <el-button size="mini" icon="el-icon-refresh" @click="loadDiffs">刷新</el-button>
-    </div>
-    <el-table :data="diffList" v-loading="diffLoading" size="small" border>
-      <el-table-column prop="id" label="ID" width="60" />
-      <el-table-column prop="diffNo" label="差异单号" width="150" />
-      <el-table-column prop="countId" label="盘点单" width="80" />
-      <el-table-column prop="materialId" label="物料" width="90" />
-      <el-table-column prop="bookQty" label="账面" width="90" />
-      <el-table-column prop="actualQty" label="实盘" width="90" />
-      <el-table-column prop="diffQty" label="差异" width="90">
-        <template slot-scope="{ row }">
-          <span :style="{ color: Number(row.diffQty) < 0 ? 'var(--danger)' : 'var(--ok)' }">{{ row.diffQty }}</span>
-        </template>
-      </el-table-column>
-      <el-table-column prop="diffAmount" label="差异金额" width="100" align="right" />
-      <el-table-column prop="cause" label="归因(E-37)" width="150" />
-      <el-table-column prop="approvalLevel" label="级别" width="70">
-        <template slot-scope="{ row }"><el-tag size="mini">{{ row.approvalLevel }}</el-tag></template>
-      </el-table-column>
-      <el-table-column label="状态" width="90">
-        <template slot-scope="{ row }">
-          <el-tag v-if="row.approvedAt" size="mini" type="success">已闭环</el-tag>
-          <el-tag v-else size="mini" type="danger">待审批</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="110" fixed="right">
-        <template slot-scope="{ row }">
-          <el-button v-if="!row.approvedAt" size="mini" type="text" class="inv-act"
-                     v-permission="'inv:count:manage'" @click="approveDiff(row)">批{{ row.approvalLevel }}</el-button>
-          <span v-else class="pl-empty-val">—</span>
-        </template>
-      </el-table-column>
-    </el-table>
+    <!-- ① PtFilterBar 筛选（对齐 GET /api/v1/inv/counts/diffs：Controller page 实参仅 approved(Boolean)
+         可选；pending/approved 前端映射 false/true，其余状态参数后端不支持）；
+         差异单为全量 List，分页前端切片 -->
+    <pt-filter-bar :fields="diffFields" :model.sync="diffQuery" collapsed @search="onDiffFilter" @reset="onDiffFilter" />
+    <pt-table :columns="diffColumns" :data="pagedDiffs" :loading="diffLoading" :total="diffList.length"
+              :page.sync="diffPage" @page-change="onDiffPage"
+              aria-label="差异单" empty-type="no-data" empty-label="差异单">
+      <template slot="toolbar">
+        <el-button size="small" icon="el-icon-refresh" @click="loadDiffs">刷新</el-button>
+      </template>
+      <template slot="cell-diffQty" slot-scope="{ row }">
+        <span :style="{ color: Number(row.diffQty) < 0 ? 'var(--danger)' : 'var(--ok)' }">{{ row.diffQty }}</span>
+      </template>
+      <template slot="cell-cause" slot-scope="{ row }">
+        {{ row.cause ? dictLabel(checkCauseDict, row.cause) : '—' }}
+      </template>
+      <template slot="cell-approvalLevel" slot-scope="{ row }"><el-tag size="mini">{{ row.approvalLevel }}</el-tag></template>
+      <template slot="cell-status" slot-scope="{ row }">
+        <el-tag v-if="row.approvedAt" size="mini" type="success">已闭环</el-tag>
+        <el-tag v-else size="mini" type="danger">待审批</el-tag>
+      </template>
+      <template slot="actions" slot-scope="{ row }">
+        <el-button v-if="!row.approvedAt" size="mini" type="text" class="inv-act"
+                   v-permission="'inv:count:manage'" @click.stop="approveDiff(row)">批{{ row.approvalLevel }}</el-button>
+        <span v-else class="pl-empty-val">—</span>
+      </template>
+    </pt-table>
 
     <!-- 盘点弹窗 -->
     <el-dialog title="新建盘点单（CT 编号，A/B/C/FULL）" :visible.sync="countDialog" width="560px">
@@ -87,7 +79,7 @@
       </div>
     </el-dialog>
 
-    <!-- 录入实盘 -->
+    <!-- 录入实盘（R34 归因下拉中文化 CHECK_CAUSE，保留） -->
     <el-dialog title="录入实盘（无归因不调账 E-37）" :visible.sync="entryDialog" width="520px">
       <el-table :data="entryLines" size="mini">
         <el-table-column prop="id" label="行" width="60" />
@@ -96,7 +88,7 @@
         <el-table-column>
           <template slot-scope="{ row }">
             <el-select v-model="row.cause" size="mini" placeholder="归因" clearable style="width: 100%">
-              <el-option v-for="c in causes" :key="c" :value="c" :label="dictLabel(CHECK_CAUSE, c)" />
+              <el-option v-for="c in causes" :key="c" :value="c" :label="dictLabel(checkCauseDict, c)" />
             </el-select>
           </template>
         </el-table-column>
@@ -111,27 +103,74 @@
 
 <script>
 import http from '@/api/request'
-import { CHECK_CAUSE } from '@/dicts/common'
+import { CHECK_CAUSE, dictLabel } from '@/dicts/common'
 import { showError } from '@/api/request'
+import { PtFilterBar, PtTable } from '@/components/pt'
 
 const CAUSES = ['DOC_LAG', 'REPLENISH_UNBOOKED', 'MIX_ENTITY', 'PICK_ERROR', 'LOST', 'MEASURE']
 
 export default {
   name: 'InvCountTab',
+  components: { PtFilterBar, PtTable },
   data() {
     return {
       causes: CAUSES,
+      // 模板内取字典须挂实例（Vue2 模板不解析模块作用域导入）；E-37 六类与后端 InventoryCountService 正则一致
+      checkCauseDict: CHECK_CAUSE,
+      lineColumns: [
+        { prop: 'id', label: '行ID', width: 70 },
+        { prop: 'materialId', label: '物料', width: 90 },
+        { prop: 'bookQty', label: '账面', width: 100, type: 'num' },
+        { prop: 'actualQty', label: '实盘', width: 100, type: 'num' },
+        { prop: 'diffQty', label: '差异', width: 100, type: 'num' },
+        { prop: 'cause', label: '归因(E-37)', width: 160 }
+      ],
+      diffColumns: [
+        { prop: 'id', label: 'ID', width: 60 },
+        { prop: 'diffNo', label: '差异单号', width: 150 },
+        { prop: 'countId', label: '盘点单', width: 80 },
+        { prop: 'materialId', label: '物料', width: 90 },
+        { prop: 'bookQty', label: '账面', width: 90, type: 'num' },
+        { prop: 'actualQty', label: '实盘', width: 90, type: 'num' },
+        { prop: 'diffQty', label: '差异', width: 90, type: 'num' },
+        { prop: 'diffAmount', label: '差异金额', width: 100, type: 'money', align: 'right' },
+        { prop: 'cause', label: '归因(E-37)', width: 150 },
+        { prop: 'approvalLevel', label: '级别', width: 70 },
+        { prop: 'status', label: '状态', width: 90 }
+      ],
+      // 筛选模型对齐 InventoryCountController.diffs(approved)：仅 待审批/已审批 两态
+      diffFields: [
+        { prop: 'approved', label: '审批状态', type: 'select',
+          options: [{ value: 'pending', label: '待审批' }, { value: 'approved', label: '已审批' }] }
+      ],
+      diffQuery: { approved: '' },
       countId: null, countLines: [], countLoading: false,
+      countPage: { pageNum: 1, pageSize: 20 },
+      diffPage: { pageNum: 1, pageSize: 20 },
       countDialog: false, countForm: { countType: 'A' }, countFormLines: [{}],
       entryDialog: false, entryLines: [],
-      diffList: [], diffLoading: false, diffFilter: '',
+      diffList: [], diffLoading: false,
       attrLoading: false, attribResult: null
+    }
+  },
+  computed: {
+    pagedCountLines() {
+      const s = (this.countPage.pageNum - 1) * this.countPage.pageSize
+      return this.countLines.slice(s, s + this.countPage.pageSize)
+    },
+    pagedDiffs() {
+      const s = (this.diffPage.pageNum - 1) * this.diffPage.pageSize
+      return this.diffList.slice(s, s + this.diffPage.pageSize)
     }
   },
   mounted() {
     this.loadDiffs()
   },
   methods: {
+    dictLabel,
+    onCountPage(p) { this.countPage = { pageNum: p.pageNum, pageSize: p.pageSize } },
+    onDiffPage(p) { this.diffPage = { pageNum: p.pageNum, pageSize: p.pageSize } },
+    onDiffFilter() { this.diffPage.pageNum = 1; this.loadDiffs() },
     createCount() {
       const lines = this.countFormLines.filter(l => l.materialId && l.bookQty)
         .map(l => ({ materialId: l.materialId, bookQty: l.bookQty }))
@@ -179,7 +218,10 @@ export default {
     },
     loadDiffs() {
       this.diffLoading = true
-      const params = this.diffFilter ? { approved: this.diffFilter === 'approved' } : {}
+      // approved 为 Boolean：pending→false / approved→true，空=不过滤（对齐 Controller @RequestParam Boolean）
+      const params = {}
+      if (this.diffQuery.approved === 'approved') params.approved = true
+      else if (this.diffQuery.approved === 'pending') params.approved = false
       http.get('/inv/counts/diffs', { params }).then(body => {
         this.diffList = body.data || []
       }).catch(showError).finally(() => { this.diffLoading = false })

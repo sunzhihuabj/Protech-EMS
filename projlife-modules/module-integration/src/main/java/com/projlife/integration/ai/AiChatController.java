@@ -1,14 +1,21 @@
 package com.projlife.integration.ai;
 
 import com.projlife.common.api.ApiResponse;
+import com.projlife.common.context.UserContextHolder;
+import com.projlife.common.exception.BizException;
+import com.projlife.common.exception.ErrorCode;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * AI 对话工作台代理（V26 菜单 /ai/chat）：前端 → 主应用 → AI 网关（Hermes AI-CHAT 契约）。
@@ -20,6 +27,13 @@ public class AiChatController {
 
     private final AiGatewayClient gatewayClient;
     private final org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+
+    /** 评审 D-4：material-match 每 user 日频控上限 */
+    private static final int MATERIAL_MATCH_DAILY_LIMIT = 20;
+    private static final DateTimeFormatter DAY_FMT = DateTimeFormatter.ofPattern("yyyyMMdd");
+    /** key=userId+":"+aiCode，按日整表重置（同 AiGatewayController.dailyCalls 口径） */
+    private final ConcurrentHashMap<String, AtomicInteger> dailyCalls = new ConcurrentHashMap<>();
+    private volatile String quotaDay = LocalDate.now().format(DAY_FMT);
 
     public AiChatController(AiGatewayClient gatewayClient, org.springframework.jdbc.core.JdbcTemplate jdbcTemplate) {
         this.gatewayClient = gatewayClient;
@@ -54,18 +68,36 @@ public class AiChatController {
         return ApiResponse.ok(gatewayClient.call("AI-010", "inv_count", null, payload));
     }
 
-    /** AGT-06 物料模糊匹配（录入端前置查重；样本服务端自取 md_material 前 100 条） */
+    /** AGT-06 物料模糊匹配（录入端前置查重；评审 D-4：样本降为 20 条仅 id/materialCode/materialName/spec 四列 + 每 user 日限 20 次） */
     @PostMapping("/material-match")
     public ApiResponse<Map<String, Object>> materialMatch(@RequestBody Map<String, Object> body) {
+        acquireDailyQuota("AI-006", MATERIAL_MATCH_DAILY_LIMIT);
         Map<String, Object> payload = new HashMap<>(body);
         try {
             List<Map<String, Object>> sample = jdbcTemplate.queryForList(
-                    "SELECT id, material_name AS name, spec FROM md_material WHERE deleted = 0 ORDER BY id DESC LIMIT 100");
+                    "SELECT id, material_code AS materialCode, material_name AS materialName, spec "
+                            + "FROM md_material WHERE deleted = 0 ORDER BY id DESC LIMIT 20");
             payload.put("sample", sample);
         } catch (Exception ignored) {
             payload.put("sample", List.of());
         }
         return ApiResponse.ok(gatewayClient.call("AI-006", "mdm_material", null, payload));
+    }
+
+    /** 评审 D-4：material-match 轻量频控，key=userId+aiCode，按日整表重置（同 AiGatewayController.dailyCalls 口径）；未登录归共享桶 "0" */
+    private void acquireDailyQuota(String aiCode, int limit) {
+        String today = LocalDate.now().format(DAY_FMT);
+        if (!today.equals(quotaDay)) {
+            dailyCalls.clear();
+            quotaDay = today;
+        }
+        Long userId = UserContextHolder.currentUserId();
+        String key = (userId == null ? "0" : String.valueOf(userId)) + ":" + aiCode;
+        int used = dailyCalls.computeIfAbsent(key, k -> new AtomicInteger()).incrementAndGet();
+        if (used > limit) {
+            throw BizException.of(ErrorCode.TOO_MANY,
+                    "AI-006 物料匹配今日调用已达上限（" + limit + " 次/日）");
+        }
     }
 
     @PostMapping("/chat")
