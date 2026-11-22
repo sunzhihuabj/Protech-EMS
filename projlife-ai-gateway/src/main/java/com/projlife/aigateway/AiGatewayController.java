@@ -6,6 +6,8 @@ import com.projlife.aigateway.mapper.AiCallLogMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -20,6 +22,8 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * AI 统一入口（13 册）：/ai/v1/call 与 /ai/v1/health。
@@ -29,6 +33,9 @@ import java.util.UUID;
  * P2 眼睛：AI-CHAT + imageBase64 → 视觉通道（VisionEngine，LM Studio 多模态直连，
  *   因 hermes CLI one-shot 拒绝 --image），与文本通道并存。
  * 任何异常统一 DEGRADED：无降级数据（data=null）+ reason 说明，业务不阻塞（00 册 C-12 降级链）。
+ * 评审 2026-11-22 整改（批次 A1）：/ai/v1/call 每用户日内配额（超限 429，C-1）；
+ *   hands 档叠加 handsOperators 用户白名单，未授权降级 assistant 并在响应 note 说明（D-1）；
+ *   进程入口经 X-Internal-Key 共享密钥门（B-4，security/InternalKeyFilter）。
  */
 @RestController
 @RequestMapping("/ai/v1")
@@ -46,6 +53,11 @@ public class AiGatewayController {
     private final AiCallLogMapper callLogMapper;
     private final ObjectMapper objectMapper;
 
+    /** 每用户日内调用计数（评审 C-1：/ai/v1/call 无配额防 DoS；key=operatorId，null 归共享桶 "0"） */
+    private final ConcurrentHashMap<String, AtomicInteger> dailyCalls = new ConcurrentHashMap<>();
+    /** 配额归属日（yyyyMMdd），跨日整表清零重置 */
+    private volatile String quotaDay = LocalDate.now().format(TS);
+
     @Value("${projlife.ai.hermes.model:z-ai/glm-5.3-flash}")
     private String defaultModel;
 
@@ -61,7 +73,7 @@ public class AiGatewayController {
     }
 
     @PostMapping("/call")
-    public Map<String, Object> call(@RequestBody Map<String, Object> request) {
+    public ResponseEntity<Map<String, Object>> call(@RequestBody Map<String, Object> request) {
         long start = System.currentTimeMillis();
         String aiCode = String.valueOf(request.get("aiCode"));
         String bizType = String.valueOf(request.getOrDefault("bizType", "COMMON"));
@@ -89,9 +101,23 @@ public class AiGatewayController {
             callLog.setRequestJson(null);
         }
 
-        try {
-            Map<String, Object> config = hermesConfig.current();
-            String modelVersion;
+        Map<String, Object> config = hermesConfig.current();
+
+        // 评审 C-1：每用户日内调用配额，超限 429（审计仍落库 status=QUOTA_EXCEEDED）
+        boolean quotaExceeded = !acquireQuota(config, operatorId);
+        if (quotaExceeded) {
+            int limit = hermesConfig.getInt(config, "dailyCallLimit", 200);
+            response.put("status", "FAILED");
+            response.put("code", 6001); // 与主应用 ErrorCode.TOO_MANY 同口径（HTTP 429）
+            response.put("message", "今日 AI 调用配额已用尽（上限 " + limit
+                    + " 次/日），请明日再试或联系管理员调整 dailyCallLimit");
+            response.put("data", null);
+            callLog.setStatus("QUOTA_EXCEEDED");
+            callLog.setIsMock(0);
+            callLog.setModelVersion("hermes:" + hermesConfig.getString(config, "model"));
+        } else {
+            try {
+                String modelVersion;
             String engineName;
             String sessionId = null;
             Map<String, Object> data;
@@ -138,11 +164,13 @@ public class AiGatewayController {
                     userContent = "bizType=" + bizType + "\n业务数据："
                             + objectMapper.writeValueAsString(payload);
                 }
-                // P5 手：AI-CHAT 分级授权（readonly=面板默认 / assistant=+skills,todo / hands=+file,terminal,code_execution 需面板 allowHands）
+                // P5 手：AI-CHAT 分级授权（readonly=面板默认 / assistant=+skills,todo /
+                // hands=+file,terminal,code_execution 需面板 allowHands 且 operator 在 handsOperators 白名单）
                 String toolsetsOverride = null;
                 if ("AI-CHAT".equals(aiCode) && payload instanceof Map) {
                     toolsetsOverride = resolveToolsets(String.valueOf(
-                            ((Map<?, ?>) payload).get("mode")), hermesConfig.getBool(config, "allowHands", false));
+                            ((Map<?, ?>) payload).get("mode")), config, operatorId,
+                            request.get("operatorCode"), response);
                 }
                 HermesAgentEngine.EngineResult result =
                         engine.invoke(aiCode, systemPrompt, userContent, sessionId, toolsetsOverride, null);
@@ -199,16 +227,17 @@ public class AiGatewayController {
             if (callLog.getPromptVersion() == null) {
                 callLog.setPromptVersion("p-" + aiCode.toLowerCase() + "-1.0");
             }
-        } catch (Exception ex) {
-            log.warn("AI 调用降级 aiCode={} reason={}", aiCode, ex.getMessage());
-            response.put("status", "DEGRADED");
-            response.put("isMock", false);
-            response.put("engine", "hermes");
-            response.put("reason", "Hermes Agent 不可用：" + ex.getMessage());
-            response.put("data", null);
-            callLog.setStatus("DEGRADED");
-            callLog.setIsMock(0);
-            callLog.setModelVersion("hermes:" + defaultModel);
+            } catch (Exception ex) {
+                log.warn("AI 调用降级 aiCode={} reason={}", aiCode, ex.getMessage());
+                response.put("status", "DEGRADED");
+                response.put("isMock", false);
+                response.put("engine", "hermes");
+                response.put("reason", "Hermes Agent 不可用：" + ex.getMessage());
+                response.put("data", null);
+                callLog.setStatus("DEGRADED");
+                callLog.setIsMock(0);
+                callLog.setModelVersion("hermes:" + defaultModel);
+            }
         }
 
         callLog.setElapsedMs((int) (System.currentTimeMillis() - start));
@@ -223,7 +252,9 @@ public class AiGatewayController {
         } catch (Exception ex) {
             log.warn("AI 调用日志写入失败（不影响业务）", ex);
         }
-        return response;
+        return quotaExceeded
+                ? ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(response)
+                : ResponseEntity.ok(response);
     }
 
     /**
@@ -234,8 +265,13 @@ public class AiGatewayController {
         return engine.probe();
     }
 
-    /** P5 手：能力模式 → 工具集覆写；hands 档须面板 allowHands=true，否则抛异常走 DEGRADED */
-    private String resolveToolsets(String mode, boolean allowHands) {
+    /**
+     * P5 手：能力模式 → 工具集覆写；hands 档须面板 allowHands=true 且 operatorId/operatorCode
+     * 在 handsOperators 白名单（评审 D-1：全局开关补用户级门禁）。
+     * 白名单不命中时不再放行，而是降级 assistant 并在响应 note 说明；全局开关关闭仍走 DEGRADED。
+     */
+    private String resolveToolsets(String mode, Map<String, Object> config, Long operatorId,
+                                   Object operatorCode, Map<String, Object> response) {
         if (mode == null || mode.isEmpty() || "null".equals(mode) || "readonly".equals(mode)) {
             return null; // 默认=面板工具集
         }
@@ -243,12 +279,63 @@ public class AiGatewayController {
             return "memory,session_search,skills,todo";
         }
         if ("hands".equals(mode)) {
-            if (!allowHands) {
+            if (!hermesConfig.getBool(config, "allowHands", false)) {
                 throw new IllegalStateException("动手模式未被管理员启用（面板 allowHands=false）");
+            }
+            if (!handsOperatorAllowed(config, operatorId, operatorCode)) {
+                response.put("note", "动手模式需要管理员白名单授权（sys_config ai.agent.hermes 的 handsOperators），"
+                        + "当前用户未在名单内，已降级为助手模式");
+                log.warn("hands 档白名单拦截 operatorId={} operatorCode={}，降级 assistant", operatorId, operatorCode);
+                return "memory,session_search,skills,todo";
             }
             return "memory,session_search,skills,todo,file,code_execution,terminal";
         }
         throw new IllegalStateException("未知能力模式：" + mode + "（readonly/assistant/hands）");
+    }
+
+    /** hands 白名单匹配：handsOperators 逗号分隔（用户编码或 operatorId），operatorId/operatorCode 任一命中即放行；名单为空=全部拒绝 */
+    private boolean handsOperatorAllowed(Map<String, Object> config, Long operatorId, Object operatorCode) {
+        String raw = hermesConfig.getString(config, "handsOperators");
+        if (raw == null || raw.trim().isEmpty() || "null".equals(raw)) {
+            return false;
+        }
+        for (String token : raw.split(",")) {
+            String t = token.trim();
+            if (t.isEmpty()) {
+                continue;
+            }
+            if (operatorId != null && t.equals(String.valueOf(operatorId))) {
+                return true;
+            }
+            if (operatorCode != null && t.equals(String.valueOf(operatorCode))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 评审 C-1：配额获取。operatorId 日内计数（ConcurrentHashMap 按日整表重置，默认 dailyCallLimit=200 次/日，
+     * sys_config ai.agent.hermes 可覆盖；limit<=0 不限制）。null operatorId 归共享桶 "0"
+     * （与 call_log.operatorId 缺省口径一致）。返回 true=未超限。
+     */
+    private boolean acquireQuota(Map<String, Object> config, Long operatorId) {
+        int limit = hermesConfig.getInt(config, "dailyCallLimit", 200);
+        if (limit <= 0) {
+            return true;
+        }
+        String today = LocalDate.now().format(TS);
+        if (!today.equals(quotaDay)) {
+            dailyCalls.clear();
+            quotaDay = today;
+        }
+        String operatorKey = operatorId == null ? "0" : String.valueOf(operatorId);
+        int used = dailyCalls.computeIfAbsent(operatorKey, k -> new AtomicInteger()).incrementAndGet();
+        if (used > limit) {
+            log.warn("AI 调用超配额 operatorId={} used={} limit={}", operatorKey, used, limit);
+            return false;
+        }
+        return true;
     }
 
     /** 从模型输出提取 JSON（容忍 markdown 围栏与前后杂讯），失败降级文本包装 */

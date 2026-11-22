@@ -25,7 +25,7 @@
           <el-descriptions-item label="供应商">{{ detail.supplierId }}</el-descriptions-item>
         </el-descriptions>
         <div style="margin-top: 12px">
-          <el-button v-if="detail.status === 'CREATED'" v-permission="'scm:order:dispatch'" size="small" type="primary" @click="dispatch">下发订单</el-button>
+          <el-button v-if="detail.status === 'DRAFT'" v-permission="'scm:order:dispatch'" size="small" type="primary" @click="dispatch">下发订单</el-button>
         </div>
       </div>
     </el-drawer>

@@ -9,7 +9,7 @@
         <span class="muted">{{ meetingDate }} · 时长 {{ durationMinutes }} 分钟</span>
         <div class="spacer"></div>
         <el-button size="small" icon="el-icon-download" @click="exportPdf">导出 PDF</el-button>
-        <el-button size="small" icon="el-icon-printer" @click="$window && $window.print()">打印（自动亮色）</el-button>
+        <el-button size="small" icon="el-icon-printer" @click="window.print()">打印（自动亮色）</el-button>
       </div>
 
       <el-descriptions :column="5" size="small" border>

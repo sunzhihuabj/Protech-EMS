@@ -91,6 +91,10 @@ public class ContractService {
             wrapper.eq(CtContract::getStatus, status);
         }
         Page<CtContract> page = contractMapper.selectPage(new Page<>(pageReq.getPageNum(), pageReq.getPageSize()), wrapper);
+        // R32 P0-1：列表金额脱敏（无 view_price 逐行置 null，前端 maskedCols 渲染 ***）
+        for (CtContract c : page.getRecords()) {
+            maskPriceIfNoPerm(c);
+        }
         PageResp<CtContract> resp = new PageResp<>();
         resp.setTotal(page.getTotal());
         resp.setPages(page.getPages());
@@ -102,7 +106,24 @@ public class ContractService {
     public CtContract detail(Long id) {
         CtContract contract = mustGet(id);
         dataScopeGuard.checkByOwner(contract.getCreatedBy());
+        maskPriceIfNoPerm(contract);
         return contract;
+    }
+
+    /**
+     * R32 P0-1（专家评审）：金额字段级脱敏在列表/详情存量端点收口——BR-06/A-07 唯一形态。
+     * 无 contract:view_price 的调用方：amount/taxRate/paymentTerms 置 null（前端统一渲染 ***）。
+     * 无登录态按 fail-safe 处理为脱敏（端点均 @RequirePermission，理论不达）。
+     */
+    private void maskPriceIfNoPerm(CtContract c) {
+        com.projlife.common.context.LoginUser lu = UserContextHolder.get();
+        boolean canViewPrice = lu != null && lu.getPermissions() != null
+                && lu.getPermissions().contains("contract:view_price");
+        if (!canViewPrice) {
+            c.setAmount(null);
+            c.setTaxRate(null);
+            c.setPaymentTerms(null);
+        }
     }
 
     /** 合同可见性断言（SPRINT-C）：子资源端点（risks/changes/dispatches/related/payment-plans）

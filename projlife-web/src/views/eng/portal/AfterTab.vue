@@ -5,7 +5,7 @@
       <el-button size="small" icon="el-icon-refresh" @click="loadWo">刷新</el-button>
     </div>
     <pt-table :columns="woCols" :data="woList" :loading="woLoading"
-              :total="0" aria-label="售后工单台账" empty-type="no-data"
+              :total="(woList || []).length" aria-label="售后工单台账" empty-type="no-data"
               empty-label="售后工单" empty-action-text="报修登记" @empty-action="woDialog = true">
       <template slot="cell-urgency" slot-scope="{ row }">
         <pt-status-tag :value="row.urgency" :dict="'HIGH:高,NORMAL:中,LOW:低'" />

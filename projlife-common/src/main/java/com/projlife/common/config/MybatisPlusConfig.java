@@ -26,7 +26,11 @@ public class MybatisPlusConfig {
         for (InnerInterceptor inner : innerInterceptors) {
             interceptor.addInnerInterceptor(inner);
         }
-        interceptor.addInnerInterceptor(new PaginationInnerInterceptor());
+        // R32 P1（专家评审三方共识）：分页上限兜底——PageReq 的 @Max 无 @Valid 生效面，
+        // 拦截器硬钳制 pageSize≤200，防 pageSize=999999 全表查询
+        PaginationInnerInterceptor pagination = new PaginationInnerInterceptor();
+        pagination.setMaxLimit(200L);
+        interceptor.addInnerInterceptor(pagination);
         interceptor.addInnerInterceptor(new OptimisticLockerInnerInterceptor());
         return interceptor;
     }

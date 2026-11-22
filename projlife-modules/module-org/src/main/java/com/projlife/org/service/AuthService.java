@@ -146,11 +146,14 @@ public class AuthService {
         }
         Claims claims = jwtUtil.parse(bearerToken.substring(7));
         blacklist.revoke(claims);
+        // A-1（专家评审 P1）：登出推进按用户撤销点——其他端/被盗 refresh 一并作废（原仅废当前 access jti）
+        blacklist.revokeUserTokens(userIdOf(claims));
     }
 
     public LoginResp refresh(String refreshToken) {
         Claims claims = jwtUtil.parse(refreshToken);
-        if (blacklist.isRevoked(claims)) {
+        // A-1：iat 不晚于所属用户撤销点即拒绝（登出/改密/重置密码后，被盗 refresh 不再可复活）
+        if (blacklist.isRevoked(claims) || blacklist.isUserRevoked(claims)) {
             throw BizException.of(ErrorCode.UNAUTHORIZED, "刷新令牌已失效");
         }
         if (!JwtUtil.TYPE_REFRESH.equals(claims.get("typ"))) {
@@ -174,6 +177,16 @@ public class AuthService {
         return resp;
     }
 
+    /** JWT uid claim（JwtUtil 签发时为字符串）→ Long */
+    private static Long userIdOf(Claims claims) {
+        Object uid = claims.get("uid");
+        try {
+            return uid == null ? null : Long.valueOf(String.valueOf(uid));
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
     /** 修改密码：校验旧密码 → BCrypt 存储 → 作废当前会话（16 册 §4.4） */
     @Transactional
     public void changePassword(Long userId, ChangePasswordReq req, String currentToken) {
@@ -191,6 +204,8 @@ public class AuthService {
         if (currentToken != null && currentToken.startsWith("Bearer ")) {
             blacklist.revoke(jwtUtil.parse(currentToken.substring(7)));
         }
+        // A-1：改密推进按用户撤销点——旧密码泄露时配套泄露的 refresh 一并作废
+        blacklist.revokeUserTokens(userId);
         orgUserDetailsService.evict(userId);
         log.info("密码修改成功 userId={}", userId);
     }

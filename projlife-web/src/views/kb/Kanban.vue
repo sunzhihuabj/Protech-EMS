@@ -7,7 +7,7 @@
           <el-button size="small" icon="el-icon-time" @click="escalate">红灯 3 天升级扫描</el-button>
         </div>
         <pt-table :columns="cardCols" :data="cards" :loading="loading"
-                  :total="0" aria-label="卡片台账" empty-type="no-data"
+                  :total="cardTotal" aria-label="卡片台账" empty-type="no-data"
                   empty-label="看板卡" empty-action-text="建卡" @empty-action="cardDialog = true">
         <template slot="cell-status" slot-scope="{ row }">
           <pt-status-tag :value="row.status" :dict="'TODO:待办,GREEN:绿灯,YELLOW:关注,RED:红灯,BLOCKED:阻塞,CLOSED:已闭环'" />
@@ -101,7 +101,7 @@ cardCols: [
     loadCards() {
       this.loading = true
       http.get('/kb/cards', { params: { pageNum: 1, pageSize: 20 } })
-        .then(body => { this.cards = body.data.records || [] })
+        .then(body => { this.cards = body.data.records || []; this.cardTotal = body.data.total || 0 })
         .catch(showError).finally(() => { this.loading = false })
     },
     createCard() {

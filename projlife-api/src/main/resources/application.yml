@@ -50,6 +50,8 @@ projlife:
     enabled: ${PROJLIFE_REDIS_ENABLED:true}
   security:
     # 生产必须经环境变量注入，禁止入库入码（16 册 §八 第 14 条）
+    # A-2 fail-fast：prod profile 下若两密钥仍为 dev-only-/change-me- 前缀的开发默认值（或为空），
+    # ProdSecretGuard 启动即抛异常拒绝启动——下方 dev 默认值仅供开发/H2 测试兜底，生产严禁沿用
     jwt-secret: ${PROJLIFE_JWT_SECRET:dev-only-projlife-jwt-secret-0123456789abcdef0123456789abcdef}
     # 内部任务端点共享密钥（X-Internal-Key，InternalKeyFilter；job 进程与主应用两端同值注入）
     internal-key: ${PROJLIFE_INTERNAL_KEY:dev-only-internal-key}

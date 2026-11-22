@@ -49,7 +49,7 @@
           <el-button v-permission="'aps:schedule'" size="small" type="success" :disabled="!scheduleId" @click="publish">发布（齐套门禁）</el-button>
         </div>
         <pt-table :columns="detailCols" :data="details" :loading="detailLoading"
-                  :total="0" aria-label="排产明细" empty-type="no-result" empty-label="排产明细">
+                  :total="(details || []).length" aria-label="排产明细" empty-type="no-result" empty-label="排产明细">
         <template slot="actions" slot-scope="{ row }">
           <el-button v-permission="'aps:schedule'" size="mini" type="text" @click.stop="adjust(row)">拖拽调整</el-button>
         </template>

@@ -137,4 +137,29 @@ class S33ContractSummaryTest {
         assertEquals("DRAFT", s.get("status"), "状态不受脱敏影响");
         // DRAFT 草稿未走用印取号 → contractNo=null 是正确业务形态（列表"（未用印）"占位同源口径）
     }
+
+    @Test
+    @Order(4)
+    @DisplayName("R32 P0-1：列表/详情存量端点同样脱敏（专家评审 P0 修复回归）")
+    void listAndDetailAlsoMaskAmount() {
+        loginAs("biz@demo");
+        Resp list = get("/api/v1/contract?pageNum=1&pageSize=5");
+        assertEquals(0, list.code(), list.body().toString());
+        Map<?, ?> page = list.data();
+        assertNotNull(page, "PageResp 载荷");
+        java.util.List<?> records = (java.util.List<?>) page.get("records");
+        assertNotNull(records);
+        assertTrue(!records.isEmpty(), "应有 biz@demo 自建合同");
+        for (Object row : records) {
+            Map<?, ?> c = (Map<?, ?>) row;
+            assertNull(c.get("amount"), "R04 无 view_price：列表行金额必须为 null（A-07 唯一形态）");
+            assertNull(c.get("taxRate"), "列表行税率必须为 null");
+        }
+        Resp detail = get("/api/v1/contract/" + contractId);
+        assertEquals(0, detail.code(), detail.body().toString());
+        Map<?, ?> c = detail.data();
+        assertNull(c.get("amount"), "R04 无 view_price：详情金额必须为 null");
+        assertNull(c.get("paymentTerms"), "详情付款条款必须为 null");
+        assertEquals("R30 摘要脱敏演示合同", c.get("contractName"), "名称不受脱敏影响");
+    }
 }

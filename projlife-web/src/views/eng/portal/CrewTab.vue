@@ -8,7 +8,7 @@
       </el-select>
       <el-button size="small" icon="el-icon-refresh" @click="loadWorkers">刷新</el-button>
     </div>
-    <pt-table :columns="workerCols" :data="workers" :loading="workerLoading" :total="0"
+    <pt-table :columns="workerCols" :data="workers" :loading="workerLoading" :total="workerTotal"
               aria-label="班组人员台账" empty-type="no-data" empty-label="人员"
               empty-action-text="建人员档案" @empty-action="workerDialog = true">
       <template slot="cell-status" slot-scope="{ row }">
@@ -52,6 +52,7 @@ export default {
   components: { PtTable, PtStatusTag },
   data() {
     return {
+      workerTotal: 0,
       workerCols: [
         { prop: 'workerCode', label: '工号', width: 100 },
         { prop: 'name', label: '姓名', width: 100 },
@@ -77,6 +78,7 @@ export default {
       if (this.workerStatus) params.status = this.workerStatus
       http.get('/eng/workers', { params }).then(body => {
         this.workers = (body.data && body.data.records) || []
+        this.workerTotal = (body.data && body.data.total) || this.workers.length
       }).catch(showError).finally(() => { this.workerLoading = false })
     },
     createWorker() {

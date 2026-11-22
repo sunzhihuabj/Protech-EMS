@@ -42,7 +42,9 @@ public class HermesConfigService {
                                @Value("${projlife.ai.hermes.vision-model:google/gemma-4-e2b}") String visionModel,
                                @Value("${projlife.ai.hermes.allow-hands:false}") boolean allowHands,
                                @Value("${projlife.ai.hermes.cross-check:false}") boolean crossCheck,
-                               @Value("${projlife.ai.hermes.cross-model:google/gemma-4-e4b}") String crossModel) {
+                               @Value("${projlife.ai.hermes.cross-model:google/gemma-4-e4b}") String crossModel,
+                               @Value("${projlife.ai.hermes.hands-operators:}") String handsOperators,
+                               @Value("${projlife.ai.hermes.daily-call-limit:200}") int dailyCallLimit) {
         this.sysConfigMapper = sysConfigMapper;
         this.objectMapper = objectMapper;
         this.cacheTtlMs = cacheTtlMs;
@@ -64,6 +66,10 @@ public class HermesConfigService {
         defaults.put("allowHands", allowHands);
         defaults.put("crossCheck", crossCheck);
         defaults.put("crossModel", crossModel);
+        // P5 手（评审 D-1）：hands 档用户白名单（逗号分隔用户编码/operatorId，空=全部降级 assistant）
+        defaults.put("handsOperators", handsOperators);
+        // 每用户日内 AI 调用配额（评审 C-1，超限 429；<=0 不限制）
+        defaults.put("dailyCallLimit", dailyCallLimit);
     }
 
     /** 当前生效配置（缓存 30s）；库读失败回退默认值，绝不因配置读取阻塞业务 */

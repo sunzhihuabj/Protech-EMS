@@ -278,7 +278,7 @@ export default {
         { prop: 'contractNo', label: '合同编号', width: 190 },
         { prop: 'contractName', label: '名称', minWidth: 220 },
         { prop: 'nature', label: '性质', width: 70 },
-        { prop: 'amount', label: '金额(元)', type: 'money', align: 'right' },
+        { prop: 'amount', label: '金额(元)', type: 'money', align: 'right', masked: !this.$store.state.permissions.includes('contract:view_price') },
         { prop: 'status', label: '状态', width: 120 },
         { prop: 'signDate', label: '签订日', width: 112 }
       ],

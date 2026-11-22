@@ -51,7 +51,8 @@
           <!-- 待办角标（FR-SYS-14）与消息角标（FR-SYS-13）位置/图标可区分 -->
           <el-tooltip content="待办中心" placement="bottom">
             <el-badge :value="todoCount" :hidden="!todoCount" :max="99" class="pl-badge">
-              <i class="el-icon-finished" @click="$router.push('/workbench/message')"></i>
+              <!-- R32 P1（UI 专家 C-1）：待办角标原跳 message 页（与消息角标同目标断链）——改 todo -->
+              <i class="el-icon-finished" @click="$router.push('/workbench/todo')"></i>
             </el-badge>
           </el-tooltip>
           <el-tooltip content="消息中心" placement="bottom">

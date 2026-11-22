@@ -64,10 +64,10 @@
             <el-descriptions :column="2" size="small" border>
               <el-descriptions-item label="金额(元)">
                 <!-- BR-06/A-07：服务端 null → ***（--ink-2）；无值 → — -->
-                <span v-if="c.amount === null || c.amount === undefined" class="pl-empty-val" aria-label="无数据">—</span>
+                <span v-if="c.amount === null || c.amount === undefined" class="pl-empty-val" aria-label="无数据">{{ priceMasked ? '***' : '—' }}</span>
                 <span v-else class="pl-num">{{ Number(c.amount).toLocaleString('zh-CN', { minimumFractionDigits: 2 }) }}</span>
               </el-descriptions-item>
-              <el-descriptions-item label="税率">{{ c.taxRate || '—' }}</el-descriptions-item>
+              <el-descriptions-item label="税率">{{ c.taxRate === null || c.taxRate === undefined ? (priceMasked ? '***' : '—') : (c.taxRate * 100).toFixed(2) + '%' }}</el-descriptions-item>
               <el-descriptions-item label="付款条件">{{ c.paymentTerms || '—' }}</el-descriptions-item>
               <el-descriptions-item label="币种">{{ c.currency || 'CNY' }}</el-descriptions-item>
             </el-descriptions>
@@ -299,6 +299,7 @@ export default {
       c: {},
       aiSumLoading: false,
       aiSummary: null,
+      priceMasked: !this.$store.state.permissions.includes('contract:view_price'),
       related: { projects: [], invoices: [], paymentPlans: [] },
       approval: {},
       approvalNodes: [],

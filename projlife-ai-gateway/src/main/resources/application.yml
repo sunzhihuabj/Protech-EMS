@@ -23,6 +23,9 @@ management:
         include: health,info
 
 projlife:
+  security:
+    # 旁路进程共享密钥门（X-Internal-Key，评审 B-4）：与主应用同 env 注入，两端同值；/ai/v1/health 与 actuator 探活豁免
+    internal-key: ${PROJLIFE_INTERNAL_KEY:dev-only-internal-key}
   ai:
     hermes:
       # Hermes Agent 是唯一 AI 引擎（全量迁移，无 mock/备用模型）。enabled=false 时全部调用 DEGRADED。
@@ -47,6 +50,10 @@ projlife:
       # L3 MOA：AI-001 合同风险交叉验证（第二模型独立复核，主模型失败走 fallback 链）
       cross-check: ${PROJLIFE_AI_HERMES_CROSS_CHECK:false}
       cross-model: ${PROJLIFE_AI_HERMES_CROSS_MODEL:google/gemma-4-e4b}
+      # P5 手（评审 D-1）：hands 档用户白名单（逗号分隔用户编码或 operatorId；空=白名单未配置，全部降级 assistant）
+      hands-operators: ${PROJLIFE_AI_HERMES_HANDS_OPERATORS:}
+      # 每用户日内调用配额（评审 C-1：防 WSL 进程 spawn DoS；sys_config ai.agent.hermes 可覆盖；<=0 不限制）
+      daily-call-limit: ${PROJLIFE_AI_HERMES_DAILY_CALL_LIMIT:200}
 
 logging:
   file:

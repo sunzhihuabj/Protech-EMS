@@ -41,14 +41,17 @@ public class UserService {
     private final SysRoleMapper roleMapper;
     private final PasswordEncoder passwordEncoder;
     private final OrgUserDetailsService contextService;
+    private final com.projlife.security.token.TokenBlacklistService blacklist;
 
     public UserService(SysUserMapper userMapper, SysUserRoleMapper userRoleMapper, SysRoleMapper roleMapper,
-                       PasswordEncoder passwordEncoder, OrgUserDetailsService contextService) {
+                       PasswordEncoder passwordEncoder, OrgUserDetailsService contextService,
+                       com.projlife.security.token.TokenBlacklistService blacklist) {
         this.userMapper = userMapper;
         this.userRoleMapper = userRoleMapper;
         this.roleMapper = roleMapper;
         this.passwordEncoder = passwordEncoder;
         this.contextService = contextService;
+        this.blacklist = blacklist;
     }
 
     public PageResp<UserResp> page(PageReq pageReq, UserPageQuery query) {
@@ -182,6 +185,8 @@ public class UserService {
         if (rows == 0) {
             throw BizException.notFound("用户不存在");
         }
+        // A-1（专家评审 P1）：管理员重置密码推进按用户撤销点——目标用户旧 refresh 令牌全部作废
+        blacklist.revokeUserTokens(id);
         contextService.evict(id);
     }
 

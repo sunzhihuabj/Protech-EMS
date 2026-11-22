@@ -32,6 +32,7 @@ projlife:
     enabled: true
   security:
     jwt-secret: ${JWT_SECRET}          # ≥32 字符随机串，定期轮换
+    internal-key: ${PROJLIFE_INTERNAL_KEY}   # R32 A-2：prod 必填（ProdSecretGuard 校验默认值拒绝启动）；主应用与 job/网关/文件服务三方同值
   notify:
     dingtalk:
       enabled: ${DINGTALK_ENABLED:false}   # 钉钉主通道（D-08），凭据就绪后置 true

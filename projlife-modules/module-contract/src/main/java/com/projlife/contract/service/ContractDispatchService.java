@@ -26,13 +26,16 @@ public class ContractDispatchService {
     private final CtContractMapper contractMapper;
     private final NotificationService notificationService;
     private final NotifyChannelAdapter channelAdapter;
+    private final com.projlife.security.auth.DataScopeGuard dataScopeGuard;
 
     public ContractDispatchService(CtContractDispatchMapper dispatchMapper, CtContractMapper contractMapper,
-                                   NotificationService notificationService, NotifyChannelAdapter channelAdapter) {
+                                   NotificationService notificationService, NotifyChannelAdapter channelAdapter,
+                                   com.projlife.security.auth.DataScopeGuard dataScopeGuard) {
         this.dispatchMapper = dispatchMapper;
         this.contractMapper = contractMapper;
         this.notificationService = notificationService;
         this.channelAdapter = channelAdapter;
+        this.dataScopeGuard = dataScopeGuard;
     }
 
     public List<CtContractDispatch> dispatchesOf(Long contractId) {
@@ -41,7 +44,9 @@ public class ContractDispatchService {
                 .orderByDesc(CtContractDispatch::getId));
     }
 
-    /** FR-CT-28/29：交底分发（接收人由前端按项目成员角色选择；站内 + 微信渠道） */
+    /** FR-CT-28/29：交底分发（接收人由前端按项目成员角色选择；站内 + 微信渠道）。
+     *  B-3 横向写越权收口：写交底记录 + 推送通知前，先过数据范围守卫（SELF/DEPT 档越界 403，
+     *  与 ContractService.assertVisible 同口径；remindUnread 为内部任务无登录态，不走此守卫） */
     @Audited(module = "contract", action = "dispatch_contract", targetType = "ct_contract", targetId = "{0}")
     @Transactional
     public int dispatch(Long contractId, String summary, List<Long> receiverIds) {
@@ -49,6 +54,7 @@ public class ContractDispatchService {
         if (contract == null) {
             throw BizException.notFound("合同不存在");
         }
+        dataScopeGuard.checkByOwner(contract.getCreatedBy());
         String content = summary == null || summary.isEmpty() ? defaultSummary(contract) : summary;
         int count = 0;
         for (Long receiverId : receiverIds) {

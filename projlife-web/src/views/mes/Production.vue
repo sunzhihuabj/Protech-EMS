@@ -8,7 +8,7 @@
           <el-button size="small" icon="el-icon-refresh" @click="loadOrders">刷新</el-button>
         </div>
         <pt-table :columns="moCols" :data="orders" :loading="moLoading"
-                  :total="0" aria-label="生产订单台账" empty-type="no-data"
+                  :total="total" aria-label="生产订单台账" empty-type="no-data"
                   empty-label="生产订单" empty-action-text="新建 MO" @empty-action="moDialog = true"
                   @row-click="loadProcesses">
         <template slot="cell-moType" slot-scope="{ row }">
@@ -170,6 +170,7 @@ export default {
   components: { PtTable, PtStatusTag },
   data() {
     return {
+total: 0,
 moCols: [
         { prop: 'moNo', label: 'MO 编号', width: 160 },
         { prop: 'moType', label: '类型', width: 110 },
@@ -195,7 +196,7 @@ moCols: [
     loadOrders() {
       this.moLoading = true
       http.get('/mes/orders', { params: { pageNum: 1, pageSize: 20 } })
-        .then(body => { this.orders = body.data.records || [] })
+        .then(body => { this.orders = body.data.records || []; this.total = body.data.total || 0 })
         .catch(showError).finally(() => { this.moLoading = false })
     },
     createMo() {

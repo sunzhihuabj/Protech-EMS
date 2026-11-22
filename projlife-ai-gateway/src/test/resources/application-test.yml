@@ -10,5 +10,8 @@ spring:
       schema-locations: classpath:schema-gateway-test.sql
 
 projlife:
+  security:
+    # 评审 B-4：旁路进程共享密钥门（X-Internal-Key）——测试固定值，SmokeTest 同步携带
+    internal-key: test-internal-key
   ai:
     model-endpoint: ""

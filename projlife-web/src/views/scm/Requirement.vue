@@ -4,7 +4,7 @@
       <div class="pl-toolbar">
         <el-button v-permission="'scm:req:create'" size="small" type="primary" icon="el-icon-plus" @click="dialog = true">新建采购需求</el-button>
       </div>
-      <pt-table :columns="columns" :data="records" :loading="loading" :total="0"
+      <pt-table :columns="columns" :data="records" :loading="loading" :total="total"
                 aria-label="采购需求台账" empty-type="no-data" empty-label="采购需求"
                 empty-action-text="新建采购需求" @empty-action="dialog = true">
         <template slot="cell-status" slot-scope="{ row }">
@@ -44,7 +44,7 @@ export default {
         { prop: 'needBy', label: '需求日期', width: 112 },
         { prop: 'status', label: '状态', width: 100 }
       ],
-      records: [], loading: false, dialog: false, form: {}
+      records: [], loading: false, dialog: false, form: {}, total: 0
     }
   },
   mounted() { this.load() },
@@ -53,6 +53,7 @@ export default {
       this.loading = true
       this.$http.get('/scm/requirements', { params: { pageNum: 1, pageSize: 50 } }).then(body => {
         this.records = body.data.records || body.data || []
+        this.total = (body.data && body.data.total) || this.records.length
       }).catch(showError).finally(() => { this.loading = false })
     },
     create() {

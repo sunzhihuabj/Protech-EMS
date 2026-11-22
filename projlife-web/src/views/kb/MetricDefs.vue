@@ -6,7 +6,7 @@
         <div class="spacer"></div>
         <el-button v-permission="'kb:metric:def'" size="small" type="primary" icon="el-icon-plus" @click="dialog = true">定义指标</el-button>
       </div>
-      <pt-table :columns="columns" :data="records" :loading="loading" :total="0"
+      <pt-table :columns="columns" :data="records" :loading="loading" :total="(records || []).length"
                 aria-label="指标口径" empty-type="no-data" empty-label="指标" empty-action-text="定义指标" @empty-action="dialog = true">
         <template slot="cell-status" slot-scope="{ row }">
           <pt-status-tag :value="row.status || 'GREEN'" :dict="'GREEN:正常,YELLOW:关注,RED:红灯'" />

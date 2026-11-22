@@ -10,7 +10,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.nio.charset.StandardCharsets;
@@ -27,13 +29,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * AI 网关冒烟测试（Hermes 迁移后）：桩 HermesRunner 模拟 WSL hermes CLI 的 stream-json 产物，
  * 覆盖 SUCCESS 契约 / DEGRADED 降级（无 mock 数据）/ 健康探测。
+ * 评审 B-4 整改后：/ai/v1/call 须携带 X-Internal-Key（test profile 固定 test-internal-key）；
+ * /ai/v1/health 只读探活豁免（health 用例不带头，兼作豁免回归）。
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
 class AiGatewaySmokeTest {
 
+    /** 与 application-test.yml projlife.security.internal-key 同值 */
+    private static final String INTERNAL_KEY = "test-internal-key";
+
     @Autowired
     private TestRestTemplate rest;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    @org.springframework.boot.test.web.server.LocalServerPort
+    private int port;
 
     /** 桩故障开关：置 true 时下一次引擎调用抛超时异常（降级链验证） */
     static final AtomicBoolean FAIL_NEXT = new AtomicBoolean(false);
@@ -102,6 +113,7 @@ class AiGatewaySmokeTest {
     private Map<String, Object> call(String aiCode) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set(com.projlife.aigateway.security.InternalKeyFilter.HEADER, INTERNAL_KEY);
         Map<String, Object> body = new HashMap<>();
         body.put("aiCode", aiCode);
         body.put("bizType", "contract");
@@ -159,7 +171,7 @@ class AiGatewaySmokeTest {
     }
 
     @Test
-    @DisplayName("健康检查：探测桩返回 UP（mode=HERMES）")
+    @DisplayName("健康检查：探测桩返回 UP（mode=HERMES）；不带密钥头 → 兼作只读探活豁免回归（评审 B-4）")
     void health() {
         Map<String, Object> health = rest.getForObject("/ai/v1/health", Map.class);
         assertEquals("HERMES", health.get("mode"));
@@ -171,11 +183,45 @@ class AiGatewaySmokeTest {
     void payloadChannelRoundTrip() {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set(com.projlife.aigateway.security.InternalKeyFilter.HEADER, INTERNAL_KEY);
         Map<String, Object> body = new HashMap<>();
         body.put("aiCode", "AI-002");
         body.put("bizType", "contract");
         body.put("payload", Map.of("text", "第一行\n第二行'引号\"双引号 中文"));
         Map<String, Object> resp = rest.postForObject("/ai/v1/call", new HttpEntity<>(body, headers), Map.class);
         assertEquals("SUCCESS", resp.get("status"));
+    }
+
+    /** 401+POST 必须走 JDK HttpClient（坑册既有项：TestRestTemplate 底层 HttpURLConnection 对
+     *  401 流式重试抛 HttpRetryException，拿不到 401 响应体——S31 同款教训） */
+    private org.springframework.http.HttpStatus postStatus(String key) {
+        try {
+            java.net.http.HttpRequest.Builder builder = java.net.http.HttpRequest.newBuilder(
+                            java.net.URI.create("http://localhost:" + port + "/ai/v1/call"))
+                    .header("Content-Type", "application/json")
+                    .POST(java.net.http.HttpRequest.BodyPublishers.ofString(
+                            new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(
+                                    Map.of("aiCode", "AI-001", "payload", Map.of("text", "x")))));
+            if (key != null) {
+                builder.header(com.projlife.aigateway.security.InternalKeyFilter.HEADER, key);
+            }
+            java.net.http.HttpResponse<String> raw = java.net.http.HttpClient.newHttpClient()
+                    .send(builder.build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            return org.springframework.http.HttpStatus.valueOf(raw.statusCode());
+        } catch (Exception ex) {
+            throw new IllegalStateException("HTTP 调用失败", ex);
+        }
+    }
+
+    @Test
+    @DisplayName("评审 B-4 密钥门：/ai/v1/call 无 X-Internal-Key → 401（code=2001），不触引擎")
+    void callWithoutKeyRejected() {
+        assertEquals(org.springframework.http.HttpStatus.UNAUTHORIZED, postStatus(null));
+    }
+
+    @Test
+    @DisplayName("评审 B-4 密钥门：X-Internal-Key 不匹配 → 401")
+    void callWithWrongKeyRejected() {
+        assertEquals(org.springframework.http.HttpStatus.UNAUTHORIZED, postStatus("wrong-key"));
     }
 }

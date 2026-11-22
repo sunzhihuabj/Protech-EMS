@@ -27,7 +27,8 @@ class HermesAgentEngineTest {
         HermesConfigService cfg = new HermesConfigService(key -> null, om,
                 true, "Ubuntu", "/home/t/hermes", "z-ai/glm-5.3-flash", "minimal", "memory",
                 3, 150, 180000L, true, "", "ai.agent.hermes", 0,
-                "http://lm:1234/v1/chat/completions", "stub/vision-1", false, false, "stub/vision-e4b");
+                "http://lm:1234/v1/chat/completions", "stub/vision-1", false, false, "stub/vision-e4b",
+                "", 200);
         return new HermesAgentEngine(cfg, om, runner);
     }
 
@@ -125,7 +126,8 @@ class HermesAgentEngineTest {
         HermesConfigService cfg = new HermesConfigService(key -> "{\"enabled\":false}", om,
                 true, "Ubuntu", "/home/t/hermes", "m", "minimal", "memory",
                 3, 150, 1000L, true, "", "ai.agent.hermes", 0,
-                "http://lm:1234/v1/chat/completions", "stub/vision-1", false, false, "stub/vision-e4b");
+                "http://lm:1234/v1/chat/completions", "stub/vision-1", false, false, "stub/vision-e4b",
+                "", 200);
         HermesAgentEngine eng = new HermesAgentEngine(cfg, om, (cmd, t) -> null);
         HermesAgentEngine.HermesInvocationException ex = assertThrows(
                 HermesAgentEngine.HermesInvocationException.class,

@@ -15,6 +15,11 @@ management:
       exposure:
         include: health,info
 
+projlife:
+  security:
+    # 旁路进程共享密钥门（X-Internal-Key，评审 B-4）：与主应用同 env 注入，两端同值；actuator 探活豁免
+    internal-key: ${PROJLIFE_INTERNAL_KEY:dev-only-internal-key}
+
 logging:
   file:
     name: logs/projlife-file-service.log

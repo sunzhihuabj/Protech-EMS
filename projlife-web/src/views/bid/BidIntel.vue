@@ -37,7 +37,7 @@
           <el-button size="small" type="primary" icon="el-icon-upload2" @click="ingestDialog = true">入库（四层去重）</el-button>
         </div>
         <pt-table :columns="noticeCols" :data="notices" :loading="noticeLoading"
-                      :total="0" aria-label="标讯台账" empty-type="no-data"
+                      :total="noticeTotal" aria-label="标讯台账" empty-type="no-data"
                       empty-label="标讯公告" empty-action-text="去入库" @empty-action="ingestDialog = true">
           <template slot="cell-status" slot-scope="{ row }">
             <pt-status-tag :value="row.status" :dict="noticeDict" />
@@ -193,7 +193,7 @@ noticeCols: [
     loadNotices() {
       this.noticeLoading = true
       http.get('/bid/notices', { params: { pageNum: 1, pageSize: 20, level: this.noticeLevel || undefined } })
-        .then(body => { this.notices = body.data.records || [] })
+        .then(body => { this.notices = body.data.records || []; this.noticeTotal = body.data.total || 0 })
         .catch(showError).finally(() => { this.noticeLoading = false })
     },
     ingest() {

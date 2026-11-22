@@ -37,6 +37,8 @@ public class AgentConfigController {
     static {
         SPEC.put("enabled", new String[]{"bool", null, null});
         SPEC.put("allowHands", new String[]{"bool", null, null});
+        SPEC.put("handsOperators", new String[]{"string", "0", "500"});
+        SPEC.put("dailyCallLimit", new String[]{"int", "0", "10000"});
         SPEC.put("crossCheck", new String[]{"bool", null, null});
         SPEC.put("crossModel", new String[]{"string", "1", "100"});
         SPEC.put("model", new String[]{"string", "1", "100"});
@@ -124,6 +126,8 @@ public class AgentConfigController {
         Map<String, Object> config = new LinkedHashMap<>();
         config.put("enabled", true);
         config.put("allowHands", false);
+        config.put("handsOperators", "");
+        config.put("dailyCallLimit", 200);
         config.put("crossCheck", false);
         config.put("crossModel", "google/gemma-4-e4b");
         config.put("model", defaultModel);

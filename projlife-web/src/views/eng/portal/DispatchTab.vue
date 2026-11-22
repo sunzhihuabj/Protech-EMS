@@ -5,7 +5,7 @@
       <el-button size="small" icon="el-icon-refresh" @click="loadDispatch">刷新</el-button>
     </div>
     <pt-table :columns="dpCols" :data="dispatchList" :loading="dpLoading"
-              :total="0" aria-label="派工单台账" empty-type="no-data"
+              :total="dispatchTotal" aria-label="派工单台账" empty-type="no-data"
               empty-label="派工单" empty-action-text="新建派工" @empty-action="dpDialog = true">
       <template slot="cell-status" slot-scope="{ row }">
         <pt-status-tag :value="row.status" :dict="'TO_DISPATCH:待下发,DISPATCHED:已下发,DOING:进行中,TO_ACCEPT:待验收,DONE:已完工'" />
@@ -71,6 +71,7 @@ export default {
   components: { PtTable, PtStatusTag },
   data() {
     return {
+      dispatchTotal: 0,
       dpCols: [
         { prop: 'dispatchNo', label: '派工单', width: 150 },
         { prop: 'mdProjectId', label: '项目', width: 80 },
@@ -104,7 +105,7 @@ export default {
     loadDispatch() {
       this.dpLoading = true
       http.get('/eng/dispatch', { params: { pageNum: 1, pageSize: 20 } })
-        .then(body => { this.dispatchList = body.data.records || [] })
+        .then(body => { this.dispatchList = body.data.records || []; this.dispatchTotal = body.data.total || 0 })
         .catch(showError).finally(() => { this.dpLoading = false })
     },
     createDispatch() {

@@ -6,7 +6,7 @@
         <div class="spacer"></div>
         <el-button v-permission="'bid:source:manage'" size="small" type="primary" icon="el-icon-plus" @click="dialog = true">登记数据源</el-button>
       </div>
-      <pt-table :columns="columns" :data="records" :loading="loading" :total="0"
+      <pt-table :columns="columns" :data="records" :loading="loading" :total="total"
                 aria-label="数据源" empty-type="no-data" empty-label="数据源" empty-action-text="登记数据源" @empty-action="dialog = true">
         <template slot="cell-status" slot-scope="{ row }">
           <pt-status-tag :value="row.status || 'PENDING_REVIEW'" :dict="'PENDING_REVIEW:待审核,ACTIVE:抓取中,DISABLED:已停用'" />
@@ -50,7 +50,7 @@ export default {
         { prop: 'status', label: '状态', width: 120 },
         { prop: 'robotsCheckedAt', label: 'robots 检查', width: 160 }
       ],
-      records: [], loading: false, dialog: false, form: {}
+      records: [], loading: false, dialog: false, form: {}, total: 0
     }
   },
   mounted() { this.load() },
@@ -59,6 +59,7 @@ export default {
       this.loading = true
       this.$http.get('/bid/sources', { params: { pageNum: 1, pageSize: 50 } }).then(body => {
         this.records = body.data.records || []
+        this.total = (body.data && body.data.total) || this.records.length
       }).catch(showError).finally(() => { this.loading = false })
     },
     create() {

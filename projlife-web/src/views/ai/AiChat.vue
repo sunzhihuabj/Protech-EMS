@@ -194,7 +194,7 @@ export default {
       return {
         readonly: '只读：仅问答与检索，不动系统',
         assistant: '助手：可用技能/待办（文生图等）',
-        hands: '动手：agent 可执行文件/终端操作（需管理员授权）'
+        hands: '动手：agent 可执行文件/终端操作（需管理员启用且当前用户在 handsOperators 白名单，未授权自动降级为助手）'
       }[this.mode]
     }
   },

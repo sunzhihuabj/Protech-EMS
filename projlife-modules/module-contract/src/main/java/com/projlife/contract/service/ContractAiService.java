@@ -95,13 +95,14 @@ public class ContractAiService {
         return result;
     }
 
-    /** 采纳/忽略（FR-CT-05：可采纳/忽略） */
+    /** 采纳/忽略（FR-CT-05：可采纳/忽略）。B-3：写前过数据范围守卫（风险条目 → 所属合同可见性） */
     @Transactional
     public void adoptRisk(Long riskId, boolean adopted, Long reviewerId) {
         CtContractRisk risk = riskMapper.selectById(riskId);
         if (risk == null) {
             throw BizException.notFound("风险条目不存在");
         }
+        contractService.assertVisible(risk.getContractId());
         risk.setIsAdopted(adopted ? 1 : 0);
         risk.setReviewerId(reviewerId == null ? UserContextHolder.currentUserId() : reviewerId);
         riskMapper.updateById(risk);
@@ -302,11 +303,15 @@ public class ContractAiService {
         return "L";
     }
 
+    /** 取合同 + 数据范围守卫（B-3 横向写越权收口）：analyzeRisk/extract/confirmExtract 走本方法，
+     *  confirmExtract 会写合同字段，校验必须在任何写之前——复用 ContractService.assertVisible
+     *  （与 detail/子资源端点同口径， SELF/DEPT 档越界 403），不重复注入 DataScopeGuard */
     private CtContract mustGet(Long id) {
         CtContract contract = contractMapper.selectById(id);
         if (contract == null) {
             throw BizException.notFound("合同不存在");
         }
+        contractService.assertVisible(id);
         return contract;
     }
 }

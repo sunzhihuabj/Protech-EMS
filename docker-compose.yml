@@ -20,6 +20,8 @@ services:
       DB_USERNAME: root
       DB_PASSWORD: ${DB_PASSWORD}
       PROJLIFE_JWT_SECRET: ${PROJLIFE_JWT_SECRET}
+      # 旁路进程共享密钥：主应用调用 ai-gateway/file-service 时以 X-Internal-Key 携带（评审 B-4）
+      PROJLIFE_INTERNAL_KEY: ${PROJLIFE_INTERNAL_KEY}
       PROJLIFE_AI_GATEWAY: http://ai-gateway:8090
       PROJLIFE_REDIS_ENABLED: "true"
       SPRING_RABBITMQ_HOST: rabbitmq
@@ -33,15 +35,22 @@ services:
       DB_HOST: mysql
       DB_USERNAME: root
       DB_PASSWORD: ${DB_PASSWORD}
+      # 旁路进程共享密钥门（X-Internal-Key，评审 B-4）：仅内网可达 + 密钥校验
+      PROJLIFE_INTERNAL_KEY: ${PROJLIFE_INTERNAL_KEY}
       PROJLIFE_AI_MODEL_ENDPOINT: ${PROJLIFE_AI_MODEL_ENDPOINT}
     ports:
-      - "8090:8090"
+      # 评审 B-4：摘除公网映射，仅绑本机回环（主应用经 compose 内网访问）
+      - "127.0.0.1:8090:8090"
     depends_on: [mysql]
   file-service:
     build: .
     command: java -jar projlife-file-service/target/projlife-file-service.jar
+    environment:
+      # 旁路进程共享密钥门（X-Internal-Key，评审 B-4）：仅内网可达 + 密钥校验
+      PROJLIFE_INTERNAL_KEY: ${PROJLIFE_INTERNAL_KEY}
     ports:
-      - "8091:8091"
+      # 评审 B-4：摘除公网映射，仅绑本机回环
+      - "127.0.0.1:8091:8091"
   job:
     build: .
     command: java -jar projlife-job/target/projlife-job.jar

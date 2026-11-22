@@ -29,10 +29,13 @@ public class AiGatewayClient {
 
     private final RestTemplate restTemplate;
     private final String baseUrl;
+    private final String internalKey;
 
     public AiGatewayClient(RestTemplateBuilder builder,
                            @Value("${projlife.ai-gateway.base-url:http://localhost:8090}") String baseUrl,
-                           @Value("${projlife.ai-gateway.read-timeout-ms:200000}") long readTimeoutMs) {
+                           @Value("${projlife.ai-gateway.read-timeout-ms:200000}") long readTimeoutMs,
+                           @Value("${projlife.security.internal-key:dev-only-internal-key}") String internalKey) {
+        this.internalKey = internalKey;
         // 专用长读超时：不共享全局 RestTemplate（其 30s 读超时专为普通内网调用设计）
         this.restTemplate = builder
                 .setConnectTimeout(Duration.ofSeconds(3))
@@ -51,9 +54,16 @@ public class AiGatewayClient {
         request.put("bizType", bizType);
         request.put("bizId", bizId == null ? null : String.valueOf(bizId));
         request.put("payload", payload);
+        // R32 A1 配合：旁路进程密钥门 + 配额/hands 白名单依赖调用方身份
+        com.projlife.common.context.LoginUser lu = com.projlife.common.context.UserContextHolder.get();
+        if (lu != null) {
+            request.put("operatorId", lu.getUserId() == null ? null : String.valueOf(lu.getUserId()));
+            request.put("operatorCode", lu.getUserCode());
+        }
         try {
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.set("X-Internal-Key", internalKey);
             HttpEntity<Map<String, Object>> entity = new HttpEntity<>(request, headers);
             Map<String, Object> response = restTemplate.postForObject(baseUrl + "/ai/v1/call", entity, Map.class);
             if (response == null) {
