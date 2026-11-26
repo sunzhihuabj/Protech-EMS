@@ -289,6 +289,29 @@
         </el-timeline-item>
       </el-timeline>
     </el-card>
+
+    <!-- 8 AI 风险（M7 四要素：等级 Tag/结论/依据/采纳忽略；生成入口在台账页） -->
+    <el-dialog :close-on-click-modal="false" title="AI 风险分析（AI-001，不阻塞归档）" :visible.sync="riskDialog" width="min(960px, 92vw)">
+      <pt-empty v-if="risks.length === 0 && !riskLoading" type="no-result" title="暂无 AI 风险记录" hint="在台账页对该合同执行 AI 风险分析后，这里显示结果" />
+      <el-table v-else v-loading="riskLoading" :data="risks" size="mini">
+        <el-table-column prop="riskLevel" label="等级" width="70">
+          <template slot-scope="{ row }">
+            <el-tag size="mini" :type="row.riskLevel === 'H' ? 'danger' : row.riskLevel === 'M' ? 'warning' : 'success'">
+              {{ row.riskLevel === 'H' ? '红' : row.riskLevel === 'M' ? '黄' : '绿' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="riskType" label="条款" width="110" />
+        <el-table-column prop="riskDesc" label="风险描述" min-width="200" show-overflow-tooltip />
+        <el-table-column prop="suggestion" label="建议" min-width="160" />
+        <el-table-column label="操作" width="110">
+          <template slot-scope="{ row }">
+            <el-button size="mini" type="text" @click="adoptRisk(row, true)">采纳</el-button>
+            <el-button size="mini" type="text" @click="adoptRisk(row, false)">忽略</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-dialog>
   </div>
 </template>
 
@@ -311,6 +334,7 @@ export default {
     return {
       c: {},
       aiSumLoading: false,
+      riskDialog: false, risks: [], riskLoading: false,
       aiSummary: null,
       priceMasked: !this.$store.state.permissions.includes('contract:view_price'),
       related: { projects: [], invoices: [], paymentPlans: [] },
@@ -406,7 +430,21 @@ export default {
     submitReview() { http.post(`/contract/${this.id}/review/submit`).then(() => { this.$message.success('已提交评审'); this.load() }).catch(showError) },
     seal() { http.post(`/contract/${this.id}/seal`, { copyCount: 1 }).then(() => { this.$message.success('已用印'); this.load() }).catch(showError) },
     goFiling() { this.$router.push(`/ct/contract/${this.id}/filing`) },
-    aiRisk() { this.$message.info('AI 风险分析入口见台账页（含降级链）') },
+    /** M7：详情页 AI 风险由空壳提示升级为只读卡片（四要素：等级/结论/依据/采纳忽略）；
+     *  生成入口仍在台账页（POST ai/risk 含降级链），此处读同一列表端点。 */
+    aiRisk() {
+      this.riskDialog = true
+      this.riskLoading = true
+      http.get('/contract/' + this.id + '/ai/risks').then(body => {
+        this.risks = body.data || []
+      }).catch(showError).finally(() => { this.riskLoading = false })
+    },
+    adoptRisk(row, adopted) {
+      http.post(`/contract/ai/risks/${row.id}/adopt`, { adopted }).then(() => {
+        this.$message.success(adopted ? '已采纳' : '已忽略')
+        this.aiRisk()
+      }).catch(showError)
+    },
     genAiSummary() {
       // R31：AI 智能摘要（AI-018；载荷为脱敏后 summary——脱敏贯通 AI 链；降级走规则摘要）
       this.aiSumLoading = true

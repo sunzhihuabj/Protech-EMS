@@ -30,7 +30,7 @@
       <div class="kb-metrics">
         <pt-metric v-for="m in metrics" :key="m.code" :label="m.name"
                    :target="m.target" :actual="m.actual" :state="m.light"
-                   :precision="m.precision" @click="drill(m)" />
+                   :precision="m.precision" :spark="m.spark || null" @click="drill(m)" />
       </div>
     </div>
 
@@ -266,15 +266,17 @@ export default {
       }
     },
     load() {
-      // 指标：kb_metric 快照（有则显示，未定义自动隐藏——不误报空态）
-      http.get('/kb/metrics/S17.MO.DELIVERY/trend', { params: { periods: 1 } }).then(body => {
+      // 指标：kb_metric 快照（有则显示，未定义自动隐藏——不误报空态）；
+      // M6 指标卡三层：拉多期序列，当前期组卡、历史期给 spark 火花线（PtMetric >1 点才画）
+      http.get('/kb/metrics/S17.MO.DELIVERY/trend', { params: { periods: 8 } }).then(body => {
         const periods = (body.data && body.data.periods) || []
         if (periods.length) {
           const p = periods[0]
           this.metrics = [{
             code: 'S17.MO.DELIVERY', name: '订单准时交付率', target: Number(p.targetValue),
             actual: p.metricValue === null ? null : Number(p.metricValue),
-            light: p.status, precision: 0
+            light: p.status, precision: 0,
+            spark: periods.map(x => x.metricValue).filter(v => v !== null && v !== undefined).map(Number)
           }]
         } else {
           this.metrics = []

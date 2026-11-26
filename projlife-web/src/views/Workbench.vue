@@ -21,7 +21,7 @@
     <div class="wb-metrics" v-loading="loading">
       <pt-metric v-for="m in metricCards" :key="m.key"
                  :label="m.label" :actual="Number(m.value)" :target="m.target == null ? null : Number(m.target)"
-                 :trend="m.trend || 0" :precision="0"
+                 :trend="m.trend || 0" :precision="0" :spark="m.spark || null"
                  class="wb-metric-card" @click.native="drill(m.key)" />
       <div v-if="metricCards.length === 0 && !loading" class="wb-stat wb-stat--empty">
         <div class="wb-stat-label">经营快照</div>
@@ -171,7 +171,7 @@ export default {
         { path: '/ct/contract', label: '合同', icon: 'el-icon-s-order', perm: 'contract:create' },
         { path: '/bid/notice', label: '标讯', icon: 'el-icon-megaphone' },
         { path: '/inv/txn', label: '库存', icon: 'el-icon-box' },
-        { path: '/mes/aps', label: '生产排程', icon: 'el-icon-set-up' },
+        { path: '/aps/schedule', label: '生产排程', icon: 'el-icon-set-up' },
         { path: '/qms/inspection', label: '质检录入', icon: 'el-icon-finished' },
         { path: '/eng/dispatch', label: '派工单', icon: 'el-icon-s-custom' },
         { path: '/kb/board/TOTAL', label: '经营看板', icon: 'el-icon-data-board' }
