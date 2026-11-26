@@ -18,7 +18,7 @@
     </pt-table>
 
     <!-- 报修弹窗 -->
-    <el-dialog title="售后报修（WO 编号自动生成）" :visible.sync="woDialog" width="460px">
+    <el-dialog :close-on-click-modal="false" title="售后报修（WO 编号自动生成）" :visible.sync="woDialog" width="460px">
       <el-form label-width="100px" size="small">
         <el-form-item label="项目ID" required><el-input v-model.trim="woForm.mdProjectId" /></el-form-item>
         <el-form-item label="故障类型"><el-input v-model.trim="woForm.faultType" placeholder="PITCH_FAULT/YAW_FAULT/..." /></el-form-item>

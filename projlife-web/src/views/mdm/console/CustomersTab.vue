@@ -35,7 +35,7 @@
     </pt-table>
 
     <!-- 新建客户弹窗 -->
-    <el-dialog title="新建客户（FR-MDM-01）" :visible.sync="custDialog" width="500px">
+    <el-dialog :close-on-click-modal="false" title="新建客户（FR-MDM-01）" :visible.sync="custDialog" width="500px">
       <el-form ref="custFormBox" :model="custForm" :rules="custRules" label-width="110px" size="small">
         <el-form-item label="规范全称" prop="customerName" required><el-input v-model="custForm.customerName" placeholder="与营业执照一致" /></el-form-item>
         <el-form-item label="简称"><el-input v-model.trim="custForm.shortName" /></el-form-item>
@@ -63,7 +63,7 @@
     </el-dialog>
 
     <!-- 客户别名弹窗 -->
-    <el-dialog title="添加客户别名（归一解析依据）" :visible.sync="aliasDialog" width="420px">
+    <el-dialog :close-on-click-modal="false" title="添加客户别名（归一解析依据）" :visible.sync="aliasDialog" width="420px">
       <div v-if="aliasTarget" class="muted" style="margin-bottom: 8px">{{ aliasTarget.customerCode }} · {{ aliasTarget.customerName }}</div>
       <el-form label-width="90px" size="small">
         <el-form-item label="别名" required><el-input v-model.trim="aliasForm.aliasName" placeholder="商务常用简称/项目现场叫法" /></el-form-item>
@@ -81,7 +81,7 @@
     </el-dialog>
 
     <!-- 供应商注册弹窗（md_supplier 建档；SCM 准入流程另行走 /scm/suppliers） -->
-    <el-dialog title="供应商注册（md_supplier 建档）" :visible.sync="supDialog" width="420px">
+    <el-dialog :close-on-click-modal="false" title="供应商注册（md_supplier 建档）" :visible.sync="supDialog" width="420px">
       <el-form label-width="100px" size="small">
         <el-form-item label="供应商名称" required><el-input v-model.trim="supForm.name" /></el-form-item>
         <el-form-item label="统一社会信用代码"><el-input v-model.trim="supForm.creditCode" /></el-form-item>

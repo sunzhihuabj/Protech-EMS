@@ -46,7 +46,7 @@
       </el-col>
     </el-row>
 
-    <el-dialog :title="typeDialogIsEdit ? '编辑字典类型' : '新增字典类型'" :visible.sync="typeDialog" width="420px">
+    <el-dialog :close-on-click-modal="false" :title="typeDialogIsEdit ? '编辑字典类型' : '新增字典类型'" :visible.sync="typeDialog" width="420px">
       <el-form label-width="45px" size="small">
         <el-form-item label="编码" required>
           <el-input v-model.trim="typeForm.typeCode" :disabled="typeDialogIsEdit" />
@@ -64,7 +64,7 @@
       </span>
     </el-dialog>
 
-    <el-dialog :title="itemForm.id ? '编辑字典项' : '新增字典项'" :visible.sync="itemDialog" width="420px">
+    <el-dialog :close-on-click-modal="false" :title="itemForm.id ? '编辑字典项' : '新增字典项'" :visible.sync="itemDialog" width="420px">
       <el-form label-width="50px" size="small">
         <el-form-item label="code" required>
           <el-input v-model.trim="itemForm.itemCode" placeholder="英文大写（系统内置项禁改）" />
@@ -165,7 +165,9 @@ export default {
         this.$message.warning('系统内置枚举不可删除（SYS-DICT-FROZEN）')
         return
       }
-      this.$confirm(`确认删除字典「${row.typeName}」？`, '删除确认', { type: 'warning' })
+      // M5 确认规范：后果 + 不可逆说明 + 危险动词
+      this.$confirm(`该字典类型及其下所有字典项将一并删除，删除后不可恢复。确认删除「${row.typeName}」？`, '删除确认',
+        { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消', confirmButtonClass: 'el-button--danger' })
         .then(() => http.delete(`/system/dicts/types/${row.id}`))
         .then(() => {
           this.$message.success('已删除')

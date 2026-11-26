@@ -41,7 +41,7 @@
     </el-card>
 
     <!-- 纠正登记（FR AI 改判留痕：置 human_corrected=1，联动 MES 工序放行） -->
-    <el-dialog title="检验纠正登记（人工改判留痕）" :visible.sync="correctDialog" width="440px">
+    <el-dialog :close-on-click-modal="false" title="检验纠正登记（人工改判留痕）" :visible.sync="correctDialog" width="440px">
       <div v-if="correctTarget" class="muted" style="margin-bottom: 10px">
         {{ correctTarget.inspectionNo }} · 当前结论：{{ dictLabel(QMS_RESULT, correctTarget.result || 'PENDING') }}
       </div>
@@ -63,7 +63,7 @@
       </div>
     </el-dialog>
 
-    <el-dialog title="新建检验单" :visible.sync="dialog" width="480px">
+    <el-dialog :close-on-click-modal="false" title="新建检验单" :visible.sync="dialog" width="480px">
       <el-form label-width="70px" size="small">
         <el-form-item label="类型" required>
           <el-select v-model="form.inspectionType" style="width: 100%">
@@ -79,7 +79,7 @@
         <el-button size="small" type="primary" @click="create">创建</el-button>
       </div>
     </el-dialog>
-    <el-dialog title="批量录入结论" :visible.sync="batchDialog" width="460px">
+    <el-dialog :close-on-click-modal="false" title="批量录入结论" :visible.sync="batchDialog" width="460px">
       <el-form label-width="90px" size="small">
         <el-form-item label="新结论" required>
           <el-select v-model="batchCorrectForm.result" style="width: 100%">

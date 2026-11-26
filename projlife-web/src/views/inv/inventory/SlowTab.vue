@@ -6,9 +6,9 @@
     <pt-table :columns="slowColumns" :data="pagedSlow" :loading="slowLoading" :total="slowList.length"
               :page.sync="slowPage" @page-change="onSlowPage"
               aria-label="呆滞台账" empty-type="no-data" empty-label="呆滞台账"
-              empty-action-text="登记呆滞" @empty-action="slowDialog = true">
+              empty-action-text="登记呆滞" @empty-action="openSlow">
       <template slot="toolbar">
-        <el-button v-permission="'inv:slow:manage'" size="small" type="primary" icon="el-icon-plus" @click="slowDialog = true">登记呆滞</el-button>
+        <el-button v-permission="'inv:slow:manage'" size="small" type="primary" icon="el-icon-plus" @click="openSlow">登记呆滞</el-button>
         <el-button size="small" icon="el-icon-refresh" @click="loadSlow">刷新</el-button>
       </template>
       <template slot="cell-responsibility" slot-scope="{ row }">
@@ -55,10 +55,14 @@
     </pt-table>
 
     <!-- 呆滞登记弹窗（简化：E-38 归因在确认时落库） -->
-    <el-dialog title="登记呆滞（CANDIDATE，AI 扫描亦可产出）" :visible.sync="slowDialog" width="460px">
-      <el-form label-width="110px" size="small">
-        <el-form-item label="物料ID" required><el-input v-model.trim="slowForm.materialId" /></el-form-item>
-        <el-form-item label="数量" required><el-input v-model.trim="slowForm.qty" /></el-form-item>
+    <el-dialog :close-on-click-modal="false" title="登记呆滞（CANDIDATE，AI 扫描亦可产出）" :visible.sync="slowDialog" width="460px">
+      <el-form ref="slowFormBox" :model="slowForm" :rules="slowRules" label-width="110px" size="small">
+        <el-form-item label="物料" prop="materialId" required>
+          <el-select v-model="slowForm.materialId" filterable style="width: 100%">
+            <el-option v-for="m in materials" :key="m.id" :value="m.id" :label="(m.materialCode || '') + ' ' + (m.materialName || '')" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="数量" prop="qty" required><el-input v-model.trim="slowForm.qty" /></el-form-item>
         <el-form-item label="责任(E-38)">
           <el-select v-model="slowForm.responsibility" style="width: 100%">
             <el-option v-for="r in respOptions" :key="r.value" :value="r.value" :label="r.label" />
@@ -72,7 +76,7 @@
     </el-dialog>
 
     <!-- 处置弹窗 -->
-    <el-dialog title="发起处置（E-39，DP 编号）" :visible.sync="disposeDialog" width="460px">
+    <el-dialog :close-on-click-modal="false" title="发起处置（E-39，DP 编号）" :visible.sync="disposeDialog" width="460px">
       <el-form label-width="110px" size="small">
         <el-form-item label="处置方式" required>
           <el-select v-model="disposeForm.method" style="width: 100%">
@@ -130,6 +134,11 @@ export default {
       slowList: [], slowLoading: false, slowDialog: false,
       slowPage: { pageNum: 1, pageSize: 20 },
       slowForm: { responsibility: 'DESIGN' }, disposeDialog: false, disposeForm: {}, disposeRow: null,
+      materials: [],
+      slowRules: {
+        materialId: [{ required: true, message: '请选择物料', trigger: 'change' }],
+        qty: [{ required: true, message: '请输入数量', trigger: 'blur' }]
+      },
       // SPRINT-UID-R15：处置单台账
       disposalList: [], disposalLoading: false,
       disposalPage: { pageNum: 1, pageSize: 20 }
@@ -190,12 +199,24 @@ export default {
         this.slowList = body.data || []
       }).catch(showError).finally(() => { this.slowLoading = false })
     },
+    /** M4 ID 清零：登记弹窗打开时懒加载物料主数据 */
+    openSlow() {
+      this.slowDialog = true
+      if (!this.materials.length) {
+        http.get('/mdm/materials', { params: { pageNum: 1, pageSize: 100 } }).then(body => {
+          this.materials = (body.data && body.data.records) || []
+        }).catch(() => {})
+      }
+    },
     registerSlow() {
-      http.post('/inv/slow-moving', this.slowForm).then(() => {
-        this.$message.success('呆滞已登记（CANDIDATE）')
-        this.slowDialog = false
-        this.loadSlow()
-      }).catch(showError)
+      this.$refs.slowFormBox.validate(valid => {
+        if (!valid) return
+        http.post('/inv/slow-moving', this.slowForm).then(() => {
+          this.$message.success('呆滞已登记（CANDIDATE）')
+          this.slowDialog = false
+          this.loadSlow()
+        }).catch(showError)
+      })
     },
     confirmSlow(row) {
       // E-38 归因在建档时落库，确认仅做状态推进（无归因服务端 422+INV-NO-RESPONSIBILITY）

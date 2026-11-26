@@ -17,7 +17,7 @@
         </template>
       </pt-table>
     </el-card>
-    <el-dialog title="登记数据源" :visible.sync="dialog" width="440px">
+    <el-dialog :close-on-click-modal="false" title="登记数据源" :visible.sync="dialog" width="440px">
       <el-form label-width="75px" size="small">
         <el-form-item label="类别" required>
           <el-select v-model="form.category" style="width:100%">

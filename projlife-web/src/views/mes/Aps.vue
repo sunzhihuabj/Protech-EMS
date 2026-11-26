@@ -58,7 +58,7 @@
     </el-tabs>
 
     <!-- 调整弹窗 -->
-    <el-dialog title="L2 人工调整（排产单置 ADJUSTED、版本 +1）" :visible.sync="adjustDialog" width="460px">
+    <el-dialog :close-on-click-modal="false" title="L2 人工调整（排产单置 ADJUSTED、版本 +1）" :visible.sync="adjustDialog" width="460px">
       <el-form label-width="70px" size="small">
         <el-form-item label="开始时间" required>
           <el-date-picker v-model="adjustForm.plannedStart" type="datetime" value-format="yyyy-MM-dd HH:mm:ss" style="width: 100%" />

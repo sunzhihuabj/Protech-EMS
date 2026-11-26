@@ -40,7 +40,7 @@
     </el-drawer>
 
     <!-- 新建：主行 + 行集 -->
-    <el-dialog title="新建报价单（金额=数量×单价×(1+税率) 服务端计算）" :visible.sync="dialog" width="640px">
+    <el-dialog :close-on-click-modal="false" title="新建报价单（金额=数量×单价×(1+税率) 服务端计算）" :visible.sync="dialog" width="640px">
       <el-form label-width="70px" size="small">
         <el-form-item label="客户主体" required>
           <el-select v-model="form.customerId" filterable style="width: 100%">
@@ -71,7 +71,7 @@
       </div>
     </el-dialog>
 
-    <el-dialog title="来源转化统计（FR-CRM-20）" :visible.sync="convDialog" width="460px">
+    <el-dialog :close-on-click-modal="false" title="来源转化统计（FR-CRM-20）" :visible.sync="convDialog" width="460px">
       <pre style="white-space: pre-wrap; font-size: 12px">{{ convText }}</pre>
     </el-dialog>
   </div>

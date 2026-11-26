@@ -26,15 +26,15 @@
       </el-table>
     </el-card>
 
-    <el-dialog :title="form.id ? '编辑角色' : '新增角色'" :visible.sync="dialog" width="640px">
-      <el-form label-width="70px" size="small">
-        <el-form-item label="角色编码" required>
+    <el-dialog :close-on-click-modal="false" :title="form.id ? '编辑角色' : '新增角色'" :visible.sync="dialog" width="640px">
+      <el-form ref="roleForm" :model="form" :rules="roleRules" label-width="70px" size="small">
+        <el-form-item label="角色编码" prop="roleCode" required>
           <el-input v-model.trim="form.roleCode" :disabled="!!form.id" placeholder="R01-R18 或新增 Rxx" />
         </el-form-item>
-        <el-form-item label="角色名称" required>
+        <el-form-item label="角色名称" prop="roleName" required>
           <el-input v-model.trim="form.roleName" />
         </el-form-item>
-        <el-form-item label="数据范围" required>
+        <el-form-item label="数据范围" prop="dataScope" required>
           <el-select v-model="form.dataScope" style="width: 100%">
             <el-option v-for="(label, code) in scopes" :key="code" :value="code" :label="label" />
           </el-select>
@@ -67,7 +67,19 @@ export default {
       dialog: false,
       form: {},
       permTree: [],
-      scopes: { SELF: '本人', DEPT: '本部门', DEPT_SUB: '本部门及下级', PROJECT: '项目成员', ALL: '全局' }
+      scopes: { SELF: '本人', DEPT: '本部门', DEPT_SUB: '本部门及下级', PROJECT: '项目成员', ALL: '全局' },
+      // M8 表单校验迁移：字段级 rules（原零校验直提）
+      roleRules: {
+        roleCode: [
+          { required: true, message: '请输入角色编码（如 R19）', trigger: 'blur' },
+          { pattern: /^[A-Za-z0-9_-]{2,20}$/, message: '2-20 位字母/数字/下划线/连字符', trigger: 'blur' }
+        ],
+        roleName: [
+          { required: true, message: '请输入角色名称', trigger: 'blur' },
+          { min: 2, max: 30, message: '长度 2-30 字', trigger: 'blur' }
+        ],
+        dataScope: [{ required: true, message: '请选择数据范围', trigger: 'change' }]
+      }
     }
   },
   mounted() {
@@ -101,16 +113,19 @@ export default {
       })
     },
     save() {
-      const permIds = this.$refs.permTree.getCheckedKeys().concat(this.$refs.permTree.getHalfCheckedKeys())
-      const payload = { ...this.form, permIds }
-      const req = this.form.id
-        ? http.put(`/org/roles/${this.form.id}`, payload)
-        : http.post('/org/roles', payload)
-      req.then(() => {
-        this.$message.success('已保存，相关用户权限即时生效')
-        this.dialog = false
-        this.load()
-      }).catch(e => this.$showError(e))
+      this.$refs.roleForm.validate(valid => {
+        if (!valid) return
+        const permIds = this.$refs.permTree.getCheckedKeys().concat(this.$refs.permTree.getHalfCheckedKeys())
+        const payload = { ...this.form, permIds }
+        const req = this.form.id
+          ? http.put(`/org/roles/${this.form.id}`, payload)
+          : http.post('/org/roles', payload)
+        req.then(() => {
+          this.$message.success('已保存，相关用户权限即时生效')
+          this.dialog = false
+          this.load()
+        }).catch(e => this.$showError(e))
+      })
     }
   }
 }

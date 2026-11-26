@@ -113,7 +113,7 @@
     </el-tabs>
 
     <!-- 钉钉测试发送弹窗 -->
-    <el-dialog title="钉钉测试发送" :visible.sync="dtTestDialog" width="480px">
+    <el-dialog :close-on-click-modal="false" title="钉钉测试发送" :visible.sync="dtTestDialog" width="480px">
       <el-form label-width="100px" size="small">
         <el-form-item label="通道">
           <el-select v-model="dtTest.channel" style="width: 100%">
@@ -138,7 +138,7 @@
     </el-dialog>
 
     <!-- T+ 通用查询弹窗 -->
-    <el-dialog title="T+ 通用查询透传" :visible.sync="tplusQueryDialog" width="520px">
+    <el-dialog :close-on-click-modal="false" title="T+ 通用查询透传" :visible.sync="tplusQueryDialog" width="520px">
       <el-form label-width="90px" size="small">
         <el-form-item label="Service"><el-input v-model="tq.service" placeholder="默认 Inventory" /></el-form-item>
         <el-form-item label="Method"><el-input v-model="tq.method" placeholder="默认 Query" /></el-form-item>

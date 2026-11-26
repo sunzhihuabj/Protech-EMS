@@ -19,7 +19,7 @@
     <p class="muted">事务经唯一幂等键提交，T+1 与财务对账（FR-INV-33~36）。</p>
 
     <!-- 事务弹窗 -->
-    <el-dialog title="库存事务（幂等键必填）" :visible.sync="txnDialog" width="500px">
+    <el-dialog :close-on-click-modal="false" title="库存事务（幂等键必填）" :visible.sync="txnDialog" width="500px">
       <el-form label-width="110px" size="small">
         <el-form-item label="事务类型" required>
           <el-select v-model="txnForm.txnType" style="width: 100%">
@@ -41,7 +41,7 @@
     </el-dialog>
 
     <!-- T+ 对账弹窗（FR-INV-41 每日对账，SPRINT-UID-R18 接线） -->
-    <el-dialog title="T+ 每日对账（FR-INV-41）" :visible.sync="recDialog" width="520px">
+    <el-dialog :close-on-click-modal="false" title="T+ 每日对账（FR-INV-41）" :visible.sync="recDialog" width="520px">
       <el-form label-width="100px" size="small">
         <el-form-item label="对账日" required>
           <el-date-picker v-model="recForm.date" type="date" value-format="yyyy-MM-dd" style="width: 100%" />

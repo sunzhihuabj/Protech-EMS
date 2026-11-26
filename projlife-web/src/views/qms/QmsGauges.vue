@@ -29,7 +29,7 @@
     </el-card>
 
     <!-- 校准登记弹窗 -->
-    <el-dialog title="量具校准登记（FR-QMS-08）" :visible.sync="calDialog" width="420px">
+    <el-dialog :close-on-click-modal="false" title="量具校准登记（FR-QMS-08）" :visible.sync="calDialog" width="420px">
       <el-form label-width="100px" size="small">
         <el-form-item label="量具">
           <span>{{ calTarget && calTarget.gaugeCode }} · {{ calTarget && calTarget.gaugeName }}</span>

@@ -24,7 +24,7 @@
     <p class="muted" style="margin: 6px 0 0">点击行查看详情/挂产品线/加别名；建档走向导（命名规则 → 三重查重 → 12 项校验）。</p>
 
     <!-- 项目建档向导（FR-MDM-12 三重查重 + FR-MDM-13 命名规则 + FR-MDM-15 12 项校验） -->
-    <el-dialog title="项目建档向导（PJ 编号自动取号）" :visible.sync="wizardDialog" width="760px" top="4vh">
+    <el-dialog :close-on-click-modal="false" title="项目建档向导（PJ 编号自动取号）" :visible.sync="wizardDialog" width="min(960px, 92vw)" top="4vh">
       <el-form label-width="120px" size="small">
         <div class="wiz-section"><b>① 基础与商务（FR-MDM-15 关键 12 项）</b></div>
         <el-row :gutter="12">
@@ -158,7 +158,7 @@
     </el-dialog>
 
     <!-- 新建风场弹窗 -->
-    <el-dialog title="新建风场（WF 编号）" :visible.sync="farmDialog" width="480px" append-to-body>
+    <el-dialog :close-on-click-modal="false" title="新建风场（WF 编号）" :visible.sync="farmDialog" width="480px" append-to-body>
       <el-form label-width="100px" size="small">
         <el-form-item label="风场名称" required><el-input v-model.trim="farmForm.farmName" placeholder="全称，如 华能·如东二期风电场" /></el-form-item>
         <el-row :gutter="8">

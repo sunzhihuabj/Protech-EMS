@@ -179,7 +179,7 @@
     </el-row>
 
     <!-- ECO 影响面弹窗（FR-PRJ：变更波及的任务清单） -->
-    <el-dialog title="ECO 影响面（波及任务清单）" :visible.sync="ecoImpactDialog" width="520px">
+    <el-dialog :close-on-click-modal="false" title="ECO 影响面（波及任务清单）" :visible.sync="ecoImpactDialog" width="520px">
       <div v-if="ecoImpactTarget" class="muted" style="margin-bottom: 8px">
         {{ ecoImpactTarget.ecoNo }} · {{ ecoImpactTarget.changeContent }}
       </div>
@@ -197,7 +197,7 @@
     </el-dialog>
 
     <!-- 添加成员弹窗 -->
-    <el-dialog title="添加项目成员" :visible.sync="addMemberDialog" width="360px">
+    <el-dialog :close-on-click-modal="false" title="添加项目成员" :visible.sync="addMemberDialog" width="360px">
       <el-form label-width="80px" size="small">
         <el-form-item label="用户ID"><el-input v-model.trim="addMemberForm.userId" placeholder="数字用户 ID" /></el-form-item>
         <el-form-item label="角色">
@@ -341,7 +341,9 @@ export default {
       }).catch(showError)
     },
     removeMember(row) {
-      this.$confirm(`确定将成员 ${row.userId} 移出本项目？`, '移除成员').then(() => {
+      // M5 确认规范：后果 + 动词按钮（成员名称映射依赖后端单列排期，暂显账号）
+      this.$confirm(`移除后该成员将无法访问本项目，其名下未完成任务需重新指派。确认移除成员 ${row.userId}？`, '移除成员',
+        { type: 'warning', confirmButtonText: '移除', cancelButtonText: '取消' }).then(() => {
         http.post(`/project/${this.id}/members/${row.userId}/remove`).then(() => {
           this.$message.success('已移除')
           this.load()

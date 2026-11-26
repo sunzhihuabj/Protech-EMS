@@ -10,7 +10,7 @@
           <el-form-item>
             <el-button v-permission="'cost:view'" size="small" icon="el-icon-search" @click="loadSummary">查合计</el-button>
             <el-button v-permission="'cost:view'" size="small" icon="el-icon-warning-outline" @click="loadOverrun">超支预警</el-button>
-            <el-button v-if="summary" size="small" icon="el-icon-magic-stick" :loading="aiExplaining" @click="aiExplain">AI 解读</el-button>
+            <el-button v-if="summary" size="small" icon="el-icon-magic-stick" class="pt-ai-btn" :loading="aiExplaining" @click="aiExplain">AI 解读</el-button>
           </el-form-item>
         </el-form>
         <el-descriptions v-if="summary" :column="4" size="small" border>
@@ -78,7 +78,7 @@
       </el-tab-pane>
     </el-tabs>
 
-    <el-dialog title="归集成本（E-33 七项之一）" :visible.sync="itemDialog" width="460px">
+    <el-dialog :close-on-click-modal="false" title="归集成本（E-33 七项之一）" :visible.sync="itemDialog" width="460px">
       <el-form label-width="60px" size="small">
         <el-form-item label="项目ID" required><el-input v-model.trim="itemForm.projectId" /></el-form-item>
         <el-form-item label="成本项" required>

@@ -70,7 +70,7 @@
             <span class="wb-card-title">最新通知</span>
             <el-button class="wb-card-op" type="text" size="mini" @click="$router.push('/workbench/message')">全部</el-button>
           </div>
-          <div v-if="notifications.length === 0 && !notifLoading" class="wb-empty">暂无通知</div>
+          <pt-empty v-if="notifications.length === 0 && !notifLoading" type="no-result" title="暂无通知" hint="有新消息时会在这里提醒你" />
           <div v-for="n in notifications" :key="n.id" class="wb-notif" :class="{ 'is-unread': n.isRead === 0 }">
             <i class="el-icon-chat-dot-square wb-notif-ico"></i>
             <span class="wb-notif-title">{{ n.title }}</span>
@@ -112,6 +112,7 @@
 import http from '@/api/request'
 import { fmtShort } from '@/utils/format'
 import { showError } from '@/api/request'
+import { PtEmpty } from '@/components/pt'
 
 const SCOPE_LABELS = { SELF: '本人', DEPT: '本部门', DEPT_SUB: '本部门及下级', PROJECT: '项目成员', ALL: '全局' }
 
@@ -125,6 +126,7 @@ const METRIC_DRILL = {
 
 export default {
   name: 'Workbench',
+  components: { PtEmpty },
   data() {
     return {
       summary: {},

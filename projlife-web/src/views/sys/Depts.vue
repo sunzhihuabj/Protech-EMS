@@ -33,12 +33,12 @@
       </el-table>
     </el-card>
 
-    <el-dialog :title="form.id ? '编辑部门' : '新增部门'" :visible.sync="dialog" width="480px">
-      <el-form label-width="70px" size="small">
-        <el-form-item label="部门编码" required>
+    <el-dialog :close-on-click-modal="false" :title="form.id ? '编辑部门' : '新增部门'" :visible.sync="dialog" width="480px">
+      <el-form ref="deptForm" :model="form" :rules="deptRules" label-width="70px" size="small">
+        <el-form-item label="部门编码" prop="deptCode" required>
           <el-input v-model.trim="form.deptCode" :disabled="!!form.id" />
         </el-form-item>
-        <el-form-item label="部门名称" required>
+        <el-form-item label="部门名称" prop="deptName" required>
           <el-input v-model.trim="form.deptName" />
         </el-form-item>
         <el-form-item label="上级部门">
@@ -78,7 +78,18 @@ export default {
       flatDepts: [],
       loading: false,
       dialog: false,
-      form: {}
+      form: {},
+      // M8 表单校验迁移：字段级 rules 替代手工 if-toast
+      deptRules: {
+        deptCode: [
+          { required: true, message: '请输入部门编码', trigger: 'blur' },
+          { pattern: /^[A-Za-z0-9_-]{2,30}$/, message: '2-30 位字母/数字/下划线/连字符', trigger: 'blur' }
+        ],
+        deptName: [
+          { required: true, message: '请输入部门名称', trigger: 'blur' },
+          { min: 2, max: 40, message: '长度 2-40 字', trigger: 'blur' }
+        ]
+      }
     }
   },
   mounted() {
@@ -113,21 +124,22 @@ export default {
       this.dialog = true
     },
     save() {
-      if (!this.form.deptCode || !this.form.deptName) {
-        this.$message.warning('编码与名称必填')
-        return
-      }
-      const req = this.form.id
-        ? http.put(`/org/depts/${this.form.id}`, this.form)
-        : http.post('/org/depts', this.form)
-      req.then(() => {
-        this.$message.success('已保存')
-        this.dialog = false
-        this.load()
-      }).catch(e => this.$showError(e))
+      this.$refs.deptForm.validate(valid => {
+        if (!valid) return
+        const req = this.form.id
+          ? http.put(`/org/depts/${this.form.id}`, this.form)
+          : http.post('/org/depts', this.form)
+        req.then(() => {
+          this.$message.success('已保存')
+          this.dialog = false
+          this.load()
+        }).catch(e => this.$showError(e))
+      })
     },
     remove(row) {
-      this.$confirm(`确认删除部门「${row.deptName}」？有下级或有在职用户将被拒绝`, '删除确认', { type: 'warning' })
+      // M5 确认规范：后果 + 不可逆说明 + 危险动词
+      this.$confirm(`删除后不可恢复；存在下级部门或有在职用户时将被拒绝。确认删除部门「${row.deptName}」？`, '删除确认',
+        { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消', confirmButtonClass: 'el-button--danger' })
         .then(() => http.delete(`/org/depts/${row.id}`))
         .then(() => {
           this.$message.success('已删除')

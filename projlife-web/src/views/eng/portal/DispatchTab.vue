@@ -16,7 +16,7 @@
     </pt-table>
 
     <!-- 派工弹窗（SPRINT-A：项目→风场/机组、班组→负责人 联动选择器，替代手输 id） -->
-    <el-dialog title="新建派工（缺项目 BR-03 / 缺风场 BR-04）" :visible.sync="dpDialog" width="560px">
+    <el-dialog :close-on-click-modal="false" title="新建派工（缺项目 BR-03 / 缺风场 BR-04）" :visible.sync="dpDialog" width="560px">
       <el-form label-width="100px" size="small">
         <el-form-item label="项目" required>
           <el-select v-model="dpForm.mdProjectId" filterable remote clearable

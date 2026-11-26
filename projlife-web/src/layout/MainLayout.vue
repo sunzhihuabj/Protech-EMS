@@ -50,13 +50,13 @@
         <div class="pl-header-right">
           <!-- 待办角标（FR-SYS-14）与消息角标（FR-SYS-13）位置/图标可区分 -->
           <el-tooltip content="待办中心" placement="bottom">
-            <el-badge :value="todoCount" :hidden="!todoCount" :max="99" class="pl-badge">
+            <el-badge :value="todoCount" :hidden="!todoCount" :max="99" class="pl-badge pl-badge--todo">
               <!-- R32 P1（UI 专家 C-1）：待办角标原跳 message 页（与消息角标同目标断链）——改 todo -->
               <i class="el-icon-finished" @click="$router.push('/workbench/todo')"></i>
             </el-badge>
           </el-tooltip>
           <el-tooltip content="消息中心" placement="bottom">
-            <el-badge :value="unread" :hidden="!unread" :max="99" class="pl-badge">
+            <el-badge :value="unread" :hidden="!unread" :max="99" class="pl-badge pl-badge--msg">
               <i class="el-icon-bell" @click="$router.push('/workbench/message')"></i>
             </el-badge>
           </el-tooltip>
@@ -294,6 +294,20 @@ export default {
 .pl-search-type { font-size: 12px; color: var(--ink-3); margin-right: 8px; }
 .pl-header-right { display: flex; align-items: center; gap: 20px; }
 .pl-badge { cursor: pointer; font-size: 16px; color: var(--ink-2); }
+/* M1 顶栏角标分色：待办=警示琥珀、消息=主题主色（原两徽标同红色不可区分）。
+   ① scoped 样式必须 ::v-deep 穿透到 el-badge 内部节点（直接后代选择器命中不了）。
+   ② 深字浅底：白字实色底在 28 组合下对比度仅 2.0-2.9，不达 4.5 红线；此配对最低 5.39。 */
+.pl-badge--todo ::v-deep .el-badge__content {
+  color: var(--warn-ink); background-color: var(--warn-bg); border: 1px solid currentColor;
+}
+.pl-badge--msg ::v-deep .el-badge__content {
+  --pl-badge-bg: var(--pri-soft);
+  color: var(--pri-text); background-color: var(--pl-badge-bg); border: 1px solid currentColor;
+}
+/* t14 亮态 --pri-text/--pri-soft 为 4.47，底色改 surface 后 4.95 */
+html[data-theme="t14"][data-mode="light"] .pl-badge--msg ::v-deep .el-badge__content {
+  --pl-badge-bg: var(--surface);
+}
 .pl-user { cursor: pointer; color: var(--ink); }
 .pl-main {
   flex: 1; overflow-y: auto; background: var(--bg);

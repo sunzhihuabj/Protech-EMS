@@ -56,7 +56,7 @@
     </pt-table>
 
     <!-- 盘点弹窗 -->
-    <el-dialog title="新建盘点单（CT 编号，A/B/C/FULL）" :visible.sync="countDialog" width="560px">
+    <el-dialog :close-on-click-modal="false" title="新建盘点单（CT 编号，A/B/C/FULL）" :visible.sync="countDialog" width="560px">
       <el-form label-width="90px" size="small">
         <el-form-item label="类型" required>
           <el-select v-model="countForm.countType" style="width: 100%">
@@ -80,7 +80,7 @@
     </el-dialog>
 
     <!-- 录入实盘（R34 归因下拉中文化 CHECK_CAUSE，保留） -->
-    <el-dialog title="录入实盘（无归因不调账 E-37）" :visible.sync="entryDialog" width="520px">
+    <el-dialog :close-on-click-modal="false" title="录入实盘（无归因不调账 E-37）" :visible.sync="entryDialog" width="520px">
       <el-table :data="entryLines" size="mini">
         <el-table-column prop="id" label="行" width="60" />
         <el-table-column prop="materialId" label="物料" width="80" />

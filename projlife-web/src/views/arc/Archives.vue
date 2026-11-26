@@ -61,7 +61,7 @@
       </el-tab-pane>
     </el-tabs>
 
-    <el-dialog title="档案建档" :visible.sync="archDialog" width="460px">
+    <el-dialog :close-on-click-modal="false" title="档案建档" :visible.sync="archDialog" width="460px">
       <el-form label-width="70px" size="small">
         <el-form-item label="题名" required><el-input v-model="archForm.title" /></el-form-item>
         <el-form-item label="门类" required>

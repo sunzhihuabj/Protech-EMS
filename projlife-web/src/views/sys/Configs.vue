@@ -20,12 +20,12 @@
       </pt-table>
     </el-card>
 
-    <el-dialog title="编辑参数" :visible.sync="dialog" width="480px">
-      <el-form label-width="45px" size="small">
+    <el-dialog :close-on-click-modal="false" title="编辑参数" :visible.sync="dialog" width="480px">
+      <el-form ref="cfgForm" :model="form" :rules="cfgRules" label-width="45px" size="small">
         <el-form-item label="键">
           <el-input :value="form.configKey" disabled />
         </el-form-item>
-        <el-form-item label="值" required>
+        <el-form-item label="值" prop="configValue" required>
           <el-input v-model.trim="form.configValue" />
         </el-form-item>
         <el-form-item label="说明">
@@ -61,7 +61,11 @@ export default {
       loading: false,
       query: { group: '' },
       dialog: false,
-      form: {}
+      form: {},
+      // M8 表单校验迁移：字段级 rules（原零校验直提）
+      cfgRules: {
+        configValue: [{ required: true, message: '请输入参数值', trigger: 'blur' }]
+      }
     }
   },
   computed: {
@@ -97,11 +101,14 @@ export default {
       this.dialog = true
     },
     save() {
-      http.put('/system/configs', this.form).then(() => {
-        this.$message.success('已保存（配置变更已留审计）')
-        this.dialog = false
-        this.load()
-      }).catch(e => this.$showError(e))
+      this.$refs.cfgForm.validate(valid => {
+        if (!valid) return
+        http.put('/system/configs', this.form).then(() => {
+          this.$message.success('已保存（配置变更已留审计）')
+          this.dialog = false
+          this.load()
+        }).catch(e => this.$showError(e))
+      })
     }
   }
 }

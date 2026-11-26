@@ -35,7 +35,7 @@
 
     <!-- 注册准入档案弹窗（FR-SCM-01：对已建档 md_supplier 建准入档案；SEC-R28 合并取 HEAD——
          后端契约 register(supplierId) 未变，dev 侧名称/信用代码入参为未接线半成品） -->
-    <el-dialog title="注册准入档案（五阶准入第 1 阶）" :visible.sync="registerDialog" width="440px">
+    <el-dialog :close-on-click-modal="false" title="注册准入档案（五阶准入第 1 阶）" :visible.sync="registerDialog" width="440px">
       <el-form label-width="130px" size="small">
         <el-form-item label="供应商ID" required><el-input-number v-model="registerForm.supplierId" :min="1" :controls="false" style="width: 100%" /></el-form-item>
       </el-form>
@@ -47,7 +47,7 @@
     </el-dialog>
 
     <!-- 阶段推进弹窗（passed=false → REJECTED 终态；APPROVED 自动置 md_supplier 合格） -->
-    <el-dialog title="准入阶段推进" :visible.sync="advDialog" width="440px">
+    <el-dialog :close-on-click-modal="false" title="准入阶段推进" :visible.sync="advDialog" width="440px">
       <div v-if="advTarget" class="muted" style="margin-bottom: 8px">当前阶段：{{ stageLabel(advTarget.currentStage) }}</div>
       <el-form label-width="90px" size="small">
         <el-form-item label="审核结论" required>

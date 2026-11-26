@@ -58,7 +58,7 @@
     <el-empty v-else-if="photoProjectId" description="该项目暂无现场照片" :image-size="46" />
 
     <!-- 日志弹窗（AI 润色 AGT-13 保留） -->
-    <el-dialog title="记施工日志（AI-009 合规检查，降级不阻塞）" :visible.sync="logDialog" width="500px">
+    <el-dialog :close-on-click-modal="false" title="记施工日志（AI-009 合规检查，降级不阻塞）" :visible.sync="logDialog" width="500px">
       <el-form label-width="100px" size="small">
         <el-form-item label="派工单ID" required><el-input v-model.trim="logForm.dispatchId" /></el-form-item>
         <el-form-item label="项目ID" required><el-input v-model.trim="logForm.projectId" /></el-form-item>
@@ -67,7 +67,7 @@
         <el-form-item label="内容" required>
           <el-input v-model="logForm.content" type="textarea" :rows="3" placeholder="≥5 字；可用下方按钮 AI 润色" />
           <div style="margin-top:4px">
-            <el-button size="mini" icon="el-icon-magic-stick" :loading="polishing" @click="polishDaily">AI 润色成规范日报</el-button>
+            <el-button size="mini" icon="el-icon-magic-stick" class="pt-ai-btn" :loading="polishing" @click="polishDaily">AI 润色成规范日报</el-button>
           </div>
         </el-form-item>
       </el-form>
@@ -78,7 +78,7 @@
     </el-dialog>
 
     <!-- 质检弹窗 -->
-    <el-dialog title="质量检查（FAIL 必填缺陷描述）" :visible.sync="qcDialog" width="480px">
+    <el-dialog :close-on-click-modal="false" title="质量检查（FAIL 必填缺陷描述）" :visible.sync="qcDialog" width="480px">
       <el-form label-width="100px" size="small">
         <el-form-item label="机组ID" required><el-input v-model.trim="qcForm.unitId" /></el-form-item>
         <el-form-item label="检查项" required><el-input v-model.trim="qcForm.checkItem" /></el-form-item>
@@ -98,7 +98,7 @@
     </el-dialog>
 
     <!-- 领料弹窗 -->
-    <el-dialog title="现场领料（退料累计不超领料）" :visible.sync="issueDialog" width="460px">
+    <el-dialog :close-on-click-modal="false" title="现场领料（退料累计不超领料）" :visible.sync="issueDialog" width="460px">
       <el-form label-width="100px" size="small">
         <el-form-item label="项目ID" required><el-input v-model.trim="issueForm.projectId" /></el-form-item>
         <el-form-item label="物料ID" required><el-input v-model.trim="issueForm.materialId" /></el-form-item>

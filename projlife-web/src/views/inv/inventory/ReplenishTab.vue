@@ -7,9 +7,9 @@
     <pt-table :columns="rpColumns" :data="rpList" :loading="rpLoading" :total="rpTotal"
               :page.sync="rpPage" @page-change="onRpPage"
               aria-label="补货台账" empty-type="no-data" empty-label="补货台账"
-              empty-action-text="补货申请" @empty-action="rpDialog = true">
+              empty-action-text="补货申请" @empty-action="openRp">
       <template slot="toolbar">
-        <el-button v-permission="'inv:replenish:create'" size="small" type="primary" icon="el-icon-plus" @click="rpDialog = true">补货申请</el-button>
+        <el-button v-permission="'inv:replenish:create'" size="small" type="primary" icon="el-icon-plus" @click="openRp">补货申请</el-button>
         <el-select v-model="rpStatus" size="small" style="width:140px" @change="onRpFilter">
           <el-option value="" label="全部状态" />
           <el-option v-for="s in statusOptions" :key="s.value" :value="s.value" :label="s.label" />
@@ -37,24 +37,30 @@
     <p class="muted">BR-05：发料后 25h 内未回填将由 job 锁定（lock-overdue）；审批→发料→回填全链留痕。</p>
 
     <!-- 补货申请弹窗（原样保留） -->
-    <el-dialog title="补货申请（BR-05）" :visible.sync="rpDialog" width="560px">
-      <el-form label-width="100px" size="small">
-        <el-form-item label="项目ID" required><el-input v-model.trim="rpForm.mdProjectId" style="width: 200px" /></el-form-item>
+    <el-dialog :close-on-click-modal="false" title="补货申请（BR-05）" :visible.sync="rpDialog" width="560px">
+      <el-form ref="rpFormBox" :model="rpForm" :rules="rpRules" label-width="100px" size="small">
+        <el-form-item label="项目" prop="mdProjectId" required>
+          <el-select v-model="rpForm.mdProjectId" filterable style="width: 200px">
+            <el-option v-for="p in projects" :key="p.id" :value="p.id" :label="`${p.projectCode} ${p.stdName}`" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="紧急度">
           <el-select v-model="rpForm.urgency" style="width: 200px">
             <el-option value="NORMAL" label="NORMAL 普通" /><el-option value="HIGH" label="HIGH 高" /><el-option value="URGENT" label="URGENT 紧急" />
           </el-select>
         </el-form-item>
-        <el-form-item label="原因" required><el-input v-model="rpForm.reason" /></el-form-item>
+        <el-form-item label="原因" prop="reason" required><el-input v-model="rpForm.reason" /></el-form-item>
         <el-form-item label="金额(元)"><el-input-number v-model="rpForm.amount" :min="0" style="width: 200px" /></el-form-item>
         <el-form-item label="明细行">
           <div v-for="(line, idx) in rpForm.lines" :key="idx" style="display:flex;gap:8px;margin-bottom:6px">
-            <el-input v-model.trim="line.materialId" placeholder="物料ID" style="width: 120px" />
+            <el-select v-model="line.materialId" filterable placeholder="物料" style="width: 150px">
+              <el-option v-for="m in materials" :key="m.id" :value="m.id" :label="(m.materialCode || '') + ' ' + (m.materialName || '')" />
+            </el-select>
             <el-input-number v-model="line.qty" :min="1" placeholder="数量" style="width: 130px" />
             <el-input v-model.trim="line.useLocation" placeholder="使用地点" style="flex:1" />
             <el-button size="mini" type="text" class="inv-act" @click="rpForm.lines.splice(idx, 1)">删除</el-button>
           </div>
-          <el-button size="small" icon="el-icon-plus" @click="rpForm.lines.push({ materialId: '', qty: 1, useLocation: '' })">加一行</el-button>
+          <el-button size="small" icon="el-icon-plus" @click="rpForm.lines.push({ materialId: null, qty: 1, useLocation: '' })">加一行</el-button>
         </el-form-item>
       </el-form>
       <div slot="footer">
@@ -91,7 +97,12 @@ export default {
       ],
       rpList: [], rpLoading: false, rpTotal: 0, rpStatus: '', rpDialog: false,
       rpPage: { pageNum: 1, pageSize: 20 },
-      rpForm: { urgency: 'NORMAL', lines: [{ materialId: '', qty: 1, useLocation: '' }] }
+      rpForm: { urgency: 'NORMAL', lines: [{ materialId: null, qty: 1, useLocation: '' }] },
+      projects: [], materials: [],
+      rpRules: {
+        mdProjectId: [{ required: true, message: '请选择项目', trigger: 'change' }],
+        reason: [{ required: true, message: '请输入补货原因', trigger: 'blur' }]
+      }
     }
   },
   mounted() {
@@ -110,25 +121,38 @@ export default {
         })
         .catch(showError).finally(() => { this.rpLoading = false })
     },
-    createReplenish() {
-      if (!this.rpForm.mdProjectId || !this.rpForm.reason) {
-        this.$message.warning('项目ID与原因必填')
-        return
+    /** M4 ID 清零：申请弹窗打开时懒加载主数据 */
+    openRp() {
+      this.rpDialog = true
+      if (!this.projects.length) {
+        http.get('/mdm/projects', { params: { pageNum: 1, pageSize: 100 } }).then(body => {
+          this.projects = (body.data && body.data.records) || []
+        }).catch(() => {})
       }
-      const lines = (this.rpForm.lines || []).filter(l => l.materialId)
-        .map(l => ({ materialId: Number(l.materialId), qty: l.qty, useLocation: l.useLocation || undefined }))
-      http.post('/inv/replenish', {
-        mdProjectId: Number(this.rpForm.mdProjectId),
-        reason: this.rpForm.reason,
-        urgency: this.rpForm.urgency,
-        amount: this.rpForm.amount || undefined,
-        lines
-      }).then(body => {
-        this.$message.success('补货申请已提交 ' + (body.data || ''))
-        this.rpDialog = false
-        this.rpForm = { urgency: 'NORMAL', lines: [{ materialId: '', qty: 1, useLocation: '' }] }
-        this.loadReplenish()
-      }).catch(showError)
+      if (!this.materials.length) {
+        http.get('/mdm/materials', { params: { pageNum: 1, pageSize: 100 } }).then(body => {
+          this.materials = (body.data && body.data.records) || []
+        }).catch(() => {})
+      }
+    },
+    createReplenish() {
+      this.$refs.rpFormBox.validate(valid => {
+        if (!valid) return
+        const lines = (this.rpForm.lines || []).filter(l => l.materialId)
+          .map(l => ({ materialId: Number(l.materialId), qty: l.qty, useLocation: l.useLocation || undefined }))
+        http.post('/inv/replenish', {
+          mdProjectId: Number(this.rpForm.mdProjectId),
+          reason: this.rpForm.reason,
+          urgency: this.rpForm.urgency,
+          amount: this.rpForm.amount || undefined,
+          lines
+        }).then(body => {
+          this.$message.success('补货申请已提交 ' + (body.data || ''))
+          this.rpDialog = false
+          this.rpForm = { urgency: 'NORMAL', lines: [{ materialId: null, qty: 1, useLocation: '' }] }
+          this.loadReplenish()
+        }).catch(showError)
+      })
     },
     approveReplenish(row) {
       this.$confirm(`审批通过补货单 #${row.id}？通过后可发料。`, '补货审批', {

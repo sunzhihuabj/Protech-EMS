@@ -31,7 +31,7 @@
     </el-card>
 
     <!-- 新增/编辑（含角色分配多选，保留） -->
-    <el-dialog :title="form.id ? '编辑用户' : '新增用户'" :visible.sync="dialog" width="560px">
+    <el-dialog :close-on-click-modal="false" :title="form.id ? '编辑用户' : '新增用户'" :visible.sync="dialog" width="560px">
       <el-form label-width="70px" size="small">
         <el-form-item label="工号" required>
           <el-input v-model.trim="form.userCode" :disabled="!!form.id" placeholder="如 E0101" />
@@ -74,7 +74,7 @@
     </el-dialog>
 
     <!-- 批量导入（S0-10：干跑 → 报告 → 确认提交） -->
-    <el-dialog title="用户批量导入" :visible.sync="importDialog" width="640px">
+    <el-dialog :close-on-click-modal="false" title="用户批量导入" :visible.sync="importDialog" width="640px">
       <el-alert type="info" :closable="false" style="margin-bottom: 12px"
                 title="模板列：工号/登录名/姓名/手机号/部门编码/岗位/用户类型；先干跑校验，全部通过后正式提交" />
       <el-form size="small" inline>
@@ -214,7 +214,14 @@ export default {
     },
     toggleFreeze(row) {
       const freeze = row.status === 'ACTIVE'
-      this.$confirm(`确认${freeze ? '冻结' : '解冻'}用户 ${row.realName}（${row.username}）？`, freeze ? '冻结确认' : '解冻确认', { type: 'warning' })
+      // M5 确认规范：后果 + 动词按钮
+      this.$confirm(
+        freeze
+          ? `冻结后该用户将无法登录系统，直至解冻；进行中的待办保持不变。确认冻结 ${row.realName}（${row.username}）？`
+          : `解冻后该用户恢复登录与审批权限。确认解冻 ${row.realName}（${row.username}）？`,
+        freeze ? '冻结确认' : '解冻确认',
+        { type: 'warning', confirmButtonText: freeze ? '冻结' : '解冻', cancelButtonText: '取消' }
+      )
         .then(() => http.put(`/org/users/${row.id}/status`, { status: freeze ? 'FROZEN' : 'ACTIVE' }))
         .then(() => {
           this.$message.success(freeze ? '已冻结' : '已解冻')

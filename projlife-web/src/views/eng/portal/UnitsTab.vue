@@ -41,7 +41,7 @@
     </pt-table>
 
     <!-- 机组建档弹窗（FR-ENG-21：U-P{项目}-{3位}，productLines 必填） -->
-    <el-dialog title="机组建档（一机一档 U-P{项目}-{3位}）" :visible.sync="unitDialog" width="500px">
+    <el-dialog :close-on-click-modal="false" title="机组建档（一机一档 U-P{项目}-{3位}）" :visible.sync="unitDialog" width="500px">
       <el-form label-width="110px" size="small">
         <el-form-item label="项目档案ID" required><el-input-number v-model="unitForm.mdProjectId" :min="1" :controls="false" style="width: 100%" /></el-form-item>
         <el-form-item label="机位名" required><el-input v-model.trim="unitForm.unitName" placeholder="如 A01" /></el-form-item>
@@ -66,7 +66,7 @@
     </el-dialog>
 
     <!-- 整改登记弹窗（FR-ENG-14：三来源 RECT- 编号，超期升级 UC-ENG-08） -->
-    <el-dialog title="登记整改（RECT 编号自动取号）" :visible.sync="rectDialog" width="520px">
+    <el-dialog :close-on-click-modal="false" title="登记整改（RECT 编号自动取号）" :visible.sync="rectDialog" width="520px">
       <el-form label-width="100px" size="small">
         <el-form-item label="项目ID" required><el-input-number v-model="rectForm.projectId" :min="1" :controls="false" style="width: 100%" /></el-form-item>
         <el-form-item label="机组ID"><el-input-number v-model="rectForm.unitId" :min="1" :controls="false" style="width: 100%" /></el-form-item>

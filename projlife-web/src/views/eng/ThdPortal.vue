@@ -98,7 +98,7 @@
     </el-tabs>
 
     <!-- 送货单弹窗 -->
-    <el-dialog title="新建送货单" :visible.sync="noteDialog" width="500px">
+    <el-dialog :close-on-click-modal="false" title="新建送货单" :visible.sync="noteDialog" width="500px">
       <el-form label-width="90px" size="small">
         <el-form-item label="采购订单ID" required><el-input v-model.trim="noteForm.poId" /></el-form-item>
         <el-form-item label="送货日期"><el-date-picker v-model="noteForm.deliveryDate" type="date" value-format="yyyy-MM-dd" style="width: 100%" /></el-form-item>
@@ -111,7 +111,7 @@
     </el-dialog>
 
     <!-- 授权弹窗 -->
-    <el-dialog title="人员项目授权" :visible.sync="grantDialog" width="460px">
+    <el-dialog :close-on-click-modal="false" title="人员项目授权" :visible.sync="grantDialog" width="460px">
       <el-form label-width="60px" size="small">
         <el-form-item label="人员ID" required><el-input v-model.trim="grantForm.workerId" /></el-form-item>
         <el-form-item label="项目ID" required><el-input v-model.trim="grantForm.mdProjectId" /></el-form-item>

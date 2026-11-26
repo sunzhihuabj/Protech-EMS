@@ -116,7 +116,7 @@
         <div class="input-btns">
           <el-button v-if="speechSupported" size="medium" :type="listening ? 'danger' : 'default'"
                      icon="el-icon-microphone" :aria-label="listening ? '停止语音输入' : '开始语音输入'"
-                     @click="toggleMic">{{ listening ? '停止' : '🎤' }}</el-button>
+                     @click="toggleMic">{{ listening ? '停止' : '语音' }}</el-button>
           <el-button v-if="thinking" size="medium" type="danger" icon="el-icon-video-pause"
                      @click="stopGen">停止</el-button>
           <el-button v-else type="primary" icon="el-icon-s-promotion" @click="send" class="send-btn">发送</el-button>

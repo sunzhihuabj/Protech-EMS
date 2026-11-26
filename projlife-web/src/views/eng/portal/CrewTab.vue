@@ -24,7 +24,7 @@
     <p class="muted" style="margin: 6px 0 0">UC-ENG-10：保险过期激活将被拒绝（FROZEN/EXPIRED 亦不可激活）；身份证 AES 密文在 S9 安全批次接入。</p>
 
     <!-- 人员档案弹窗（FR-ENG-01/02：W 编号自动取号，PENDING 待激活） -->
-    <el-dialog title="建班组人员档案（W 编号自动取号）" :visible.sync="workerDialog" width="480px">
+    <el-dialog :close-on-click-modal="false" title="建班组人员档案（W 编号自动取号）" :visible.sync="workerDialog" width="480px">
       <el-form label-width="110px" size="small">
         <el-form-item label="姓名" required><el-input v-model.trim="workerForm.name" /></el-form-item>
         <el-form-item label="班组ID" required><el-input-number v-model="workerForm.crewId" :min="1" :controls="false" style="width: 100%" /></el-form-item>

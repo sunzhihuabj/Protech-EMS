@@ -5,7 +5,7 @@
       <div slot="header" class="pl-meeting-head">
         <b>会议纪要 · {{ boardName }}</b>
         <span class="spacer"></span>
-        <el-button size="mini" icon="el-icon-magic-stick" @click="aiParseOpen = !aiParseOpen">AI 解析原文</el-button>
+        <el-button size="mini" icon="el-icon-magic-stick" class="pt-ai-btn" @click="aiParseOpen = !aiParseOpen">AI 解析原文</el-button>
         <span class="muted">{{ meetingDate }} · 时长 {{ durationMinutes }} 分钟</span>
         <div class="spacer"></div>
         <el-button size="small" icon="el-icon-download" @click="exportPdf">导出 PDF</el-button>

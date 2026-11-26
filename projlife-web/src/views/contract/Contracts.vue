@@ -18,13 +18,10 @@
 
       <pt-table :columns="columns" :data="records" :loading="loading" :total="total"
                 :page.sync="page" aria-label="合同台账" empty-type="no-result"
-                empty-label="合同" empty-action-text="新建合同" @empty-action="dialog = true"
+                empty-label="合同" empty-action-text="新建合同" @empty-action="openCreate"
                 @page-change="load"
           selectable
           @selection-change="rows => selectedRows = rows">
-        <template slot="toolbar">
-          <el-button v-permission="'contract:create'" size="small" type="primary" icon="el-icon-plus" @click="dialog = true">新建合同</el-button>
-        </template>
         <template slot="cell-contractNo" slot-scope="{ value }">{{ value || '（未用印）' }}</template>
         <template slot="cell-status" slot-scope="{ row }">
           <pt-status-tag :value="row.status" :dict="statusDict" />
@@ -41,12 +38,10 @@
           <el-button v-if="row.status === 'PERFORMING'" size="mini" type="text" @click.stop="receipt(row)">录入收款</el-button>
         </template>
       </pt-table>
-      <el-pagination background layout="total, prev, pager, next" :total="total"
-                     :page-size="query.pageSize" :current-page.sync="query.pageNum" @current-change="load" />
     </el-card>
 
     <!-- R30：合同摘要（一屏概述；无 contract:view_price 时金额组渲染 ***，脱敏在服务端收口） -->
-    <el-dialog title="合同摘要" :visible.sync="summaryDialog" width="720px">
+    <el-dialog :close-on-click-modal="false" title="合同摘要" :visible.sync="summaryDialog" width="min(960px, 92vw)">
       <div v-loading="summaryLoading">
         <template v-if="summaryData">
           <el-alert v-if="summaryData.masked" type="info" :closable="false" show-icon
@@ -105,43 +100,43 @@
     </el-dialog>
 
     <!-- 起草 -->
-    <el-dialog title="合同起草（FR-CT-01）" :visible.sync="dialog" width="680px">
-      <el-form label-width="130px" size="small">
-        <el-form-item label="合同名称" required><el-input v-model.trim="form.contractName" placeholder="对方主体－项目/事项" /></el-form-item>
-        <el-form-item label="性质（E-11）" required>
+    <el-dialog :close-on-click-modal="false" title="合同起草（FR-CT-01）" :visible.sync="dialog" width="min(960px, 92vw)">
+      <el-form ref="draftForm" :model="form" :rules="draftRules" label-width="130px" size="small" @validate="onDraftValidate">
+        <el-form-item label="合同名称" prop="contractName" required><el-input v-model.trim="form.contractName" placeholder="对方主体－项目/事项" /></el-form-item>
+        <el-form-item label="性质（E-11）" prop="nature" required>
           <el-select v-model="form.nature" style="width: 100%" @change="form.businessType = ''">
             <el-option v-for="n in natureOptions()" :key="n.value" :value="n.value" :label="n.value + ' ' + n.label" />
           </el-select>
         </el-form-item>
-        <el-form-item label="业务类型（E-12）" required>
+        <el-form-item label="业务类型（E-12）" prop="businessType" required>
           <el-select v-model="form.businessType" style="width: 100%">
             <el-option v-for="b in businessOptions(form.nature)" :key="b.value" :value="b.value" :label="b.label" />
           </el-select>
         </el-form-item>
-        <el-form-item label="我方主体" required>
+        <el-form-item label="我方主体" prop="legalEntityId" required>
           <el-select v-model="form.legalEntityId" style="width: 100%">
             <el-option :value="1" label="PRT 特固兰（demo）" /><el-option :value="2" label="TLD 天立达（demo）" />
           </el-select>
         </el-form-item>
-        <el-form-item label="对方主体" required>
+        <el-form-item label="对方主体" prop="counterpartyId" required>
           <el-select v-model="form.counterpartyId" filterable style="width: 100%">
             <el-option v-for="c in customers" :key="c.id" :value="c.id" :label="c.customerName" />
           </el-select>
         </el-form-item>
-        <el-form-item label="甲方/乙方" required>
+        <el-form-item label="甲方/乙方" prop="partyA" required>
           <el-input v-model.trim="form.partyA" placeholder="甲方" style="margin-bottom: 6px" />
           <el-input v-model.trim="form.partyB" placeholder="乙方" />
         </el-form-item>
-        <el-form-item label="金额/税率" required>
+        <el-form-item label="金额/税率" prop="amount" required>
           <el-input-number v-model="form.amount" :min="0" style="width: 55%" />
           <el-input-number v-model="form.taxRate" :min="0" :max="1" :step="0.01" style="width: 40%" />
         </el-form-item>
-        <el-form-item label="关联项目" required>
+        <el-form-item label="关联项目" prop="projectIds" required>
           <el-select v-model="form.projectIds" multiple style="width: 100%" placeholder="评审前至少 1 个（BR-01），下拉禁止手输">
             <el-option v-for="p in projects" :key="p.id" :value="p.id" :label="`${p.projectCode} ${p.stdName}`" />
           </el-select>
         </el-form-item>
-        <el-form-item label="付款计划" required>
+        <el-form-item label="付款计划" prop="paymentPlans" required>
           <div v-for="(plan, idx) in form.paymentPlans" :key="idx" style="display: flex; gap: 6px; margin-bottom: 6px">
             <el-input v-model.trim="plan.phaseName" placeholder="阶段名" style="width: 30%" />
             <el-input-number v-model="plan.percentage" :min="0" :max="1" :step="0.05" style="width: 34%" />
@@ -149,24 +144,25 @@
           </div>
           <el-button size="mini" @click="form.paymentPlans.push({ phaseName: '', percentage: 0.3 })">+ 阶段</el-button>
         </el-form-item>
-        <el-form-item label="签订/生效日" required>
+        <el-form-item label="签订/生效日" prop="signDate" required>
           <el-date-picker v-model="form.signDate" type="date" value-format="yyyy-MM-dd" placeholder="签订" style="width: 48%" />
           <el-date-picker v-model="form.effectiveDate" type="date" value-format="yyyy-MM-dd" placeholder="生效" style="width: 48%" />
         </el-form-item>
-        <el-form-item label="付款条件原文" required><el-input v-model="form.paymentTerms" type="textarea" :rows="2" /></el-form-item>
+        <el-form-item label="付款条件原文" prop="paymentTerms" required><el-input v-model="form.paymentTerms" type="textarea" :rows="2" /></el-form-item>
         <el-form-item label="质保(月)/交货期">
           <el-input-number v-model="form.warrantyMonths" :min="0" style="width: 45%" />
           <el-date-picker v-model="form.deliveryDate" type="date" value-format="yyyy-MM-dd" style="width: 50%" />
         </el-form-item>
       </el-form>
       <span slot="footer">
+        <span v-if="draftErrorCount" style="color: var(--danger-ink); font-size: 12px; margin-right: 12px">{{ draftErrorCount }} 项未通过校验</span>
         <el-button size="small" @click="dialog = false">取消</el-button>
-        <el-button size="small" type="primary" @click="save">保存草稿</el-button>
+        <el-button size="small" type="primary" :loading="submitting" @click="save">保存草稿</el-button>
       </span>
     </el-dialog>
 
     <!-- 用印 -->
-    <el-dialog title="用印登记（FR-CT-17/18/19）" :visible.sync="sealDialog" width="420px">
+    <el-dialog :close-on-click-modal="false" title="用印登记（FR-CT-17/18/19）" :visible.sync="sealDialog" width="420px">
       <p>将要生成的编号：<code>{{ numberPreview }}</code>（预览不占号）</p>
       <el-form label-width="70px" size="small">
         <el-form-item label="正本份数" required><el-input-number v-model="sealForm.copyCount" :min="1" /></el-form-item>
@@ -178,8 +174,9 @@
     </el-dialog>
 
     <!-- AI 风险 -->
-    <el-dialog title="AI 风险分析（AI-001，不阻塞归档）" :visible.sync="riskDialog" width="640px">
-      <el-table :data="risks" size="mini">
+    <el-dialog :close-on-click-modal="false" title="AI 风险分析（AI-001，不阻塞归档）" :visible.sync="riskDialog" width="640px">
+      <pt-empty v-if="risks.length === 0" type="no-result" title="未发现 AI 风险" hint="该合同条款未触发风控规则" />
+      <el-table v-else :data="risks" size="mini">
         <el-table-column prop="riskLevel" label="等级" width="70">
           <template slot-scope="{ row }">
             <el-tag size="mini" :type="row.riskLevel === 'H' ? 'danger' : row.riskLevel === 'M' ? 'warning' : 'success'">
@@ -200,7 +197,7 @@
     </el-dialog>
 
     <!-- AI 提取确认（左右分栏，FR-CT-08） -->
-    <el-dialog title="AI 信息提取确认（AI-002）" :visible.sync="extractDialog" width="760px">
+    <el-dialog :close-on-click-modal="false" title="AI 信息提取确认（AI-002）" :visible.sync="extractDialog" width="min(960px, 92vw)">
       <el-alert v-if="extractNote" :title="extractNote" type="warning" :closable="false" style="margin-bottom: 10px" />
       <el-row :gutter="16">
         <el-col :span="12">
@@ -224,7 +221,7 @@
     </el-dialog>
 
     <!-- 变更 -->
-    <el-dialog title="发起变更（FR-CT-31）" :visible.sync="changeDialog" width="480px">
+    <el-dialog :close-on-click-modal="false" title="发起变更（FR-CT-31）" :visible.sync="changeDialog" width="480px">
       <el-form label-width="70px" size="small">
         <el-form-item label="变更类型">
           <el-select v-model="changeForm.changeType" style="width: 100%">
@@ -243,7 +240,7 @@
     </el-dialog>
 
     <!-- 收款 -->
-    <el-dialog title="录入收款（FR-CT-36）" :visible.sync="receiptDialog" width="480px">
+    <el-dialog :close-on-click-modal="false" title="录入收款（FR-CT-36）" :visible.sync="receiptDialog" width="480px">
       <el-form label-width="70px" size="small">
         <el-form-item label="计划行">
           <el-select v-model="receiptForm.paymentPlanId" style="width: 100%">
@@ -264,15 +261,15 @@
 </template>
 
 <script>
-import { showError } from '@/api/request'
-import { PtTable, PtStatusTag } from '@/components/pt'
+import http, { showError } from '@/api/request'
+import { PtTable, PtStatusTag, PtEmpty } from '@/components/pt'
 // B1：状态字典单一来源（E-11/E-12/E-13），禁止页面内联字典串
 import { CONTRACT_STATUS, CONTRACT_NATURE, BUSINESS_TYPE, BUSINESS_BY_NATURE, PAYMENT_PLAN_STATUS } from '@/dicts/contract'
 import { APPROVAL_STATUS, dictOptions, dictLabel } from '@/dicts/common'
 
 export default {
   name: 'ContractsPage',
-  components: { PtTable, PtStatusTag },
+  components: { PtTable, PtStatusTag, PtEmpty },
   data() {
     return {
       columns: [
@@ -295,6 +292,35 @@ export default {
       statuses: dictOptions(CONTRACT_STATUS),
       dialog: false, form: {},
       customers: [], projects: [],
+      submitting: false,
+      draftErrorCount: 0,
+      // M3 rules 化（R34 文档-代码漂移修复）：字段级校验替代手工 if-toast；风格对齐 projRules/custRules 范式
+      draftRules: {
+        contractName: [
+          { required: true, message: '请输入合同名称（对方主体－项目/事项）', trigger: 'blur' },
+          { min: 2, max: 80, message: '长度 2-80 字', trigger: 'blur' }
+        ],
+        nature: [{ required: true, message: '请选择合同性质（E-11）', trigger: 'change' }],
+        businessType: [{ required: true, message: '请选择业务类型（E-12）', trigger: 'change' }],
+        legalEntityId: [{ required: true, message: '请选择我方主体', trigger: 'change' }],
+        counterpartyId: [{ required: true, message: '请选择对方主体', trigger: 'change' }],
+        partyA: [{ required: true, message: '请输入甲方名称', trigger: 'blur' }],
+        amount: [{ required: true, message: '请输入合同金额', trigger: 'blur' }],
+        projectIds: [{ required: true, message: '评审前至少关联 1 个项目（BR-01）', trigger: 'change' }],
+        paymentPlans: [{
+          validator: (rule, value, cb) => {
+            const plans = value || []
+            if (!plans.length) return cb(new Error('至少 1 个付款阶段'))
+            if (plans.some(p => !p.phaseName)) return cb(new Error('存在未填写阶段名'))
+            const sum = plans.reduce((s, p) => s + (Number(p.percentage) || 0), 0)
+            if (Math.abs(sum - 1) > 0.001) return cb(new Error(`阶段占比合计须 100%，当前 ${(sum * 100).toFixed(0)}%`))
+            cb()
+          },
+          trigger: 'change'
+        }],
+        signDate: [{ required: true, message: '请选择签订日期', trigger: 'change' }],
+        paymentTerms: [{ required: true, message: '请输入付款条件原文', trigger: 'blur' }]
+      },
       sealDialog: false, sealForm: {}, numberPreview: '', sealTarget: null,
       riskDialog: false, risks: [], riskTarget: null,
       extractDialog: false, aiFields: {}, humanFields: {}, extractNote: '', extractTarget: null,
@@ -308,11 +334,6 @@ export default {
     this.loadProjects()
   },
   computed: {
-    formErrorCount() {
-      const fields = this.$refs.draftForm && this.$refs.draftForm.fields
-      if (!fields) return 0
-      return fields.filter(f => f.validateState === 'error').length
-    },
     dialogWidth() {
       return window.innerWidth < 960 ? '92vw' : '960px'
     }
@@ -326,7 +347,7 @@ export default {
       this.summaryData = null
       this.aiSummary = null
       this.aiSummaryContractId = row.id
-      this.$http.get('/contract/' + row.id + '/summary').then(body => {
+      http.get('/contract/' + row.id + '/summary').then(body => {
         this.summaryData = body.data
       }).catch(showError).finally(() => { this.summaryLoading = false })
     },
@@ -334,7 +355,7 @@ export default {
       // R31：AI 智能摘要（Hermes AI-018；载荷为脱敏后 summary——脱敏贯通 AI 链；降级走规则摘要）
       this.aiSumLoading = true
       this.aiSummary = null
-      this.$http.get('/contract/' + this.aiSummaryContractId + '/ai-summary').then(body => {
+      http.get('/contract/' + this.aiSummaryContractId + '/ai-summary').then(body => {
         this.aiSummary = body.data
       }).catch(showError).finally(() => { this.aiSumLoading = false })
     },
@@ -360,35 +381,43 @@ export default {
     },
     load() {
       this.loading = true
-      this.$http.get('/contract', { params: this.query }).then(body => {
+      http.get('/contract', { params: this.query }).then(body => {
         this.records = (body.data && body.data.records) || []
         this.total = (body.data && body.data.total) || 0
       }).catch(showError).finally(() => { this.loading = false })
     },
     loadCustomers() {
-      this.$http.get('/mdm/customers', { params: { pageNum: 1, pageSize: 100 } }).then(body => {
+      http.get('/mdm/customers', { params: { pageNum: 1, pageSize: 100 } }).then(body => {
         this.customers = (body.data && body.data.records) || []
       }).catch(() => {})
     },
     loadProjects() {
-      this.$http.get('/mdm/projects', { params: { pageNum: 1, pageSize: 100 } }).then(body => {
+      http.get('/mdm/projects', { params: { pageNum: 1, pageSize: 100 } }).then(body => {
         this.projects = (body.data && body.data.records) || []
       }).catch(() => {})
     },
     openCreate() {
       this.form = { paymentPlans: [{ phaseName: '预付款', percentage: 0.3 }, { phaseName: '到货款', percentage: 0.4 }, { phaseName: '验收款', percentage: 0.3 }] }
+      this.draftErrorCount = 0
       this.dialog = true
     },
+    /** M3：任一字段校验结束后刷新"n 项未通过"计数（el-form validate 事件，规避 $refs 非响应式陷阱） */
+    onDraftValidate() {
+      this.$nextTick(() => {
+        const fields = this.$refs.draftForm && this.$refs.draftForm.fields
+        this.draftErrorCount = fields ? fields.filter(f => f.validateState === 'error').length : 0
+      })
+    },
     save() {
-      if (!this.form.contractName || !this.form.nature || !this.form.businessType || !this.form.amount) {
-        this.$message.warning('名称/性质/业务类型/金额必填')
-        return
-      }
-      this.$http.post('/contract', this.form).then(() => {
-        this.$message.success('草稿已保存')
-        this.dialog = false
-        this.load()
-      }).catch(showError)
+      this.$refs.draftForm.validate(valid => {
+        if (!valid) return
+        this.submitting = true
+        http.post('/contract', this.form).then(() => {
+          this.$message.success('草稿已保存')
+          this.dialog = false
+          this.load()
+        }).catch(showError).finally(() => { this.submitting = false })
+      })
     },
     batchSubmitReview() {
       const drafts = this.selectedRows.filter(r => r.status === 'DRAFT')
@@ -406,7 +435,7 @@ export default {
           let okCount = 0
           const errs = []
           const chain = drafts.reduce((p, row) => p.then(() =>
-            this.$http.post(`/contract/${row.id}/review/submit`)
+            http.post(`/contract/${row.id}/review/submit`)
               .then(() => { okCount++ })
               .catch(e => errs.push((row.contractNo || row.id) + '：' + ((e.response && e.response.data && e.response.data.message) || '失败')))
           ), Promise.resolve())
@@ -420,7 +449,7 @@ export default {
     },
     submitReview(row) {
       this.$confirm('提交评审前核对：六要素 + 已关联项目编码（BR-01 无项目编码将被拒绝）', '提交评审', { type: 'warning' })
-        .then(() => this.$http.post(`/contract/${row.id}/review/submit`))
+        .then(() => http.post(`/contract/${row.id}/review/submit`))
         .then(() => {
           this.$message.success('已提交评审（BR-01 通过）')
           this.load()
@@ -431,10 +460,10 @@ export default {
       this.sealForm = { copyCount: 1 }
       this.numberPreview = '…'
       this.sealDialog = true
-      this.$http.get(`/contract/${row.id}/number-preview`).then(body => { this.numberPreview = body.data }).catch(() => {})
+      http.get(`/contract/${row.id}/number-preview`).then(body => { this.numberPreview = body.data }).catch(() => {})
     },
     doSeal() {
-      this.$http.post(`/contract/${this.sealTarget.id}/seal`, this.sealForm).then(body => {
+      http.post(`/contract/${this.sealTarget.id}/seal`, this.sealForm).then(body => {
         this.$message.success(`已用印，合同号 ${body.data.contractNo}；建档时限 ${body.data.filingDeadline || '见详情'}`)
         this.sealDialog = false
         this.load()
@@ -447,7 +476,7 @@ export default {
           inputValidator: v => v === 'Y' || '输入 Y 继续'
         }).then(() => {
         // 演示：以当前合同已有要素 + 补齐项提交（生产实现为 26 要素表单）
-        return this.$http.get(`/contract/${row.id}/completeness`)
+        return http.get(`/contract/${row.id}/completeness`)
       }).then(body => {
         this.$message.info(`当前完整度 ${(body.data.ratio * 100).toFixed(0)}%，缺失 ${(body.data.missing || []).length} 项`)
         this.load()
@@ -455,22 +484,22 @@ export default {
     },
     aiRisk(row) {
       this.riskTarget = row
-      this.$http.post(`/contract/${row.id}/ai/risk`, { text: row.contractName }).then(body => {
+      http.post(`/contract/${row.id}/ai/risk`, { text: row.contractName }).then(body => {
         this.$message.info(`分析完成（${body.data.engine || 'hermes'} 引擎${body.data.status === 'DEGRADED' ? '，已降级' : ''}，落库 ${body.data.savedRisks} 条）`)
-        return this.$http.get(`/contract/${row.id}/ai/risks`)
+        return http.get(`/contract/${row.id}/ai/risks`)
       }).then(body => {
         this.risks = body.data || []
         this.riskDialog = true
       }).catch(showError)
     },
     adopt(row, adopted) {
-      this.$http.post(`/contract/ai/risks/${row.id}/adopt`, { adopted }).then(() => {
+      http.post(`/contract/ai/risks/${row.id}/adopt`, { adopted }).then(() => {
         this.$message.success(adopted ? '已采纳' : '已忽略')
       }).catch(showError)
     },
     aiExtract(row) {
       this.extractTarget = row
-      this.$http.post(`/contract/${row.id}/ai/extract`).then(body => {
+      http.post(`/contract/${row.id}/ai/extract`).then(body => {
         this.aiFields = body.data.fields || {}
         this.humanFields = { ...this.aiFields }
         this.extractNote = body.data.note || ''
@@ -478,7 +507,7 @@ export default {
       }).catch(showError)
     },
     confirmExtract() {
-      this.$http.post(`/contract/${this.extractTarget.id}/ai/confirm`, {
+      http.post(`/contract/${this.extractTarget.id}/ai/confirm`, {
         aiFields: this.aiFields, humanFields: this.humanFields
       }).then(body => {
         this.$message.success(`确认归档完成，${body.data.correctedFields} 处人工修正已记入 ai_feedback（FR-CT-11）`)
@@ -495,7 +524,7 @@ export default {
         this.$message.warning('变更原因必填')
         return
       }
-      this.$http.post(`/contract/${this.changeTarget.id}/changes`, this.changeForm).then(body => {
+      http.post(`/contract/${this.changeTarget.id}/changes`, this.changeForm).then(body => {
         this.$message.success(`变更单已提交（${body.data.changeNo || '编号见变更列表'}），待 R05 审批`)
         this.changeDialog = false
       }).catch(showError)
@@ -504,7 +533,7 @@ export default {
       this.receiptTarget = row
       this.receiptForm = { receiptDate: null }
       this.receiptDialog = true
-      this.$http.get(`/contract/${row.id}/payment-plans`).then(body => {
+      http.get(`/contract/${row.id}/payment-plans`).then(body => {
         this.plans = body.data || []
       }).catch(() => {})
     },
@@ -513,7 +542,7 @@ export default {
         this.$message.warning('金额与到账日期必填')
         return
       }
-      this.$http.post('/contract/receipts', { ...this.receiptForm, contractId: this.receiptTarget.id }).then(() => {
+      http.post('/contract/receipts', { ...this.receiptForm, contractId: this.receiptTarget.id }).then(() => {
         this.$message.success('已提交，待财务确认（R15）')
         this.receiptDialog = false
       }).catch(showError)

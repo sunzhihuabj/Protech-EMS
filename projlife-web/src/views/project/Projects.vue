@@ -26,7 +26,7 @@
     </el-card>
 
     <!-- 任务树 + 简易甘特 -->
-    <el-dialog :title="'任务与甘特：' + (current && current.projectName)" :visible.sync="detailDialog" width="960px">
+    <el-dialog :close-on-click-modal="false" :title="'任务与甘特：' + (current && current.projectName)" :visible.sync="detailDialog" width="min(960px, 92vw)">
       <div class="pl-toolbar">
         <el-button size="mini" @click="refreshDetail">刷新</el-button>
         <span class="muted">前置未完成任务时「开工」被拒（BR-PRJ-02）；调整结束日期自动顺延后续任务（FR-PRJ-10）</span>
@@ -63,7 +63,7 @@
     </el-dialog>
 
     <!-- 手动立项 -->
-    <el-dialog title="手动立项（FR-PRJ-02）" :visible.sync="dialog" width="560px">
+    <el-dialog :close-on-click-modal="false" title="手动立项（FR-PRJ-02）" :visible.sync="dialog" width="560px">
       <!-- SEC-R28 合并：R22 校验 rules/ref 保留 + dev 表单布局校准 label-width 70px -->
       <el-form ref="projForm" :model="form" :rules="projRules" label-width="70px" size="small">
         <el-form-item label="项目档案" prop="mdProjectId" required>
@@ -94,7 +94,7 @@
     </el-dialog>
 
     <!-- ECO -->
-    <el-dialog title="发起 ECO（BR-09：旧料处置方案必填）" :visible.sync="ecoDialog" width="560px">
+    <el-dialog :close-on-click-modal="false" title="发起 ECO（BR-09：旧料处置方案必填）" :visible.sync="ecoDialog" width="560px">
       <el-form label-width="100px" size="small">
         <el-form-item label="变更原因" required><el-input v-model="ecoForm.changeReason" type="textarea" :rows="2" /></el-form-item>
         <el-form-item label="变更内容" required><el-input v-model="ecoForm.changeContent" type="textarea" :rows="2" /></el-form-item>
@@ -111,13 +111,15 @@
     </el-dialog>
 
     <!-- ECO 列表 -->
-    <el-dialog title="ECO 列表" :visible.sync="ecoListDialog" width="720px">
-      <pt-empty v-if="ecos.length === 0" type="no-data" label="ECO 变更单" description="该项目暂无 ECO 变更记录" />
+    <el-dialog :close-on-click-modal="false" title="ECO 列表" :visible.sync="ecoListDialog" width="min(960px, 92vw)">
+      <pt-empty v-if="ecos.length === 0" type="no-data" title="ECO 变更单" hint="该项目暂无 ECO 变更记录" />
       <el-table v-else :data="ecos" size="mini">
         <el-table-column prop="ecoNo" label="ECN" width="140" />
         <el-table-column prop="changeReason" label="原因" min-width="160" show-overflow-tooltip />
         <el-table-column prop="oldDisposalPlan" label="旧料处置" min-width="180" show-overflow-tooltip />
-        <el-table-column prop="status" label="状态" width="100" />
+        <el-table-column prop="status" label="状态" width="100">
+          <template slot-scope="{ row }"><pt-status-tag :value="row.status" :dict="ecoStatusDict" /></template>
+        </el-table-column>
         <el-table-column label="操作" width="110">
           <template slot-scope="{ row }">
             <el-button v-if="row.status === 'SUBMITTED'" v-permission="'project:eco:approve'" size="mini" type="text"
@@ -133,7 +135,7 @@
 import http, { showError } from '@/api/request'
 import { PtTable, PtStatusTag, PtEmpty } from '@/components/pt'
 // B1：状态字典单一来源（E-14 项目状态 / E-16 任务状态；原 CREATED/SIGNED_PENDING 内联串为错误枚举）
-import { PROJECT_STATUS, TASK_STATUS } from '@/dicts/eng'
+import { PROJECT_STATUS, TASK_STATUS, ECO_STATUS } from '@/dicts/eng'
 import { dictOptions } from '@/dicts/common'
 
 export default {
@@ -150,6 +152,7 @@ columns: [
       ],
       statusDict: PROJECT_STATUS,
       taskStatusDict: TASK_STATUS,
+      ecoStatusDict: ECO_STATUS,
       page: { pageNum: 1, pageSize: 20 },
       records: [], total: 0, loading: false,
       query: { pageNum: 1, pageSize: 20, keyword: '', status: '' },

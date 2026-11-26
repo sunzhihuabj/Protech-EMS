@@ -23,8 +23,8 @@
       </template>
       <el-button v-permission="'contract:seal'" size="small" :disabled="c.status !== 'REVIEWED'" @click="seal">用印登记</el-button>
       <el-button v-permission="'contract:confirm'" size="small" :disabled="c.status !== 'SIGNED'" @click="goFiling">建档备案</el-button>
-      <el-button size="small" @click="aiRisk">AI 风险</el-button>
-      <el-button size="small" type="primary" icon="el-icon-magic-stick" :loading="aiSumLoading" @click="genAiSummary">AI 摘要</el-button>
+      <el-button size="small" icon="el-icon-magic-stick" class="pt-ai-btn" @click="aiRisk">AI 风险</el-button>
+      <el-button size="small" icon="el-icon-magic-stick" class="pt-ai-btn" :loading="aiSumLoading" @click="genAiSummary">AI 摘要</el-button>
       <div class="spacer"></div>
       <el-button size="small" icon="el-icon-back" @click="$router.push('/ct/contract')">返回台账</el-button>
     </div>
@@ -171,13 +171,13 @@
             <el-table-column prop="uploaderId" label="上传者" width="80" />
             <el-table-column prop="createdAt" label="上传时间" width="140" />
           </el-table>
-          <p v-else class="muted">暂无附件（上传后自动关联到本合同）</p>
+          <pt-empty v-else type="no-data" title="暂无附件" hint="上传后自动关联到本合同" />
         </el-card>
       </el-col>
     </el-row>
 
     <!-- SPRINT-UID-R15：登记开票弹窗 -->
-    <el-dialog title="登记开票（FR-CT-14）" :visible.sync="invDialog" width="460px">
+    <el-dialog :close-on-click-modal="false" title="登记开票（FR-CT-14）" :visible.sync="invDialog" width="460px">
       <el-form label-width="100px" size="small">
         <el-form-item label="发票类型" required>
           <el-select v-model="invForm.invoiceType" style="width: 100%">
@@ -195,7 +195,7 @@
     </el-dialog>
 
     <!-- SPRINT-UID-R15：登记回款弹窗 -->
-    <el-dialog title="登记回款（FR-CT-15）" :visible.sync="rcDialog" width="460px">
+    <el-dialog :close-on-click-modal="false" title="登记回款（FR-CT-15）" :visible.sync="rcDialog" width="460px">
       <el-form label-width="100px" size="small">
         <el-form-item label="回款金额(元)" required><el-input-number v-model="rcForm.amount" :min="0" style="width: 100%" /></el-form-item>
         <el-form-item label="回款日期" required><el-date-picker v-model="rcForm.receiptDate" type="date" value-format="yyyy-MM-dd" style="width: 100%" /></el-form-item>
@@ -214,7 +214,7 @@
     </el-dialog>
 
     <!-- SPRINT-UID-R15：发起交底弹窗 -->
-    <el-dialog title="发起交底（FR-CT-10，交底及时率 KPI 数据源）" :visible.sync="dpDialog" width="460px">
+    <el-dialog :close-on-click-modal="false" title="发起交底（FR-CT-10，交底及时率 KPI 数据源）" :visible.sync="dpDialog" width="460px">
       <el-form label-width="110px" size="small">
         <el-form-item label="接收人ID列表" required>
           <el-input v-model.trim="dpForm.receiverIds" placeholder="逗号分隔，如：5,8,12" />
@@ -293,7 +293,7 @@
 </template>
 
 <script>
-import { PtStatusTag, PtFormSection, PtBlockAlert } from '@/components/pt'
+import { PtStatusTag, PtFormSection, PtBlockAlert, PtEmpty } from '@/components/pt'
 import http, { showError } from '@/api/request'
 import { fmtMoney, fmtDateTime } from '@/utils/format'
 // B1：状态字典单一来源（E-13 补 REVIEWING；E-11/E-12 及开票/收款计划/变更类型；项目状态 E-14 用于关联单据）
@@ -306,7 +306,7 @@ import { PROJECT_STATUS } from '@/dicts/eng'
 
 export default {
   name: 'ContractDetail',
-  components: { PtStatusTag, PtFormSection, PtBlockAlert },
+  components: { PtStatusTag, PtFormSection, PtBlockAlert, PtEmpty },
   data() {
     return {
       c: {},

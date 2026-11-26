@@ -45,7 +45,7 @@
     </el-row>
 
     <!-- 转办弹窗 -->
-    <el-dialog title="转办" :visible.sync="delegateDialog" width="400px">
+    <el-dialog :close-on-click-modal="false" title="转办" :visible.sync="delegateDialog" width="400px">
       <el-form label-width="70px" size="small">
         <el-form-item label="新审批人"><el-input v-model.trim="delegateTo" placeholder="用户 ID" /></el-form-item>
       </el-form>
@@ -56,7 +56,7 @@
     </el-dialog>
 
     <!-- 加签弹窗 -->
-    <el-dialog title="加签" :visible.sync="addSignDialog" width="400px">
+    <el-dialog :close-on-click-modal="false" title="加签" :visible.sync="addSignDialog" width="400px">
       <el-form label-width="60px" size="small">
         <el-form-item label="加签人"><el-input v-model.trim="addSignUser" placeholder="用户 ID" /></el-form-item>
       </el-form>

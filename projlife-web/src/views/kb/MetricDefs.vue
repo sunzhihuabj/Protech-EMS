@@ -16,7 +16,7 @@
         </template>
       </pt-table>
     </el-card>
-    <el-dialog title="定义指标" :visible.sync="dialog" width="440px">
+    <el-dialog :close-on-click-modal="false" title="定义指标" :visible.sync="dialog" width="440px">
       <el-form label-width="70px" size="small">
         <el-form-item label="指标编码" required><el-input v-model.trim="form.metricCode" /></el-form-item>
         <el-form-item label="名称" required><el-input v-model.trim="form.metricName" /></el-form-item>
@@ -28,7 +28,7 @@
         <el-button size="small" type="primary" @click="create">定义</el-button>
       </div>
     </el-dialog>
-    <el-dialog title="指标手动快照" :visible.sync="snapDialog" width="400px">
+    <el-dialog :close-on-click-modal="false" title="指标手动快照" :visible.sync="snapDialog" width="400px">
       <el-form label-width="100px" size="small">
         <el-form-item label="指标">
           <span>{{ snapTarget && snapTarget.metricCode }} · {{ snapTarget && snapTarget.metricName }}</span>

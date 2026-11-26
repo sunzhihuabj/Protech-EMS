@@ -31,3 +31,6 @@ export const MES_PROCESS_STATUS = 'TODO:待开工,DOING:生产中,WAIT_QC:待检
 
 /** 生产订单类型（mo_type） */
 export const MES_MO_TYPE = 'STANDARD:标准,BATCH:批量,ENGINEERING:工程'
+
+/** ECO 变更单状态（EcoService：create→SUBMITTED，approve→EFFECTED/REJECTED，已对照后端核实） */
+export const ECO_STATUS = 'SUBMITTED:待生效,EFFECTED:已生效,REJECTED:已驳回'

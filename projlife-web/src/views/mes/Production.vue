@@ -63,7 +63,7 @@
     </el-tabs>
 
     <!-- MO 弹窗 -->
-    <el-dialog title="新建生产订单（STANDARD/BATCH/ENGINEERING）" :visible.sync="moDialog" width="480px">
+    <el-dialog :close-on-click-modal="false" title="新建生产订单（STANDARD/BATCH/ENGINEERING）" :visible.sync="moDialog" width="480px">
       <el-form label-width="70px" size="small">
         <el-form-item label="类型" required>
           <el-select v-model="moForm.moType" style="width: 100%">
@@ -83,7 +83,7 @@
     </el-dialog>
 
     <!-- 挂路线弹窗（FR-MES-03：按步骤序列生成工序工单，R18 接线） -->
-    <el-dialog title="生成工序单（FR-MES-03 按步骤序列展开）" :visible.sync="routeDialog" width="640px">
+    <el-dialog :close-on-click-modal="false" title="生成工序单（FR-MES-03 按步骤序列展开）" :visible.sync="routeDialog" width="640px">
       <div v-if="routeTarget" class="muted" style="margin-bottom: 8px">
         {{ routeTarget.moNo }} · 计划量 {{ routeTarget.planQty }}
       </div>
@@ -114,7 +114,7 @@
     </el-dialog>
 
     <!-- Andon 弹窗 -->
-    <el-dialog title="拉响 Andon" :visible.sync="andonDialog" width="460px">
+    <el-dialog :close-on-click-modal="false" title="拉响 Andon" :visible.sync="andonDialog" width="460px">
       <el-form label-width="60px" size="small">
         <el-form-item label="订单ID" required><el-input v-model.trim="andonForm.productionOrderId" /></el-form-item>
         <el-form-item label="类型" required>
@@ -130,7 +130,7 @@
       </div>
     </el-dialog>
     <!-- 齐套检查结果弹窗（FR-APS-05 口径说明版） -->
-    <el-dialog title="齐套检查（FR-APS-05）" :visible.sync="mcDialog" width="420px">
+    <el-dialog :close-on-click-modal="false" title="齐套检查（FR-APS-05）" :visible.sync="mcDialog" width="420px">
       <div v-if="mcResult">
         <p style="margin: 0 0 8px"><b>{{ mcResult.moNo }}</b> · 计划量 {{ mcResult.planQty }}</p>
         <el-alert :title="mcResult.message" :type="mcResult.message && mcResult.message.indexOf('齐套') !== -1 ? 'success' : 'warning'" :closable="false" show-icon />
@@ -142,7 +142,7 @@
     </el-dialog>
 
     <!-- 工序质检弹窗（FR-MES-16 检验放行） -->
-    <el-dialog title="工序质检（FR-MES-16 检验放行）" :visible.sync="qcDialog" width="440px">
+    <el-dialog :close-on-click-modal="false" title="工序质检（FR-MES-16 检验放行）" :visible.sync="qcDialog" width="440px">
       <div v-if="qcTarget" style="margin-bottom: 12px">
         <span class="muted">{{ qcTarget.processNo }} · {{ qcTarget.processName }} · 合格 {{ qcTarget.goodQty }}</span>
       </div>

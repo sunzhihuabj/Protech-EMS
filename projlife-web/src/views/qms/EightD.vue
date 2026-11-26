@@ -28,7 +28,7 @@
     </el-card>
 
     <!-- 新建 8D 弹窗 -->
-    <el-dialog title="新建 8D 报告（D1-D3 填写，D6 关闭校验）" :visible.sync="dialog" width="480px">
+    <el-dialog :close-on-click-modal="false" title="新建 8D 报告（D1-D3 填写，D6 关闭校验）" :visible.sync="dialog" width="480px">
       <el-form label-width="90px" size="small">
         <el-form-item label="问题描述" required>
           <el-input v-model="form.problemDesc" type="textarea" :rows="3" placeholder="5W2H 描述问题" />
@@ -42,7 +42,7 @@
     </el-dialog>
 
     <!-- 关闭 8D 弹窗（后端校验 D1/D4/D6 必填，R18 起关闭请求可回填步骤内容） -->
-    <el-dialog title="关闭 8D 报告（D1/D4/D6 关闭校验）" :visible.sync="closeDialog" width="520px">
+    <el-dialog :close-on-click-modal="false" title="关闭 8D 报告（D1/D4/D6 关闭校验）" :visible.sync="closeDialog" width="520px">
       <div v-if="closeTarget" class="muted" style="margin-bottom: 10px">
         {{ closeTarget.reportNo }} · {{ (closeTarget.problemDesc || '').slice(0, 40) }}
       </div>

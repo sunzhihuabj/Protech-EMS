@@ -95,7 +95,7 @@
     </el-tabs>
 
     <!-- 新建工艺文件弹窗 -->
-    <el-dialog title="新建工艺文件（FR-PCS-01，编码自动取号）" :visible.sync="createDialog" width="520px">
+    <el-dialog :close-on-click-modal="false" title="新建工艺文件（FR-PCS-01，编码自动取号）" :visible.sync="createDialog" width="520px">
       <el-form label-width="100px" size="small">
         <el-form-item label="文件名称" required>
           <el-input v-model.trim="form.docName" placeholder="如：LADDER 塔筒焊接作业指导书" />
@@ -130,7 +130,7 @@
     </el-dialog>
 
     <!-- 新建工艺路线弹窗 -->
-    <el-dialog title="新建工艺路线（FR-PCS-06）" :visible.sync="routeDialog" width="680px">
+    <el-dialog :close-on-click-modal="false" title="新建工艺路线（FR-PCS-06）" :visible.sync="routeDialog" width="680px">
       <el-form label-width="100px" size="small">
         <el-form-item label="路线名称" required>
           <el-input v-model.trim="routeForm.routeName" placeholder="如：LADDER 主结构焊接路线" />

@@ -56,7 +56,7 @@
     </el-table>
 
     <!-- 新建物料弹窗（含 AGT-06 录入端前置查重） -->
-    <el-dialog title="新建物料" :visible.sync="matDialog" width="480px">
+    <el-dialog :close-on-click-modal="false" title="新建物料" :visible.sync="matDialog" width="480px">
       <el-form ref="matFormBox" :model="matForm" :rules="matRules" label-width="100px" size="small">
         <el-form-item label="名称" prop="materialName" required>
           <el-input v-model.trim="matForm.materialName">

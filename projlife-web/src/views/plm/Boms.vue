@@ -36,7 +36,7 @@
       </pt-table>
     </el-card>
 
-    <el-dialog title="新建 BOM（FR-PLM-11）" :visible.sync="dialog" width="520px">
+    <el-dialog :close-on-click-modal="false" title="新建 BOM（FR-PLM-11）" :visible.sync="dialog" width="520px">
       <el-form label-width="100px" size="small">
         <el-form-item label="形态（E-17）" required>
           <el-select v-model="form.bomForm" style="width: 100%" @change="form.bomView = ''">
@@ -64,8 +64,9 @@
       </span>
     </el-dialog>
 
-    <el-dialog title="BOM 行（FR-PLM-12/13）" :visible.sync="lineDialog" width="760px">
-      <el-table :data="lines" size="mini" max-height="280">
+    <el-dialog :close-on-click-modal="false" title="BOM 行（FR-PLM-12/13）" :visible.sync="lineDialog" width="min(960px, 92vw)">
+      <pt-empty v-if="lines.length === 0" type="no-data" title="暂无 BOM 行" hint="在下方选择物料添加首行" />
+      <el-table v-else :data="lines" size="mini" max-height="280">
         <el-table-column prop="lineNo" label="层级" width="70" />
         <el-table-column prop="materialCode" label="物料编码" width="110" />
         <el-table-column prop="qtyPerUnit" label="用量" width="80" />
@@ -100,7 +101,7 @@
       </span>
     </el-dialog>
 
-    <el-dialog title="ECN 变更（BR-09：旧料处置必填）" :visible.sync="ecoDialog" width="560px">
+    <el-dialog :close-on-click-modal="false" title="ECN 变更（BR-09：旧料处置必填）" :visible.sync="ecoDialog" width="560px">
       <el-form label-width="100px" size="small">
         <el-form-item label="变更类型" required>
           <el-select v-model="ecoForm.changeType" style="width: 100%">
@@ -126,14 +127,14 @@
 
 <script>
 import http, { showError } from '@/api/request'
-import { PtFilterBar, PtTable, PtStatusTag } from '@/components/pt'
+import { PtFilterBar, PtTable, PtStatusTag, PtEmpty } from '@/components/pt'
 // 字典单一来源（B1/第二批）：BOM 状态/形态/视图对照 BomService 状态机与 E-17/E-18；校验级别 R34 已核实
 import { VERIFY_LEVEL, dictLabel, dictOptions } from '@/dicts/common'
 import { BOM_STATUS, BOM_FORM, BOM_VIEW } from '@/dicts/plm'
 
 export default {
   name: 'BomsPage',
-  components: { PtFilterBar, PtTable, PtStatusTag },
+  components: { PtFilterBar, PtTable, PtStatusTag, PtEmpty },
   data() {
     return {
       filterFields: [

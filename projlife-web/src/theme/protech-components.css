@@ -327,3 +327,32 @@ html[data-theme="t14"][data-mode="light"] .el-table .cell .pl-tag-flow{
   color: var(--pri-600);
 }
 
+/* ===== 9. AI 入口按钮（M7：AI 前缀 + 主色描边统一） ==========================
+   约定：AI 类能力入口文案以「AI」开头并挂 .pt-ai-btn —— 主色描边 + 主色浅底，
+   与普通业务按钮（默认 / 主按钮）在视觉上区分"这是 AI 能力"。
+   只用令牌不引入新色；表格行内 type="text" 的 AI 操作不适用本类。 */
+.el-button.pt-ai-btn{
+  --pt-ai-bg: var(--pri-soft);
+  color: var(--pri-text);
+  background-color: var(--pt-ai-bg);
+  border-color: var(--pri-400);
+}
+/* t14 亮态：--pri-text 叠 --pri-soft 实测 4.47 < 4.5（28 组合中唯一不达标），
+   与 §8 t14 亮态补救同理——底色改 surface 后 4.95；暗态 8.23 不动。 */
+html[data-theme="t14"][data-mode="light"] .el-button.pt-ai-btn{
+  --pt-ai-bg: var(--surface);
+}
+.el-button.pt-ai-btn:hover,
+.el-button.pt-ai-btn:active,
+.el-button.pt-ai-btn:focus-visible{
+  color: var(--btn-pri-ink);
+  background-color: var(--btn-pri-bg);
+  border-color: var(--btn-pri-bg);
+}
+.el-button.pt-ai-btn.is-disabled,
+.el-button.pt-ai-btn.is-disabled:hover{
+  color: var(--ink-4);
+  background-color: var(--surface-3);
+  border-color: var(--line-2);
+}
+

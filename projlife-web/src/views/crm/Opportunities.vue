@@ -54,7 +54,7 @@
       </el-col>
     </el-row>
 
-    <el-dialog title="商机登记（FR-CRM-01）" :visible.sync="dialog" width="520px">
+    <el-dialog :close-on-click-modal="false" title="商机登记（FR-CRM-01）" :visible.sync="dialog" width="520px">
       <el-form label-width="100px" size="small">
         <el-form-item label="商机名称" required><el-input v-model.trim="form.oppName" /></el-form-item>
         <el-form-item label="客户主体" required>
@@ -80,7 +80,7 @@
       </span>
     </el-dialog>
 
-    <el-dialog title="跟进记录（FR-CRM-03）" :visible.sync="followDialog" width="480px">
+    <el-dialog :close-on-click-modal="false" title="跟进记录（FR-CRM-03）" :visible.sync="followDialog" width="480px">
       <el-form label-width="60px" size="small">
         <el-form-item label="类型">
           <el-select v-model="followForm.followType" style="width: 100%">

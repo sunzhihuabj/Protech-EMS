@@ -41,7 +41,7 @@
     </el-drawer>
     <!-- R35-2 契约修复：对齐 createOrder（legalEntityId/items[] 必填，materialId/qty 行必填）——
          原弹窗发 projectId/supplierId/amount 三字段（legalEntityId 缺失必 NumberFormatException 500） -->
-    <el-dialog title="新建采购订单" :visible.sync="dialog" width="560px">
+    <el-dialog :close-on-click-modal="false" title="新建采购订单" :visible.sync="dialog" width="560px">
       <el-form label-width="90px" size="small">
         <el-form-item label="我方主体" required>
           <el-select v-model="form.legalEntityId" style="width: 100%">
