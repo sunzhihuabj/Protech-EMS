@@ -163,6 +163,7 @@ describe('重复进入 / 离开 t14 的记忆语义（R32 验收 20）', () => {
 
 describe('用户显式 applyMode：显式优先，记忆立即清除', () => {
   it('进入 t14 后显式 applyMode：mode 生效 + 侧门键清除', () => {
+    __state.mode = 'light' // 前置：beforeEach 默认 system，而 73 行用例已锁定“system 原样记住、不做 light 归一”，本用例意图是验证“light 被记住后显式设置即清”
     applyTheme('t14') // 存 light
     expect(kv.get(PREV_MODE_KEY)).toBe('light')
 
