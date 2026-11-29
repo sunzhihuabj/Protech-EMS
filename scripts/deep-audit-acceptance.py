@@ -66,7 +66,11 @@ for p in java_paths:
     ann_total += 1
     # 剔除 @Value("${...}") Spring 占位符后仍含 ${ 即视为拼接风险
     # （门禁首跑纠偏：InvStockCacheMapper 的 #{} 原子条件 UPDATE 是 SEC1 的正确设计，允许）
+    # （R41 纠偏：${ew.customSqlSegment} 是 MyBatis-Plus wrapper 片段占位——条件值在 wrapper
+    #   内全部 #{} 参数绑定，非字符串拼接注入面；CrmOpportunityMapper.selectPage 照
+    #   SysUserMapper.selectUserPage 先例补 wrapper SQL 后由本白名单放行）
     cleaned = re.sub(r'@Value\("[^"]*"\)', "", src)
+    cleaned = re.sub(r'\$\{ew\.customSqlSegment\}', "", cleaned)
     if "${" in cleaned:
         ann_risky.append(os.path.relpath(p, ROOT))
 check("D2 注解 SQL ${} 拼接数=0（注解 SQL 共 %d 文件，全部 #{} 参数化）" % ann_total,
