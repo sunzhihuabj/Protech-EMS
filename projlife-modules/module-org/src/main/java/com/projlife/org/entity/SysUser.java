@@ -57,7 +57,7 @@ public class SysUser extends BaseEntity {
     /** 小程序绑定 */
     private String wxOpenid;
 
-    /** 个人主题偏好（12 套预设，03 册 §6A）；空=跟随系统默认 */
+    /** 个人主题偏好（03 册 §6A）：纯主题键或偏好 JSON，合法键范围见 AuthService 的主题键白名单；空=跟随系统默认 */
     private String themeCode;
 
     private String remark;

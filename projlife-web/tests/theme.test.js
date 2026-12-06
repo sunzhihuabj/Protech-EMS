@@ -37,6 +37,7 @@ import {
   applyTheme, applyMode, applyDensity, resetLocalTheme, currentTheme,
   THEMES, MODES, DENSITIES
 } from '@/theme/theme'
+import tokens from '@/theme/tokens.json'
 import ProtechTheme, { __state } from '@/theme/index'
 
 let kv // localStorage 桩的后备存储
@@ -186,6 +187,41 @@ describe('用户显式 applyMode：显式优先，记忆立即清除', () => {
   })
 })
 
+describe('R42：偏好回放不清随动记忆（保存 → fetchMe 回放的链路）', () => {
+  it('进入 t14 后以 explicit=false 回放已存 mode：mode 生效、侧门键保留', () => {
+    __state.theme = 't2'
+    __state.mode = 'light'
+    applyTheme('t14')            // 进入随动主题：记下用户原 mode=light
+
+    applyMode('dark', false)     // 模拟 store.fetchMe 回放服务端偏好 {theme:t14, mode:dark}
+
+    expect(ProtechTheme.setMode).toHaveBeenLastCalledWith('dark')
+    expect(kv.get(PREV_MODE_KEY)).toBe('light')
+  })
+
+  it('回放后离开 t14：仍能恢复用户原 mode', () => {
+    __state.theme = 't2'
+    __state.mode = 'light'
+    applyTheme('t14')
+    applyMode('dark', false)
+
+    applyTheme('t2')
+
+    expect(ProtechTheme.setMode).toHaveBeenLastCalledWith('light')
+    expect(kv.has(PREV_MODE_KEY)).toBe(false)
+  })
+
+  it('不传 explicit 仍按显式处理（既有调用点语义不变）：记忆清除', () => {
+    __state.theme = 't2'
+    __state.mode = 'light'
+    applyTheme('t14')
+
+    applyMode('dark')
+
+    expect(kv.has(PREV_MODE_KEY)).toBe(false)
+  })
+})
+
 describe('resetLocalTheme：清偏好键 + 回默认三元（t1/system/standard）', () => {
   it('从 t14/dark/compact 重置：偏好三元键与随动记忆全部清除', () => {
     __state.theme = 't14'
@@ -240,13 +276,52 @@ describe('鲁棒性与静态导出', () => {
     expect(currentTheme()).toBe('t14')
   })
 
-  it('THEMES/MODES/DENSITIES：14 套主题元数据齐全（tokens.json 唯一来源）', () => {
-    expect(THEMES).toHaveLength(14)
+  it('THEMES/MODES/DENSITIES：20 套主题元数据齐全（14 基础 + 6 品牌风格，tokens.json 唯一来源）', () => {
+    expect(THEMES.map(t => t.key)).toEqual(tokens.themes.map(t => t.key))
+    expect(THEMES).toHaveLength(20)
     const t14 = THEMES.find(t => t.key === 't14')
     expect(t14.name).toBe('玄青驾驶舱')
     expect(t14.p500).toBe('#22B8A2')
     expect(t14.p800).toBe('#072F33')
     expect(MODES.map(m => m.key)).toEqual(['light', 'dark', 'system'])
     expect(DENSITIES.map(d => d.key)).toEqual(['standard', 'comfortable', 'compact'])
+  })
+
+  it('R42 品牌风格单独成组：外观面板分两区，基础 14 套的 group 不受影响', () => {
+    expect(THEMES.filter(t => t.group === 'brand').map(t => t.key)).toEqual(['t15', 't16', 't17', 't18', 't19', 't20'])
+    expect(THEMES.filter(t => t.group === 'base')).toHaveLength(14)
+    // 每套品牌主题都带取值说明（原值/派生清单）与亮暗两面的预览色，供面板缩略图与悬停说明使用
+    for (const t of THEMES.filter(x => x.group === 'brand')) {
+      expect(t.note.length).toBeGreaterThan(20)
+      expect(t.light).toEqual(expect.objectContaining({ bg: expect.stringMatching(/^#/), btn: expect.stringMatching(/^#/) }))
+      expect(t.dark).toEqual(expect.objectContaining({ bg: expect.stringMatching(/^#/), btn: expect.stringMatching(/^#/) }))
+    }
+  })
+
+  it('R42 暗态主色阶（dark-pri）：Vercel 亮态主色是墨黑、暗态换链接蓝；无 dark-pri 的主题两态同色', () => {
+    const t16 = THEMES.find(t => t.key === 't16')
+    expect(t16.p500).toBe('#171717')
+    expect(t16.darkPri).toBe('#0070F3')
+    const t1 = THEMES.find(t => t.key === 't1')
+    expect(t1.darkPri).toBe(t1.p500)
+  })
+
+  it('R42 品牌随动：进 t15 Linear 随动 dark（规范只记录了暗色面）', () => {
+    applyTheme('t15')
+    expect(ProtechTheme.setTheme).toHaveBeenCalledWith('t15', { defer: 120 })
+    expect(ProtechTheme.setMode).toHaveBeenCalledWith('dark')
+    expect(ProtechTheme.setDensity).not.toHaveBeenCalled() // Linear 不随动密度
+  })
+
+  it('R42 品牌随动：进 t18 IBM 随动紧凑密度，明暗不动', () => {
+    applyTheme('t18')
+    expect(ProtechTheme.setDensity).toHaveBeenCalledWith('compact')
+    expect(ProtechTheme.setMode).not.toHaveBeenCalled()
+  })
+
+  it('R42 品牌随动：t16 Vercel 无建议，明暗密度都不动', () => {
+    applyTheme('t16')
+    expect(ProtechTheme.setMode).not.toHaveBeenCalled()
+    expect(ProtechTheme.setDensity).not.toHaveBeenCalled()
   })
 })

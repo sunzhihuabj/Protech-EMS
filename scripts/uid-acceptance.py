@@ -3,10 +3,11 @@
 """
 UID-05 §五 验收 13 条的脚本化抽查（可自动部分）：
   - 验收 1：路由与 UID-05 命名一致性（孤儿/自拟路由扫描）
-  - 验收 8：24 组 × 8 对对比度离线计算（tokens.json 权威值，UID-04 §六.4 同算法）
+  - 验收 8：全主题 × 亮/暗 × 5 对对比度离线计算（tokens.json 权威值，UID-04 §六.4 同算法）
   - 验收 13：灯色"可访问名含状态词"——扫描全部 .vue，PtLight 使用处必须带 label/
              或同级含状态词文本（机械断言口径）
-用法：python scripts/uid-acceptance.py（projlife-web 同级运行）
+  - 验收 14-22：R21/R29-UI/R32/R42 陆续新增，各段自带背景注释
+用法：python scripts/uid-acceptance.py（仓库根目录运行）
 """
 import json
 import re
@@ -196,7 +197,7 @@ for _t in _tokens['themes']:
             _r = _ratio(_tok.get(_fk, ''), _tok.get(_bk, '#FFFFFF'))
             if _r is None or _r < _th:
                 matrix_bad.append(f"{_t['key']}/{_mode} {_fk}x{_bk}={_r and round(_r, 2)}")
-ok.append(f'验收 17 对比度矩阵扩展：{_total_pairs} 项（14 主题×双模式×9 配对，含按钮字色方向）FAIL {len(matrix_bad)}'
+ok.append(f'验收 17 对比度矩阵扩展：{_total_pairs} 项（{len(_tokens["themes"])} 主题×双模式×{len(_MATRIX)} 配对，含按钮字色方向）FAIL {len(matrix_bad)}'
           + (f' → {matrix_bad[:8]}' if matrix_bad else ''))
 if matrix_bad:
     fail.append('对比度矩阵未达标：' + '; '.join(matrix_bad[:12]))
@@ -228,6 +229,88 @@ mode_ok = ("PREV_MODE_KEY" in theme_src
 ok.append('验收 20 暗色随动回退：theme.js 记忆/恢复/显式清除三段逻辑 ' + ('在位' if mode_ok else '缺失'))
 if not mode_ok:
     fail.append('暗色随动回退语义回潮')
+
+# ---------- 验收 21（R42 新增）：主题键白名单同步（逐键对账） ----------
+# 背景：主题键的合法范围散落在多个文件里——tokens.json（色值源）/ 引擎 TABLE（hasTheme）/
+# index.html 防闪脚本 / protech-theme-init.js / 后端 AuthService 两个正则 / status.darkBgByTheme。
+# t13/t14 上线（2026-11-21）时防闪脚本就漏在了 t1-t12：进 t13 首帧先画 t1 再被引擎纠正 = 每次刷新闪屏。
+# 品牌主题 t15-t20 又加六处，手工同步不再可靠——这里把每处的正则展开成键集合，要求与 tokens.json 完全相等
+# （多一个键 = 白名单放了没有令牌的主题；少一个键 = 该主题被那一处静默拒绝）。
+sys.dont_write_bytecode = True   # 下面要 import 同目录脚本，别在 scripts/ 下留 __pycache__
+
+
+def _expand_keys(alt):
+    """正则片段 '1[0-9]|20|[1-9]' → {1,…,20}；只认 [a-b] / a[b-c] / 字面量三种写法"""
+    nums = set()
+    for part in alt.split('|'):
+        m = re.fullmatch(r'\[(\d)-(\d)\]', part)
+        if m:
+            nums.update(range(int(m.group(1)), int(m.group(2)) + 1))
+            continue
+        m = re.fullmatch(r'(\d)\[(\d)-(\d)\]', part)
+        if m:
+            nums.update(int(m.group(1)) * 10 + d for d in range(int(m.group(2)), int(m.group(3)) + 1))
+            continue
+        if part.isdigit():
+            nums.add(int(part))
+            continue
+        raise ValueError('无法展开的主题键片段: ' + part)
+    return nums
+
+
+_html_src = (WEB / 'index.html').read_text(encoding='utf-8')
+_init_src = (WEB / 'src' / 'theme' / 'protech-theme-init.js').read_text(encoding='utf-8')
+_engine_src = (WEB / 'src' / 'theme' / 'protech-theme.js').read_text(encoding='utf-8')
+_java_src = (ROOT / 'projlife-modules' / 'module-org' / 'src' / 'main' / 'java' / 'com' / 'projlife' / 'org'
+             / 'service' / 'AuthService.java').read_text(encoding='utf-8')
+_want = {int(t['key'][1:]) for t in tokens['themes']}
+_key_drift = []
+_js_re = re.compile(r'/\^t\(([^()]+)\)\$/')      # JS 正则字面量 /^t(...)$/
+_java_plain = re.compile(r'"\^\$\|\^t\(([^()]+)\)\$"')
+_java_pref = re.compile(r'theme\\":\\"t\(([^()]+)\)\\"')
+# init.js 里压缩版出现两次（[A] 段 + 复制示例）、注释版 [B] 一次——不数次数，只要求每一处都认全量键；
+# [A] 与 index.html 是否逐字一致由下面的内联段比对负责
+_sources = [
+    ('index.html 防闪脚本', _js_re.findall(_html_src)),
+    ('protech-theme-init.js', _js_re.findall(_init_src)),
+]
+for _name, _alts in _sources:
+    if not _alts or not all(_expand_keys(a) == _want for a in _alts):
+        _key_drift.append(_name)
+_java_block = _java_src[_java_src.index('PLAIN_THEME'):]      # 两个 Pattern.compile 都在这之后
+_java_alts = {'PLAIN_THEME': _java_plain.findall(_java_block), 'PREF_JSON': _java_pref.findall(_java_block)}
+for _name, _alts in _java_alts.items():
+    if len(_alts) != 1 or _expand_keys(_alts[0]) != _want:
+        _key_drift.append('AuthService.' + _name)
+_engine_keys = {int(k[1:]) for k in re.findall(r"\{ key: '(t\d+)',", _engine_src)}
+if _engine_keys != _want:
+    _key_drift.append('引擎 TABLE 键差 ' + str(sorted(_engine_keys ^ _want)))
+if set(tokens['status']['darkBgByTheme']) != {t['key'] for t in tokens['themes']}:
+    _key_drift.append('status.darkBgByTheme 键集合')
+# 防闪脚本唯一来源：index.html 内联段必须逐字出现在 init.js [A]（带注释的那份是给人评审的）
+_inline = re.search(r'<script>(try\{var s=localStorage\.getItem\("protech:ui:pref:v1"\).*?)</script>', _html_src)
+if not _inline or _inline.group(1) not in _init_src:
+    _key_drift.append('index.html 内联段 ≠ init.js [A]')
+elif len(_inline.group(1).encode('utf-8')) > 700:
+    _key_drift.append(f'内联段 {len(_inline.group(1).encode("utf-8"))}B > 700B')
+ok.append(f'验收 21 主题键白名单：tokens.json 的 {len(_want)} 个主题键，在引擎 TABLE / index.html 防闪 / '
+          f'init.js / 后端 PLAIN_THEME / PREF_JSON / status.darkBgByTheme 六处逐键一致，漂移 {len(_key_drift)}'
+          + (f' → {_key_drift}' if _key_drift else ''))
+if _key_drift:
+    fail.append('主题键白名单漂移：' + '; '.join(_key_drift))
+
+# ---------- 验收 22（R42 新增）：protech-theme.css 令牌段与 tokens.json 零漂移 ----------
+# 背景：protech-theme.css 头部写着"自动生成，勿手改"，但原生成器不在本仓库——14 套主题实际靠手工同步
+# 三处副本。R42 复原为 scripts/theme_css_sync.py（唯一色值来源 tokens.json → CSS 数据段），
+# 这里直接复用它的比对：CSS 里出现而 tokens.json 没有的色值、或 tokens.json 改了没回写，都在这里拦。
+import importlib.util as _ilu
+_spec = _ilu.spec_from_file_location('theme_css_sync', ROOT / 'scripts' / 'theme_css_sync.py')
+_sync = _ilu.module_from_spec(_spec)
+_spec.loader.exec_module(_sync)
+_css_ok, _css_msg = _sync.run()
+ok.append('验收 22 令牌段零漂移：' + _css_msg)
+if not _css_ok:
+    fail.append('protech-theme.css 与 tokens.json 漂移：' + _css_msg)
 
 # ---------- 输出 ----------
 print('=' * 64)

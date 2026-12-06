@@ -22,3 +22,6 @@ logs/
 mvn_test.log
 logs-app.txt
 logs-web.txt
+
+# Python 字节码（scripts/ 下的门禁与生成器脚本）
+__pycache__/

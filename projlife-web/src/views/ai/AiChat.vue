@@ -523,7 +523,9 @@ export default {
 </script>
 
 <style scoped>
-.ai-shell { display: flex; height: calc(100vh - 56px); background: var(--bg-1, #f5f6f8); overflow: hidden; }
+/* R42：原写法 var(--bg-1, #f5f6f8) —— --bg-1 不是本系统的令牌（全站唯一一处未定义令牌），
+   所以明暗两态都落到写死的浅色回退值，暗色下整页是亮的。改接 --bg。 */
+.ai-shell { display: flex; height: calc(100vh - 56px); background: var(--bg, #f5f6f8); overflow: hidden; }
 
 /* ═══ 左栏 ═══ */
 .conv-side { width: 250px; flex-shrink: 0; background: var(--sidebar-bg, #1f2430); color: var(--sidebar-ink, #dfe3ea);

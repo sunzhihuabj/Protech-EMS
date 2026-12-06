@@ -5,6 +5,9 @@
    - 颜色只引用令牌，禁自创 hex（--pt-accent-graphic 为 UID-04 §8.1 裁决的派生别名）
    - 字号/圆角/间距红线不覆盖（Tag 高 22 / --r-1 / 12px 由 .pl-tag 承载）
    - 挂 body 的浮层（Select 下拉/DatePicker/Message/Notification/Tooltip）必须写全局选择器（N-6）
+   - 选择器与 Element 编译结果同形：修饰类（.el-table__cell / .is-background / .el-tag.el-tag--xxx 等）要带上。
+     本层排在 Element 之后，同优先级才赢，低一档就接不上令牌（R42 运行态审计抓到一批，逐段见注释）；
+     只有 Element 写死在行内 style 上的个别位置才用 !important
    ========================================================================== */
 
 /* 派生别名：非 tokens.json 成员、不含新色值，唯一出现位置是本文件（UID-04 §八 备案） */
@@ -12,7 +15,28 @@ html[data-mode='light'] { --pt-accent-graphic: var(--pri-500); }
 html[data-mode='dark']  { --pt-accent-graphic: var(--pri-300); }
 
 /* ---------------- Button ---------------- */
-.el-button { border-radius: var(--r-2); }
+/* R42：品牌主题可单独声明按钮圆角 --btn-radius（Stripe/Retool 全胶囊、Linear 8px、IBM 直角）；
+   未声明的主题回落 --r-2，既有 14 套的渲染不变。 */
+.el-button { border-radius: var(--btn-radius, var(--r-2)); }
+/* R42 运行态抓到：默认按钮（不写 type / type="default"，全站 146 处）与各类型「朴素」按钮此前没接令牌——
+   Element 默认是白底/浅底 + 中性灰字，暗色下成了界面里的浅色块。按既有 .el-button--danger.is-plain 的口径接令牌：
+   默认按钮 = surface 底 + ink 字；朴素主色 = pri-soft 底 + pri-text 字（同 .pt-ai-btn 的浅底按钮语言）。
+   :not() 链把带类型的按钮和禁用态排除在外，免得压到下面各类型规则与上面的禁用规则。
+   选择器须与 Element 同形（.el-button--primary.is-plain 等）：低一档就接不上，见下方 Table 段的说明。 */
+.el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.el-button--text):not(.is-disabled) { background-color: var(--surface); color: var(--ink); }
+.el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.el-button--text):not(.is-disabled):hover,
+.el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.el-button--text):not(.is-disabled):focus { color: var(--pri-text); border-color: var(--pri-text); background-color: var(--pri-soft); }
+.el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.el-button--text):not(.is-disabled):active { color: var(--pri-text); border-color: var(--pri-text); background-color: var(--pri-soft-2); }
+.el-button.is-disabled.is-plain,
+.el-button.is-disabled.is-plain:hover,
+.el-button.is-disabled.is-plain:focus { background-color: var(--surface-3); border-color: var(--line); color: var(--ink-4); }
+.el-button--primary.is-plain { background-color: var(--pri-soft); border-color: var(--pri-soft-2); color: var(--pri-text); }
+.el-button--primary.is-plain:hover,
+.el-button--primary.is-plain:focus { background-color: var(--btn-pri-bg); border-color: var(--btn-pri-bg); color: var(--btn-pri-ink); }
+.el-button--primary.is-plain:active { background-color: var(--pri-700); border-color: var(--pri-700); color: var(--btn-pri-ink); }
+.el-button--success.is-plain { color: var(--ok-ink); background-color: var(--ok-bg); border-color: var(--ok); }
+.el-button--warning.is-plain { color: var(--warn-ink); background-color: var(--warn-bg); border-color: var(--warn); }
+.el-button--info.is-plain { color: var(--ink-2); background-color: var(--surface-3); border-color: var(--line-2); }
 .el-button--primary { background-color: var(--btn-pri-bg); border-color: var(--btn-pri-bg); color: var(--btn-pri-ink); }
 .el-button--primary:hover,
 .el-button--primary:focus { background-color: var(--pri-600); border-color: var(--pri-600); color: var(--btn-pri-ink); }
@@ -33,7 +57,7 @@ html[data-mode='dark'] .el-button--primary:active {
 .el-button.is-disabled,
 .el-button.is-disabled:hover,
 .el-button.is-disabled:focus { background-color: var(--surface-3); border-color: var(--line); color: var(--ink-4); }
-.el-button--danger.is-plain { color: var(--danger-ink); background: var(--danger-bg); border-color: var(--danger); }
+.el-button--danger.is-plain { color: var(--danger-ink); background-color: var(--danger-bg); border-color: var(--danger); }
 
 /* ---------------- Input / Textarea / InputNumber ---------------- */
 .el-input__inner { color: var(--ink); background-color: var(--surface); border-color: var(--ink-4); }
@@ -47,8 +71,14 @@ html[data-mode='dark'] .el-button--primary:active {
 .el-input.is-disabled .el-input__inner,
 .el-textarea.is-disabled .el-textarea__inner { background-color: var(--surface-3); border-color: var(--line); color: var(--ink-4); }
 .el-input__count { color: var(--ink-3); }
-.el-input-number__increase, .el-input-number__decrease { background: var(--surface-2); color: var(--ink-3); }
+.el-input-number__increase, .el-input-number__decrease { background-color: var(--surface-2); color: var(--ink-3); }
 .el-input-number__increase:hover, .el-input-number__decrease:hover { color: var(--pri-text); }
+/* R42：输入框前/后置附加块（Element 写死浅底），口径同上下步进按钮 */
+.el-input-group__append, .el-input-group__prepend { background-color: var(--surface-2); color: var(--flat); border-color: var(--ink-4); }
+/* R42：禁用的上下步进按钮——Element 给它单独写了更浅的字色/边框色（暗态下是亮块） */
+.el-input-number__increase.is-disabled, .el-input-number__decrease.is-disabled { color: var(--ink-4); background-color: var(--surface-3); }
+.el-input-number.is-disabled .el-input-number__increase,
+.el-input-number.is-disabled .el-input-number__decrease { color: var(--ink-4); background-color: var(--surface-3); border-color: var(--line); }
 
 /* ---------------- Select / Dropdown（挂 body，全局写） ---------------- */
 .el-select .el-input.is-focus .el-input__inner { border-color: var(--focus-ring); }
@@ -57,28 +87,98 @@ html[data-mode='dark'] .el-button--primary:active {
 .el-select-dropdown__item.hover,
 .el-select-dropdown__item:hover { background-color: var(--row-hover); }
 .el-select-dropdown__item.selected { color: var(--pri-text); background-color: var(--pri-soft); box-shadow: inset 3px 0 0 var(--pt-accent-graphic); }
+/* R42：多选下拉的已选项，Element 用更高优先级的选择器单独定成「主色字 + 白底」（暗态下是一排白条）。
+   按它自己的设计口径接令牌：底色回到 surface（即不高亮），勾选符号跟随主色文字。 */
+.el-select-dropdown.is-multiple .el-select-dropdown__item.selected { color: var(--pri-text); background-color: var(--surface); box-shadow: none; }
+.el-select-dropdown.is-multiple .el-select-dropdown__item.selected::after { color: var(--pri-text); }
+.el-select-dropdown.is-multiple .el-select-dropdown__item.selected.hover { background-color: var(--row-hover); }
+.el-select-dropdown__item.is-disabled { color: var(--ink-4); }
+.el-select-dropdown__item.is-disabled:hover { background-color: var(--surface); }
 .el-select-dropdown__empty { color: var(--ink-3); }
 .el-select__tags .el-tag { background-color: var(--pri-soft); border-color: var(--tag-pr-bd); color: var(--tag-pr-ink); }
+/* R42：多选已选标签上的删除圆点，Element 写死浅灰底 + 白叉（暗态下是一个亮点） */
+.el-select .el-tag__close.el-icon-close { background-color: var(--line-2); color: var(--tag-pr-ink); }
+.el-select .el-tag__close.el-icon-close:hover { background-color: var(--tag-pr-ink); color: var(--surface); }
 .el-dropdown-menu { background-color: var(--surface); border: 1px solid var(--line-2); box-shadow: var(--elev-2); }
 .el-dropdown-menu__item { color: var(--ink); }
+.el-dropdown-menu__item.is-disabled { color: var(--ink-4); }   /* R42：Element 禁用项写死 #bbb */
+/* R42：悬停/聚焦的菜单项——Element 的悬停选择器带 :not(.is-disabled)，比下面的 .el-dropdown-menu__item:hover 高一档；
+   分隔线上下留白用的是白底伪元素，暗态下是一条亮线 */
+.el-dropdown-menu__item:not(.is-disabled):hover,
+.el-dropdown-menu__item:focus { background-color: var(--row-hover); color: var(--pri-text); }
+.el-dropdown-menu__item--divided { border-top-color: var(--line); }
+.el-dropdown-menu__item--divided::before { background-color: var(--surface); }
 .el-dropdown-menu__item:hover { background-color: var(--row-hover); color: var(--pri-text); }
 
-/* ---------------- DatePicker（挂 body） ---------------- */
+/* ---------------- DatePicker / TimePicker（挂 body） ---------------- */
+.el-date-editor .el-range__icon { color: var(--ink-4); }
 .el-date-editor .el-range-input { color: var(--ink); background-color: transparent; }
+.el-date-editor .el-range-input::placeholder { color: var(--ink-3); }
+.el-date-editor .el-range-separator { color: var(--ink); }
+.el-date-editor .el-range__close-icon { color: var(--ink-4); }
 .el-range-editor { border-color: var(--ink-4) !important; }
 .el-range-editor:hover { border-color: var(--ink-3) !important; }
-.el-picker-panel { background-color: var(--surface); border-color: var(--line-2); color: var(--ink); box-shadow: var(--elev-2); }
+.el-picker-panel { background-color: var(--surface); border-color: var(--line-2); box-shadow: var(--elev-2); }
+/* R42：面板内部的底与线（页脚 / 侧栏 / 时间头部 / 分隔线），Element 全是白底 + 浅线，暗态下成亮块 */
+.el-picker-panel__footer { border-top-color: var(--line); background-color: var(--surface); }
+.el-picker-panel [slot="sidebar"], .el-picker-panel__sidebar { border-right-color: var(--line); background-color: var(--surface); }
+.el-date-picker__time-header, .el-date-range-picker__time-header { border-bottom-color: var(--line); }
+.el-date-picker__header--bordered { border-bottom-color: var(--line); }
+.el-date-range-picker__content.is-left { border-right-color: var(--line); }
+.el-picker-panel__shortcut { color: var(--ink-2); }
+.el-picker-panel__shortcut:hover { color: var(--pri-text); }
+.el-picker-panel__shortcut.active { background-color: var(--pri-soft); color: var(--pri-text); }
+.el-picker-panel__btn { border-color: var(--line-2); color: var(--ink); }
+.el-picker-panel__icon-btn { color: var(--ink); }
+.el-picker-panel__icon-btn:hover { color: var(--pri-text); }
+.el-date-picker__header-label { color: var(--ink-2); }
+.el-date-picker__header-label:hover, .el-date-picker__header-label.active { color: var(--pri-text); }
+.el-date-range-picker__time-header > .el-icon-arrow-right { color: var(--ink); }
 .el-date-table td.available:hover { color: var(--pri-text); }
-.el-date-table td.current:not(.disabled) span { background-color: var(--pt-accent-graphic); color: var(--btn-pri-ink); }
+/* 选中/起止日期：实心主按钮配色。原写法用 --pt-accent-graphic，它在暗态是提亮一档的 pri-300，
+   配白色数字对比度不足；--btn-pri-bg 亮态同为 pri-500（亮色渲染不变），暗态是主按钮同色 */
+.el-date-table td.current:not(.disabled) span,
+.el-date-table td.start-date span, .el-date-table td.end-date span,
+.el-date-table td.selected span { background-color: var(--btn-pri-bg); color: var(--btn-pri-ink); }
 .el-date-table td.today span { color: var(--pri-text); border: 1px solid var(--line-2); }
-.el-date-table th { color: var(--ink-2); }
+.el-date-table td.today.start-date span, .el-date-table td.today.end-date span { color: var(--btn-pri-ink); }
+.el-date-table td.start-date div, .el-date-table td.end-date div { color: var(--btn-pri-ink); }
+.el-date-table td.in-range div, .el-date-table td.in-range div:hover,
+.el-date-table td.selected div, .el-date-table td.selected div:hover,
+.el-date-table.is-week-mode .el-date-table__row:hover div, .el-date-table.is-week-mode .el-date-table__row.current div { background-color: var(--pri-soft); }
+.el-date-table td.disabled div { background-color: var(--surface-2); }
+.el-date-table td.week, .el-date-table th { color: var(--ink-2); }
+.el-date-table th { border-bottom-color: var(--line); }
 .el-year-table td:hover, .el-month-table td:hover { color: var(--pri-text); }
+.el-month-table td .cell, .el-year-table td .cell { color: var(--ink-2); }
+.el-month-table td .cell:hover, .el-year-table td .cell:hover,
+.el-month-table td.today .cell, .el-year-table td.today .cell,
+.el-month-table td.current:not(.disabled) .cell, .el-year-table td.current:not(.disabled) .cell { color: var(--pri-text); }
+.el-month-table td.start-date .cell, .el-month-table td.end-date .cell { color: var(--btn-pri-ink); background-color: var(--btn-pri-bg); }
+.el-month-table td.start-date div, .el-month-table td.end-date div { color: var(--btn-pri-ink); }
+.el-month-table td.in-range div, .el-month-table td.in-range div:hover { background-color: var(--pri-soft); }
+.el-month-table td.disabled .cell, .el-year-table td.disabled .cell,
+.el-month-table td.disabled .cell:hover, .el-year-table td.disabled .cell:hover { background-color: var(--surface-2); color: var(--ink-4); }
+.el-year-table .el-icon { color: var(--ink); }
+/* 时间面板 */
+.el-time-panel { border-color: var(--line-2); background-color: var(--surface); box-shadow: var(--elev-2); }
+.el-time-panel__content::after, .el-time-panel__content::before { border-top-color: var(--line-2); border-bottom-color: var(--line-2); }
+.el-time-panel__footer { border-top-color: var(--line); }
+.el-time-panel__btn { color: var(--ink); }
+.el-time-panel__btn.confirm { color: var(--pri-text); }
+.el-time-spinner__item { color: var(--ink-2); }
+.el-time-spinner__item:hover:not(.disabled):not(.active) { background-color: var(--row-hover); }
+.el-time-spinner__wrapper.is-arrow .el-time-spinner__item:hover:not(.disabled):not(.active) { background-color: var(--surface); }
+.el-time-spinner__item.active:not(.disabled) { color: var(--ink); }
 
 /* ---------------- Form ---------------- */
 .el-form-item__label { color: var(--ink-2); }
 .el-form-item__error { color: var(--danger-ink); }
 .el-form-item.is-error .el-input__inner,
 .el-form-item.is-error .el-textarea__inner { border-color: var(--danger); }
+/* R42：聚焦态校验红框（Element 单独写了 :focus 规则，暗态下仍是亮色红） */
+.el-form-item.is-error .el-input__inner:focus,
+.el-form-item.is-error .el-textarea__inner:focus { border-color: var(--danger); }
 .el-form-item.is-required:not(.is-no-asterisk) .el-form-item__label::before { color: var(--danger); }
 
 /* ---------------- Table ---------------- */
@@ -86,7 +186,10 @@ html[data-mode='dark'] .el-button--primary:active {
 .el-table th { background-color: var(--surface-2); color: var(--ink-2); border-bottom-color: var(--line-2); }
 .el-table tr { background-color: var(--surface); }
 .el-table td { border-bottom-color: var(--line); }
-.el-table::before, .el-table--border::after, .el-table--border { background-color: var(--line); border-color: var(--line); }
+/* 底线 / 固定列阴影线（R42：带边框表格自身只取边框色——原先连 background-color 也落在 .el-table--border 上，
+   表格自身成了线色底，行未填满时露出的是一片灰） */
+.el-table::before, .el-table--border::after { background-color: var(--line); }
+.el-table--group, .el-table--border { border-color: var(--line); }
 /* 行高对齐：上下 padding =（行高 − 22）/2（UID-01 §三）→ 标准 7 / 紧凑 5 / 舒适 11 */
 .el-table td { padding-top: calc((var(--row-h) - 22px) / 2); padding-bottom: calc((var(--row-h) - 22px) / 2); }
 .el-table th { padding-top: calc((var(--row-h-head) - 22px) / 2); padding-bottom: calc((var(--row-h-head) - 22px) / 2); }
@@ -97,17 +200,54 @@ html[data-mode='dark'] .el-button--primary:active {
 .el-table__fixed, .el-table__fixed-right { background-color: var(--surface); }
 .el-table__fixed::before, .el-table__fixed-right::before { background-color: var(--line); }
 .el-table__fixed .el-table__body tr.current-row > td { background-color: var(--pri-soft); }
+/* R42 运行态抓到：Element 2.15 给 th/td 都加了 .el-table__cell 类，它自带规则的选择器优先级高于上面按
+   th / td 写的映射——这几条令牌一直没接上（亮色下默认值与令牌几乎同色，肉眼看不出；暗色下表头纯白、
+   悬停行/当前行浅灰，浅字压上去读不了；"当前行 = pri-soft + 左侧 3px 指示条"的选中态也从未出现过）。
+   逐条按 Element 同选择器补齐，值仍是同一套令牌；顺序同 Element：斑马纹 → 悬停 → 当前行 → 选中再悬停。 */
+.el-table th.el-table__cell { background-color: var(--surface-2); color: var(--ink-2); border-bottom-color: var(--line-2); }
+/* 表头下边线：Element 给 leaf 表头单独加了一条更高优先级的边框（浅色硬编码，暗态下是一条亮线） */
+.el-table th.el-table__cell.is-leaf { border-bottom-color: var(--line-2); }
+.el-table td.el-table__cell { border-bottom-color: var(--line); }
+.el-table thead.is-group th.el-table__cell { background-color: var(--surface-3); }
+.el-table__footer-wrapper tbody td.el-table__cell,
+.el-table__fixed-footer-wrapper tbody td.el-table__cell { background-color: var(--surface-2); color: var(--ink-2); }
+.el-table__footer-wrapper td.el-table__cell,
+.el-table__fixed-footer-wrapper tbody td.el-table__cell { border-top-color: var(--line); }
+.el-table__fixed-right-patch { background-color: var(--surface); border-bottom-color: var(--line-2); }
+/* 带边框表格（border）：竖向格线与表头槽位格的下边线，Element 的选择器都带 .el-table--border / .gutter，更高一档 */
+.el-table--border .el-table__cell { border-right-color: var(--line); }
+.el-table--border th.el-table__cell.gutter:last-of-type { border-bottom-color: var(--line-2); }
+.el-table__body-wrapper .el-table--border.is-scrolling-left ~ .el-table__fixed { border-right-color: var(--line); }
+.el-table__body-wrapper .el-table--border.is-scrolling-right ~ .el-table__fixed-right { border-left-color: var(--line); }
+.el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell { background-color: var(--surface-2); }
+.el-table__body tr.hover-row > td.el-table__cell,
+.el-table__body tr.hover-row.el-table__row--striped > td.el-table__cell,
+.el-table--enable-row-hover .el-table__body tr:hover > td.el-table__cell,
+.el-table--enable-row-hover .el-table__body tr.el-table__row--striped:hover > td.el-table__cell { background-color: var(--row-hover); }
+.el-table__body tr.current-row > td.el-table__cell,
+.el-table__body tr.selection-row > td.el-table__cell,
+.el-table--striped .el-table__body tr.el-table__row--striped.current-row td.el-table__cell,
+.el-table--striped .el-table__body tr.el-table__row--striped.selection-row td.el-table__cell { background-color: var(--pri-soft); box-shadow: inset 3px 0 0 var(--pt-accent-graphic); }
+/* 选中行上悬停：保持选中底并加深一档（同 .pl-row「选中再 hover = pri-soft-2」），不让悬停灰盖掉选中态 */
+.el-table__body tr.hover-row.current-row > td.el-table__cell,
+.el-table__body tr.hover-row.selection-row > td.el-table__cell,
+.el-table__body tr.hover-row.el-table__row--striped.current-row > td.el-table__cell,
+.el-table__body tr.hover-row.el-table__row--striped.selection-row > td.el-table__cell,
+.el-table--enable-row-hover .el-table__body tr.current-row:hover > td.el-table__cell,
+.el-table--enable-row-hover .el-table__body tr.selection-row:hover > td.el-table__cell { background-color: var(--pri-soft-2); box-shadow: inset 3px 0 0 var(--pt-accent-graphic); }
 .el-table .sort-caret.ascending { border-bottom-color: var(--ink-4); }
 .el-table .sort-caret.descending { border-top-color: var(--ink-4); }
 .el-table .ascending .sort-caret.ascending { border-bottom-color: var(--pt-accent-graphic); }
 .el-table .descending .sort-caret.descending { border-top-color: var(--pt-accent-graphic); }
 .el-table__empty-text { color: var(--ink-3); }
 
-/* ---------------- Dialog / Drawer ---------------- */
+/* ---------------- Dialog / Drawer / MessageBox ---------------- */
 .el-dialog { background-color: var(--surface); border-radius: var(--r-4); box-shadow: var(--elev-3); }
 .el-dialog__title { color: var(--ink); }
+.el-dialog__body { color: var(--ink-2); }   /* R42：Element 写死深灰正文色 */
 .el-dialog__headerbtn .el-dialog__close { color: var(--ink-3); }
-.el-dialog__headerbtn .el-dialog__close:hover { color: var(--ink); }
+.el-dialog__headerbtn:hover .el-dialog__close,
+.el-dialog__headerbtn:focus .el-dialog__close { color: var(--ink); }
 .el-dialog__footer { padding: 16px 24px 24px; }
 .el-drawer { background-color: var(--surface); border-radius: var(--r-4) 0 0 var(--r-4); }
 .el-drawer.rtl { border-radius: var(--r-4) 0 0 var(--r-4); }
@@ -118,86 +258,294 @@ html[data-mode='dark'] .el-button--primary:active {
 /* ---------------- Pagination / Tabs ---------------- */
 .el-pagination { color: var(--ink-2); }
 .el-pagination button { background-color: var(--surface); color: var(--ink-2); }
+.el-pagination .btn-prev, .el-pagination .btn-next { background-color: var(--surface); color: var(--ink-2); }
 .el-pager li { background-color: var(--surface); color: var(--ink-2); }
 .el-pager li.active { color: var(--pri-text); background-color: var(--pri-soft); }
+/* R42：PtTable 的分页用的是 background 变体（实心按钮），Element 这一组带 .is-background 的规则优先级更高，
+   上面的映射接不上——暗态下上/下页按钮是浅底浅字（运行态扫描抓到），激活页则固定是中性灰实心。
+   按同选择器补齐；激活页沿用 t14 暗态已有的口径：主按钮同色（btn-pri-bg / btn-pri-ink）。 */
+.el-pagination.is-background .btn-prev,
+.el-pagination.is-background .btn-next,
+.el-pagination.is-background .el-pager li { background-color: var(--surface-2); color: var(--ink-2); }
+.el-pagination.is-background .el-pager li:not(.disabled):hover { color: var(--pri-text); }
+.el-pagination.is-background .el-pager li:not(.disabled).active { background-color: var(--btn-pri-bg); color: var(--btn-pri-ink); }
+/* 禁用的上/下页按钮：Element 的 :disabled 规则带浅底硬编码 */
+.el-pagination button:disabled { background-color: var(--surface-3); color: var(--ink-4); }
+.el-pagination.is-background .btn-prev:disabled,
+.el-pagination.is-background .btn-next:disabled { background-color: var(--surface-3); color: var(--ink-4); }
+/* 禁用的页码（整条分页禁用时）：Element 给 .disabled 单独写了更浅的字色 */
+.el-pagination .el-pager li.disabled { color: var(--ink-4); }
+.el-pagination.is-background .btn-prev.disabled,
+.el-pagination.is-background .btn-next.disabled,
+.el-pagination.is-background .el-pager li.disabled { color: var(--ink-4); }
 .el-tabs__item { color: var(--ink-2); }
 .el-tabs__item.is-active, .el-tabs__item:hover { color: var(--pri-text); }
+.el-tabs__item.is-disabled, .el-tabs__item.is-disabled:hover { color: var(--ink-4); }
 .el-tabs__active-bar { background-color: var(--pt-accent-graphic); }
 .el-tabs__nav-wrap::after { background-color: var(--line); }
 .el-tabs--card > .el-tabs__header { border-bottom-color: var(--line); }
 .el-tabs--card > .el-tabs__header .el-tabs__item { border-color: var(--line); background-color: var(--surface); }
+/* R42：卡片式标签页的外框与激活项下边线，Element 写死浅色/白色（暗态下是亮框和亮线）；同形选择器接令牌 */
+.el-tabs--card > .el-tabs__header .el-tabs__nav { border-color: var(--line); }
+.el-tabs--card > .el-tabs__header .el-tabs__item.is-active { border-bottom-color: var(--surface); }
+/* R42：边框卡片式标签页（Element：整块白底 + 灰头 + 激活项白底），暗态下整块是亮面 */
+.el-tabs--border-card { background-color: var(--surface); border-color: var(--line-2); box-shadow: var(--elev-1); }
+.el-tabs--border-card > .el-tabs__header { background-color: var(--surface-2); border-bottom-color: var(--line); }
+.el-tabs--border-card > .el-tabs__header .el-tabs__item { color: var(--ink-2); }
+.el-tabs--border-card > .el-tabs__header .el-tabs__item:not(.is-disabled):hover { color: var(--pri-text); }
+.el-tabs--border-card > .el-tabs__header .el-tabs__item.is-active { color: var(--pri-text); background-color: var(--surface); border-right-color: var(--line-2); border-left-color: var(--line-2); }
+.el-tabs--border-card > .el-tabs__header .el-tabs__item.is-disabled { color: var(--ink-4); }
 
-/* ---------------- Message / Notification（挂 body） ---------------- */
+/* ---------------- Message / Notification / MessageBox（挂 body） ---------------- */
 .el-message { background-color: var(--surface); border-color: var(--line-2); box-shadow: var(--elev-3); color: var(--ink); }
 .el-message--success { border-color: var(--ok); }
 .el-message .el-message--success .el-message__content, .el-message--success .el-message__content { color: var(--ink); }
 .el-message--warning { border-color: var(--warn); }
 .el-message--error { border-color: var(--danger); }
 .el-message__content { color: var(--ink); }
+/* R42：info 类型的文字与图标，Element 的选择器多一个类型类、压过了上面的 .el-message__content */
+.el-message--info .el-message__content { color: var(--flat); }
+.el-message--warning .el-message__content { color: var(--warn); }
+.el-message--error .el-message__content { color: var(--danger); }
+.el-message .el-icon-info { color: var(--flat); }
 .el-notification { background-color: var(--surface); border-color: var(--line-2); box-shadow: var(--elev-3); }
 .el-notification__title { color: var(--ink); }
 .el-notification__content { color: var(--ink-2); }
+.el-notification .el-icon-info { color: var(--flat); }
 .el-message-box { background-color: var(--surface); border-color: var(--line-2); box-shadow: var(--elev-3); }
 .el-message-box__title { color: var(--ink); }
 .el-message-box__content { color: var(--ink-2); }
+.el-message-box__headerbtn .el-message-box__close { color: var(--ink-3); }
+.el-message-box__headerbtn:hover .el-message-box__close,
+.el-message-box__headerbtn:focus .el-message-box__close { color: var(--ink); }
+.el-message-box__status.el-icon-info { color: var(--flat); }
+.el-message-box__errormsg { color: var(--danger-ink); }
 
 /* ---------------- Tag ----------------
    高 22 / --r-1 / 12px 三项红线由 .pl-tag（protech-components.css）承载，本层只接线色。
    业务标签只用 PtStatusTag；此处给原生 el-tag 默认态保底。 */
 .el-tag { background-color: var(--pri-soft); border-color: var(--tag-pr-bd); color: var(--tag-pr-ink); }
-.el-tag--info { background-color: var(--surface-3); border-color: var(--line-2); color: var(--ink-2); }
-.el-tag--success { background-color: var(--ok-bg); border-color: var(--ok-ink); color: var(--ok-ink); }
-.el-tag--warning { background-color: var(--warn-bg); border-color: var(--warn-ink); color: var(--warn-ink); }
-.el-tag--danger { background-color: var(--danger-bg); border-color: var(--danger-ink); color: var(--danger-ink); }
+.el-tag .el-tag__close:hover { color: var(--btn-pri-ink); background-color: var(--tag-pr-ink); }
+.el-tag.el-tag--info .el-tag__close:hover { color: var(--surface); background-color: var(--ink-2); }
+.el-tag.el-tag--success .el-tag__close:hover { color: var(--surface); background-color: var(--ok-ink); }
+.el-tag.el-tag--warning .el-tag__close:hover { color: var(--surface); background-color: var(--warn-ink); }
+.el-tag.el-tag--danger .el-tag__close:hover { color: var(--surface); background-color: var(--danger-ink); }
+/* R42：Element 的类型选择器是 .el-tag.el-tag--xxx（两个类），单写 .el-tag--warning 低一档、接不上——
+   暗态下字典页几百个 warning 标签是浅橙底。改用同形选择器。 */
+.el-tag.el-tag--info { background-color: var(--surface-3); border-color: var(--line-2); color: var(--ink-2); }
+.el-tag.el-tag--success { background-color: var(--ok-bg); border-color: var(--ok); color: var(--ok-ink); }
+.el-tag.el-tag--warning { background-color: var(--warn-bg); border-color: var(--warn); color: var(--warn-ink); }
+.el-tag.el-tag--danger { background-color: var(--danger-bg); border-color: var(--danger); color: var(--danger-ink); }
+/* R42：朴素 / 深色两种 effect（Element 写死浅底），暗态下朴素标签是浅色块 */
+.el-tag.el-tag--plain { border-color: var(--line-2); color: var(--pri-text); }
+.el-tag.el-tag--plain.el-tag--info { border-color: var(--line-2); color: var(--ink-2); }
+.el-tag.el-tag--plain.el-tag--success { border-color: var(--ok); color: var(--ok-ink); }
+.el-tag.el-tag--plain.el-tag--warning { border-color: var(--warn); color: var(--warn-ink); }
+.el-tag.el-tag--plain.el-tag--danger { border-color: var(--danger); color: var(--danger-ink); }
+.el-tag.el-tag--dark { background-color: var(--btn-pri-bg); border-color: var(--btn-pri-bg); color: var(--btn-pri-ink); }
+.el-tag.el-tag--dark.el-tag--info { background-color: var(--ink-2); border-color: var(--ink-2); }
+.el-tag.el-tag--dark.el-tag--success { background-color: var(--ok); border-color: var(--ok); }
+.el-tag.el-tag--dark.el-tag--warning { background-color: var(--warn); border-color: var(--warn); }
+.el-tag.el-tag--dark.el-tag--danger { background-color: var(--danger); border-color: var(--danger); }
+/* 多选框里的已选标签带 .el-tag--info 类，须在类型规则之后再声明一次主色浅底口径 */
+.el-select .el-select__tags .el-tag,
+.el-select .el-select__tags .el-tag.el-tag--info { background-color: var(--pri-soft); border-color: var(--tag-pr-bd); color: var(--tag-pr-ink); }
 
 /* ---------------- Progress ---------------- */
 .el-progress-bar__outer { background-color: var(--surface-3); }
 .el-progress-bar__inner { background-color: var(--pt-accent-graphic); }
-.el-progress__text { color: var(--ink-2); }
+/* R42：文字色是 Element 组件写在行内 style 里的默认值（textColor 默认 #606266），选择器压不住，只能 !important */
+.el-progress__text, .el-progress-bar__innerText { color: var(--ink-2) !important; }
+.el-progress.is-success .el-progress-bar__inner { background-color: var(--ok); }
+.el-progress.is-warning .el-progress-bar__inner { background-color: var(--warn); }
+.el-progress.is-exception .el-progress-bar__inner { background-color: var(--danger); }
 
 /* ---------------- Steps / Timeline ---------------- */
 .el-step__head.is-process { color: var(--pri-500); border-color: var(--pri-500); }
 .el-step__head.is-finish { color: var(--ok); border-color: var(--ok); }
+.el-step__head.is-success { color: var(--ok); border-color: var(--ok); }
+.el-step__head.is-error { color: var(--danger); border-color: var(--danger); }
 .el-step__title.is-process { color: var(--ink-2); }
+.el-step__title.is-finish { color: var(--pri-text); }
+.el-step__title.is-success { color: var(--ok); }
+.el-step__title.is-error { color: var(--danger); }
+.el-step__description.is-process { color: var(--ink-2); }
+.el-step__description.is-finish { color: var(--pri-text); }
+.el-step__description.is-success { color: var(--ok); }
+.el-step__description.is-error { color: var(--danger); }
+/* R42：图标圆点衬底（用来遮住连接线）与简版步骤条，Element 写死白底 / 浅灰底 */
+.el-step__icon { background-color: var(--surface); }
+.el-steps--simple { background-color: var(--surface-2); }
 .el-step__line { background-color: var(--line); }
 .el-timeline-item__tail { border-left-color: var(--line); }
 .el-timeline-item__node { background-color: var(--line-2); }
+.el-timeline-item__node--primary { background-color: var(--pt-accent-graphic); }
+.el-timeline-item__node--success { background-color: var(--ok); }
+.el-timeline-item__node--warning { background-color: var(--warn); }
+.el-timeline-item__node--danger { background-color: var(--danger); }
+.el-timeline-item__node--info { background-color: var(--ink-2); }
+.el-timeline-item__icon { color: var(--surface); }
+.el-timeline-item__content { color: var(--ink); }
 .el-timeline-item__timestamp { color: var(--ink-3); }
 
 /* ---------------- Upload / Tree / Transfer ---------------- */
 .el-upload-dragger { background-color: var(--surface-2); border-color: var(--line-2); }
 .el-upload-dragger:hover { border-color: var(--pri-500); }
+.el-upload-dragger .el-upload__text { color: var(--ink-2); }
+.el-upload-dragger .el-upload__text em { color: var(--pri-text); }
+.el-upload__tip { color: var(--ink-3); }
+.el-upload-list__item { color: var(--ink-2); }
+.el-upload-list__item:hover { background-color: var(--row-hover); }
 .el-upload-list__item-name { color: var(--ink-2); }
+.el-upload-list__item.is-success .el-upload-list__item-name:hover,
+.el-upload-list__item.is-success .el-upload-list__item-name:focus { color: var(--pri-text); }
+/* R42：图片卡片 / 图片列表的条目底与边框，Element 写死白底 + 浅蓝边，暗态下是白块 */
+.el-upload--picture-card { background-color: var(--surface-2); border-color: var(--line-2); }
+.el-upload--picture-card i { color: var(--ink-3); }
+.el-upload--picture-card:hover, .el-upload:focus { border-color: var(--pri-text); color: var(--pri-text); }
+.el-upload:focus .el-upload-dragger { border-color: var(--pri-text); }
+.el-upload-list--picture-card .el-upload-list__item,
+.el-upload-list--picture .el-upload-list__item { background-color: var(--surface); border-color: var(--line-2); }
+.el-upload-list--picture .el-upload-list__item-thumbnail { background-color: var(--surface); }
+.el-upload-cover__title { background-color: var(--surface); color: var(--ink); }
+.el-upload-list--picture-card .el-upload-list__item-status-label,
+.el-upload-list--picture .el-upload-list__item-status-label,
+.el-upload-cover__label { background-color: var(--ok); }
+.el-tree { background-color: var(--surface); color: var(--ink-2); }
+.el-tree-node:focus > .el-tree-node__content { background-color: var(--row-hover); }
 .el-tree-node__content:hover { background-color: var(--row-hover); }
 .el-tree-node.is-current > .el-tree-node__content { background-color: var(--pri-soft); }
+/* R42：highlight-current 的当前节点，Element 的选择器带 .el-tree--highlight-current，更高一档 */
+.el-tree--highlight-current .el-tree-node.is-current > .el-tree-node__content { background-color: var(--pri-soft); }
 .el-tree-node__expand-icon { color: var(--ink-4); }
 .el-transfer-panel { background-color: var(--surface); border-color: var(--line); }
 .el-transfer-panel__header { background-color: var(--surface-2); color: var(--ink-2); }
 .el-transfer-panel__item:hover { background-color: var(--row-hover); }
 
-/* ---------------- Tooltip（底与箭头成对，N-4） ---------------- */
-.el-tooltip__popper.is-dark { background-color: var(--ink); color: var(--surface); border-color: var(--ink); }
-.el-tooltip__popper.is-dark[x-placement^='top'] .popper__arrow::after { border-top-color: var(--ink); }
-.el-tooltip__popper.is-dark[x-placement^='bottom'] .popper__arrow::after { border-bottom-color: var(--ink); }
+/* ---------------- 浮层箭头与气泡（底与边成对，N-4） ---------------- */
+/* R42：Element 的箭头是两层三角——外层边框色写死浅灰、内层写死白色，暗态下每个下拉/日期/气泡菜单的箭头都是一个白尖 */
+.el-popper[x-placement^="top"] .popper__arrow { border-top-color: var(--line-2); }
+.el-popper[x-placement^="top"] .popper__arrow::after { border-top-color: var(--surface); }
+.el-popper[x-placement^="bottom"] .popper__arrow { border-bottom-color: var(--line-2); }
+.el-popper[x-placement^="bottom"] .popper__arrow::after { border-bottom-color: var(--surface); }
+.el-popper[x-placement^="left"] .popper__arrow { border-left-color: var(--line-2); }
+.el-popper[x-placement^="left"] .popper__arrow::after { border-left-color: var(--surface); }
+.el-popper[x-placement^="right"] .popper__arrow { border-right-color: var(--line-2); }
+.el-popper[x-placement^="right"] .popper__arrow::after { border-right-color: var(--surface); }
+.el-popover { background-color: var(--surface); border-color: var(--line-2); color: var(--ink-2); box-shadow: var(--elev-2); }
+.el-popover__title { color: var(--ink); }
 
-/* ---------------- Breadcrumb / Card / Menu ---------------- */
+/* ---------------- Tooltip ---------------- */
+.el-tooltip__popper.is-dark { background-color: var(--ink); color: var(--surface); border-color: var(--ink); }
+/* 深色文字提示的箭头自带底色，须盖住上面通用的 .el-popper 箭头（选择器多一个类） */
+.el-tooltip__popper.is-dark[x-placement^='top'] .popper__arrow { border-top-color: var(--ink); }
+.el-tooltip__popper.is-dark[x-placement^='top'] .popper__arrow::after { border-top-color: var(--ink); }
+.el-tooltip__popper.is-dark[x-placement^='bottom'] .popper__arrow { border-bottom-color: var(--ink); }
+.el-tooltip__popper.is-dark[x-placement^='bottom'] .popper__arrow::after { border-bottom-color: var(--ink); }
+.el-tooltip__popper.is-dark[x-placement^='left'] .popper__arrow { border-left-color: var(--ink); }
+.el-tooltip__popper.is-dark[x-placement^='left'] .popper__arrow::after { border-left-color: var(--ink); }
+.el-tooltip__popper.is-dark[x-placement^='right'] .popper__arrow { border-right-color: var(--ink); }
+.el-tooltip__popper.is-dark[x-placement^='right'] .popper__arrow::after { border-right-color: var(--ink); }
+/* 浅色文字提示（effect="light"）：白底 + 深色描边 */
+.el-tooltip__popper.is-light { background-color: var(--surface); border-color: var(--ink-2); color: var(--ink-2); }
+.el-tooltip__popper.is-light[x-placement^='top'] .popper__arrow { border-top-color: var(--ink-2); }
+.el-tooltip__popper.is-light[x-placement^='top'] .popper__arrow::after { border-top-color: var(--surface); }
+.el-tooltip__popper.is-light[x-placement^='bottom'] .popper__arrow { border-bottom-color: var(--ink-2); }
+.el-tooltip__popper.is-light[x-placement^='bottom'] .popper__arrow::after { border-bottom-color: var(--surface); }
+.el-tooltip__popper.is-light[x-placement^='left'] .popper__arrow { border-left-color: var(--ink-2); }
+.el-tooltip__popper.is-light[x-placement^='left'] .popper__arrow::after { border-left-color: var(--surface); }
+.el-tooltip__popper.is-light[x-placement^='right'] .popper__arrow { border-right-color: var(--ink-2); }
+.el-tooltip__popper.is-light[x-placement^='right'] .popper__arrow::after { border-right-color: var(--surface); }
+
+/* ---------------- Breadcrumb / Badge / Divider / Link / Card / Menu ---------------- */
+/* R42：可点击的面包屑与末项（当前页），Element 的选择器带 .is-link / :last-child，比上面的通用规则高一档，
+   原映射一直没生效（暗态下链接是深灰字）。链接 = pri-text、当前页 = ink，与本层既有口径一致。 */
+.el-breadcrumb__inner.is-link, .el-breadcrumb__inner a { color: var(--pri-text); }
+.el-breadcrumb__inner.is-link:hover, .el-breadcrumb__inner a:hover { color: var(--pt-accent-graphic); }
+.el-breadcrumb__item:last-child .el-breadcrumb__inner,
+.el-breadcrumb__item:last-child .el-breadcrumb__inner:hover,
+.el-breadcrumb__item:last-child .el-breadcrumb__inner a,
+.el-breadcrumb__item:last-child .el-breadcrumb__inner a:hover { color: var(--ink); }
 .el-breadcrumb__inner { color: var(--ink-3); }
 .el-breadcrumb__inner a, .el-breadcrumb__inner a:hover { color: var(--pri-text); }
 .el-breadcrumb__item:last-child .el-breadcrumb__inner { color: var(--ink); }
 .el-breadcrumb__separator { color: var(--ink-4); }
+/* 徽标与外层之间的一圈描边：Element 写死白色，用来和承载面「咬合」 */
+.el-badge__content.is-fixed { border-color: var(--surface); }
+/* 分割线：线 = ink-4（Element 同为 input 边框色），文字衬底须与承载面同色（Element 写死白色） */
+.el-divider { background-color: var(--ink-4); }
+.el-divider__text { background-color: var(--surface); color: var(--ink); }
+.el-link.el-link--default { color: var(--ink-2); }
+.el-link.el-link--default:hover { color: var(--pri-text); }
+.el-link.el-link--default::after, .el-link.el-link--default.is-underline:hover::after { border-color: var(--pri-text); }
+.el-link.el-link--primary { color: var(--pri-text); }
+.el-link.el-link--primary:hover { color: var(--pt-accent-graphic); }
+.el-link.el-link--primary::after, .el-link.el-link--primary.is-underline:hover::after { border-color: var(--pri-text); }
+.el-link.el-link--info { color: var(--flat); }
+.el-link.el-link--info:hover { color: var(--ink); }
+.el-link.el-link--info::after, .el-link.el-link--info.is-underline:hover::after { border-color: var(--ink-2); }
+.el-link.el-link--success { color: var(--ok); }
+.el-link.el-link--success:hover { color: var(--ok-ink); }
+.el-link.el-link--warning { color: var(--warn); }
+.el-link.el-link--warning:hover { color: var(--warn-ink); }
+.el-link.el-link--danger { color: var(--danger); }
+.el-link.el-link--danger:hover { color: var(--danger-ink); }
+.el-link.is-disabled, .el-link.el-link--default.is-disabled, .el-link.el-link--primary.is-disabled,
+.el-link.el-link--success.is-disabled, .el-link.el-link--warning.is-disabled,
+.el-link.el-link--danger.is-disabled, .el-link.el-link--info.is-disabled { color: var(--ink-4); }
 .el-card { background-color: var(--surface); border-color: var(--line); box-shadow: var(--elev-1); color: var(--ink); }
 .el-card__header { border-bottom-color: var(--line); }
+.el-menu { border-right-color: var(--line); }
 .el-menu-item:hover, .el-submenu__title:hover { background-color: var(--row-hover); }
 
+/* ---------------- Descriptions / Alert / Empty / Loading（R42 补） ---------------- */
+/* 描述列表：Element 给整体写了白底（暗态下是一整块白面），带边框样式的格线也是写死的浅色 */
+.el-descriptions { color: var(--ink); }
+.el-descriptions__body { color: var(--ink-2); background-color: var(--surface); }
+.el-descriptions .is-bordered .el-descriptions-item__cell { border-color: var(--line); }
+.el-descriptions-item__label.is-bordered-label { background-color: var(--surface-2); }
+/* 提示条（默认 light 效果）：各类型的浅底 + 同色文字，接语义令牌（暗态自动取第 4 段校准值） */
+.el-alert--success.is-light { background-color: var(--ok-bg); color: var(--ok-ink); }
+.el-alert--success.is-light .el-alert__description { color: var(--ok-ink); }
+.el-alert--warning.is-light { background-color: var(--warn-bg); color: var(--warn-ink); }
+.el-alert--warning.is-light .el-alert__description { color: var(--warn-ink); }
+.el-alert--error.is-light { background-color: var(--danger-bg); color: var(--danger-ink); }
+.el-alert--error.is-light .el-alert__description { color: var(--danger-ink); }
+.el-alert--info.is-light { background-color: var(--surface-2); color: var(--flat); }
+.el-alert--info .el-alert__description { color: var(--flat); }
+.el-loading-spinner i, .el-loading-spinner .el-loading-text { color: var(--pt-accent-graphic); }
+
 /* ---------------- Radio / Checkbox / Switch ---------------- */
+/* 选中态 = 实心主按钮配色（原因同日期面板：--pt-accent-graphic 在暗态是提亮的 pri-300，压不住白色对勾） */
 .el-radio__input.is-checked .el-radio__inner,
 .el-checkbox__input.is-checked .el-checkbox__inner,
-.el-checkbox__input.is-indeterminate .el-checkbox__inner { background-color: var(--pt-accent-graphic); border-color: var(--pt-accent-graphic); }
+.el-checkbox__input.is-indeterminate .el-checkbox__inner { background-color: var(--btn-pri-bg); border-color: var(--btn-pri-bg); }
 .el-radio__inner, .el-checkbox__inner { background-color: var(--surface); border-color: var(--ink-4); }
+.el-checkbox__inner::after { border-color: var(--btn-pri-ink); }
+.el-checkbox__input.is-indeterminate .el-checkbox__inner::before { background-color: var(--btn-pri-ink); }
+.el-radio__inner::after { background-color: var(--btn-pri-ink); }
+.el-checkbox__input.is-checked + .el-checkbox__label, .el-radio__input.is-checked + .el-radio__label { color: var(--pri-text); }
 .el-checkbox__input.is-disabled .el-checkbox__inner,
 .el-radio__input.is-disabled .el-radio__inner { background-color: var(--surface-3); border-color: var(--line); }
+.el-checkbox__input.is-disabled + span.el-checkbox__label,
+.el-radio__input.is-disabled + span.el-radio__label { color: var(--ink-4); }
+/* 禁用且选中：Element 的选择器多一个 .is-checked、压过上面的禁用规则（原为写死的浅蓝底）；对勾改深色灰才看得见 */
+.el-checkbox__input.is-disabled.is-checked .el-checkbox__inner,
+.el-checkbox__input.is-disabled.is-indeterminate .el-checkbox__inner,
+.el-radio__input.is-disabled.is-checked .el-radio__inner { background-color: var(--surface-3); border-color: var(--ink-4); }
+.el-checkbox__input.is-disabled.is-checked .el-checkbox__inner::after { border-color: var(--ink-4); }
+.el-checkbox__input.is-disabled.is-indeterminate .el-checkbox__inner::before { background-color: var(--ink-4); }
+.el-radio__input.is-disabled.is-checked .el-radio__inner::after { background-color: var(--ink-4); }
 .el-switch__core { border-color: var(--ink-4); background-color: var(--surface-4); }
 .el-switch.is-checked .el-switch__core { background-color: var(--pri-500); border-color: var(--pri-500); }
+.el-switch__label { color: var(--ink); }
+.el-switch__label.is-active { color: var(--pri-text); }
+/* 单选按钮组（Button 风格）：未选 = surface 底 + ink-2 字，选中 = 主按钮配色（Element 原为主色，中性编译后成了灰） */
+.el-radio-button__inner { background-color: var(--surface); border-color: var(--ink-4); color: var(--ink-2); }
+.el-radio-button__inner:hover { color: var(--pri-text); }
+.el-radio-button__orig-radio:checked + .el-radio-button__inner { color: var(--btn-pri-ink); background-color: var(--btn-pri-bg); border-color: var(--btn-pri-bg); box-shadow: -1px 0 0 0 var(--btn-pri-bg); }
+.el-radio-button__orig-radio:disabled + .el-radio-button__inner { color: var(--ink-4); background-color: var(--surface-3); border-color: var(--line); }
+.el-radio-button__orig-radio:disabled:checked + .el-radio-button__inner { background-color: var(--pri-soft); color: var(--ink-4); border-color: var(--line-2); }
 
 /* ---------------- Loading / Skeleton ---------------- */
 .el-loading-mask { background-color: rgba(16, 20, 26, .42); }

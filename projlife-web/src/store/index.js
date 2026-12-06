@@ -62,7 +62,8 @@ export default new Vuex.Store({
         try {
           const pref = JSON.parse(raw)
           applyTheme(pref.theme, false)
-          if (pref.mode) applyMode(pref.mode)
+          // 回放已保存的偏好不算用户显式设置明暗：不清"进入暗色随动主题前的原 mode"记忆（theme.js applyMode）
+          if (pref.mode) applyMode(pref.mode, false)
           if (pref.density) applyDensity(pref.density)
         } catch (e) { /* 损坏偏好回落默认 */ }
       } else {

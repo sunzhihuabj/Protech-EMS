@@ -1,6 +1,7 @@
 package com.projlife.org.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.projlife.common.context.LoginUser;
 import com.projlife.common.exception.BizException;
 import com.projlife.common.exception.ErrorCode;
@@ -221,12 +222,17 @@ public class AuthService {
     }
 
     /** 个人主题持久化（03 册 §6A.1：覆盖系统默认；空=清除个人偏好跟随系统默认）。
-     *  R21 P0-2.3：偏好白名单校验——纯键 t1-t14 或 JSON 三元 {"theme","mode","density"}（防任意串入库）。 */
+     *  R21 P0-2.3：偏好白名单校验——纯键或 JSON 三元 {"theme","mode","density"}（防任意串入库）。
+     *  R42：键范围 t1-t20（t15-t20 为品牌主题）；密度补 standard——它是前端 canonical 值
+     *  （theme.js DENSITIES / 引擎 DENSITIES），原正则只认旧写法 default，默认密度下切换主题
+     *  持久化被 400 拒（S42-①）。default 保留以兼容 phase2 §5.1 旧偏好串。
+     *  主题键白名单共三处，必须同步：本处 / index.html 防闪脚本 / protech-theme-init.js
+     *  （uid-acceptance 验收 21 逐键机器校验）；增减主题时三处一并改。 */
     private static final java.util.regex.Pattern PLAIN_THEME =
-            java.util.regex.Pattern.compile("^$|^t(1[0-4]|[1-9])$");
+            java.util.regex.Pattern.compile("^$|^t(1[0-9]|20|[1-9])$");
     private static final java.util.regex.Pattern PREF_JSON = java.util.regex.Pattern.compile(
-            "^\\{\"theme\":\"t(1[0-4]|[1-9])\"(,\"mode\":\"(light|dark|system)\")?"
-                    + "(,\"density\":\"(default|comfortable|compact)\")?\\}$");
+            "^\\{\"theme\":\"t(1[0-9]|20|[1-9])\"(,\"mode\":\"(light|dark|system)\")?"
+                    + "(,\"density\":\"(standard|default|comfortable|compact)\")?\\}$");
 
     @Transactional
     public void saveTheme(Long userId, ThemeReq req) {
@@ -238,8 +244,17 @@ public class AuthService {
         if (!pref.isEmpty() && !PLAIN_THEME.matcher(pref).matches() && !PREF_JSON.matcher(pref).matches()) {
             throw com.projlife.common.exception.BizException.badRequest("偏好格式非法（纯主题键或偏好 JSON）");
         }
-        user.setThemeCode(pref.isEmpty() ? null : pref);
-        userMapper.updateById(user);
+        if (pref.isEmpty()) {
+            // 清除偏好必须显式置 NULL：updateById 默认跳过 null 字段（FieldStrategy.NOT_NULL），
+            // 原 user.setThemeCode(null) + updateById(user) 是空操作——接口返回成功、库中旧偏好仍在，
+            // 「清除个人偏好」只在本机生效，下次登录主题"复活"（S42-⑤）。
+            userMapper.update(null, new LambdaUpdateWrapper<SysUser>()
+                    .eq(SysUser::getId, userId)
+                    .set(SysUser::getThemeCode, null));
+        } else {
+            user.setThemeCode(pref);
+            userMapper.updateById(user);
+        }
         orgUserDetailsService.evict(userId);
     }
 

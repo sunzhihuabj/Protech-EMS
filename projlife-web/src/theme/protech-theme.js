@@ -6,9 +6,11 @@
      2) const PL = require('./protech-theme.js')         → CJS
      3) 打包器里 `import PL from './protech-theme.js'`   → 走 CJS 互操作（同 2）
 
-   色值唯一来源：visual/spec/tokens.json（由 visual/_tokens.py 与
-   protech-theme.css 同源）。本文件里【没有】手填的对比度数字：
+   色值唯一来源：src/theme/tokens.json（scripts/theme_css_sync.py 据此生成
+   protech-theme.css 的令牌段）。本文件里【没有】手填的对比度数字：
    c500 / c800 在初始化时用 WCAG 相对亮度公式实算一次。
+   ⚠ TABLE 的主题键集合必须与 tokens.json 的 themes[].key 一致（uid-acceptance 验收 21 逐键校验）：
+     hasTheme 以 TABLE 为准，少一行 = 该主题被引擎静默拒绝（setTheme 空操作）。
 
    存储：key = "protech:ui:pref:v1"
      { v:1, theme:"t1", mode:"light|dark|system", density:"standard|compact",
@@ -48,7 +50,7 @@
      面板拿它拼 class / data-grade，不要拿中文串做 switch。 */
   var GRADE_KEYS = { '推荐': 'recommended', '可用': 'usable', '实验': 'experimental', '反例': 'counter' };
 
-  /* -------------------------------------------------- 主题元数据（12 套）
+  /* -------------------------------------------------- 主题元数据（t1~t14 基础 + t15~t20 品牌）
      数据来源与权威性（改档位/色值前先读这段）：
      · 色值 p200/p300/p500/p600/p800 + darkSurface：取自 spec/tokens.json 与
        protech-theme.css（运行时真正渲染的那份）。**12 套 = 全量，无 disabled，无隐藏。**
@@ -95,7 +97,19 @@
     { key: 't12', name: '铁锈红', grade: '实验', order: 8,  hue: 20,  hueActual: 19.8,  hueUsable: true,  chroma: 42.2, accent: null,      p200: '#D9BEB1', p300: '#C79F8C', p500: '#9B5431', p600: '#85482A', p800: '#572F1B', ds: '#201E1D' },
    /* UI 重设计三方向落地（2026-11-21）：小样A=既有 t1 深岩青；以下两套为小样 B/C 的正式令牌 */
    { key: 't13', name: '云白卡片',   grade: '推荐', order: 12, hue: 231, hueActual: 231,   hueUsable: true,  chroma: 34.0, accent: null,      p200: '#BEC9F8', p300: '#9AA8F5', p500: '#5468E7', p600: '#4453C9', p800: '#26308A', ds: '#1D1E21' },
-   { key: 't14', name: '玄青驾驶舱', grade: '推荐', order: 13, hue: 168, hueActual: 168,   hueUsable: true,  chroma: 38.0, accent: null,      p200: '#93DFD0', p300: '#5AD2BF', p500: '#22B8A2', p600: '#1B9C88', p800: '#072F33', ds: '#151A21' }
+   { key: 't14', name: '玄青驾驶舱', grade: '推荐', order: 13, hue: 168, hueActual: 168,   hueUsable: true,  chroma: 38.0, accent: null,      p200: '#93DFD0', p300: '#5AD2BF', p500: '#22B8A2', p600: '#1B9C88', p800: '#072F33', ds: '#151A21' },
+   /* 大厂品牌风格（R42，2026-12-06）：t15-t20，色值镜像自 src/theme/tokens.json 的同名主题
+      （awesome-design-md 收录的公开品牌设计语言，借鉴式解读、非官方规范）。
+      这 6 套的暗态主色文本 / 主色阶可能与亮态不同或不符合 t1-t14 的推断（tokens.json 的 dark-pri 字段），
+      所以行里直接给出可选字段：
+        dp3 = 暗态实际 --pri-300（算 cDark 用）   dpt = 暗态实际 --pri-text（算 darkPriTextContrast 用）
+      t1-t14 没有这两个字段，走下面的旧推断（输出与此前逐字段一致）。 */
+   { key: 't15', name: 'Linear 靛紫', grade: '推荐', order: 14, hue: 234, hueActual: 233.8, hueUsable: true,  chroma: 60.8, accent: '#5E6AD2', p200: '#C7CDFF', p300: '#A8B1FF', p500: '#5E6AD2', p600: '#535DB9', p800: '#39407F', ds: '#0F1011', dpt: '#828FFF' },
+   { key: 't16', name: 'Vercel 玄墨', grade: '可用', order: 15, hue: 0,   hueActual: 0,     hueUsable: false, chroma: 0,    accent: '#0070F3', p200: '#EBEBEB', p300: '#A1A1A1', p500: '#171717', p600: '#0C0C0C', p800: '#000000', ds: '#252525', dp3: '#0070F3', dpt: '#4094F6', hueLabel: '无彩色 + 链接蓝 H212' },
+   { key: 't17', name: 'Stripe 柔紫', grade: '推荐', order: 16, hue: 248, hueActual: 247.7, hueUsable: true,  chroma: 112.2, accent: '#533AFD', p200: '#B9B9F9', p300: '#908CFB', p500: '#533AFD', p600: '#4434D4', p800: '#252470', ds: '#193047', dp3: '#908CFB', dpt: '#9C96FE' },
+   { key: 't18', name: 'IBM 碳蓝', grade: '推荐', order: 17, hue: 219, hueActual: 219.2, hueUsable: true,  chroma: 91.2, accent: '#0F62FE', p200: '#BCD3FF', p300: '#87B0FE', p500: '#0F62FE', p600: '#0050E6', p800: '#072674', ds: '#262626', dp3: '#2C75FE', dpt: '#6FA1FE' },
+   { key: 't19', name: 'SAP 应用蓝', grade: '推荐', order: 18, hue: 215, hueActual: 215.1, hueUsable: true,  chroma: 74.2, accent: '#6BC0FF', p200: '#C2D7F4', p300: '#8CB3EB', p500: '#0057D2', p600: '#0040B0', p800: '#022879', ds: '#13203D', dp3: '#4378A8', dpt: '#6BC0FF' },
+   { key: 't20', name: 'Retool 骨炭', grade: '实验', order: 19, hue: 0,   hueActual: 0,     hueUsable: false, chroma: 0,    accent: '#518DD2', p200: '#B8B8B6', p300: '#949492', p500: '#151515', p600: '#0E0E0E', p800: '#000000', ds: '#242424', dp3: '#989991', dpt: '#E9EBDF', hueLabel: '无彩色 + 发送蓝 H212' }
   ];
 
   /* ------------------------------------------------ WCAG 相对亮度 / 对比度 */
@@ -144,13 +158,15 @@
      c800 = pri-800 对白字的对比度              → 侧栏白字可读性
      darkPriText = 暗态 --pri-text 的实际取值：
        有彩主题取 pri-300；无彩主题 t7/t11 取 pri-200
-       （phase1 二·8-3：t11 的 pri-300=4.68 只超门槛 0.18，无余量，故升一档到 pri-200）
+       （phase1 二·8-3：t11 的 pri-300=4.68 只超门槛 0.18，无余量，故升一档到 pri-200）。
+       ⚠ 这是给 t1-t14（暗亮两态共用一条主色阶）用的推断。品牌主题 t15-t20 的暗态主色阶
+         可能与亮态不同，TABLE 行里直接给出 dpt（暗态 --pri-text）/ dp3（暗态 --pri-300）。
      order = 网格行序（0 起），grade 只驱动标注、不驱动 disabled。 */
 
   var THEMES = TABLE.map(function (t) {
     var isNeutral = t.chroma < 6;                 // C* < 6 → 中性（无彩门）
-    var darkPri = isNeutral ? t.p200 : t.p300;    // 暗态 --pri-text 的实际取值
-    var cDark = round2(contrastRatio(t.p300, t.ds));
+    var darkPri = t.dpt || (isNeutral ? t.p200 : t.p300);    // 暗态 --pri-text 的实际取值
+    var cDark = round2(contrastRatio(t.dp3 || t.p300, t.ds));
     return {
       key: t.key,
       name: t.name,
@@ -167,7 +183,8 @@
       hueUsable: t.hueUsable,
       // hueLabel 取整到整度给卡片显示（H189），但 hueActual 保留 1 位小数 ——
       // 角差复算必须用精确值，否则 30.5° 会被算成 30.0°、与生成器的 orderCheck 对不上。
-      hueLabel: isNeutral ? (t.accent ? '无彩色 + 金 H40' : '无彩色 H0') : 'H' + Math.round(t.hueActual),
+      // 无彩 + 强调色的标注：t7 的"金 H40"是写死的；品牌主题的强调色不是金，由 TABLE 行的 hueLabel 给出。
+      hueLabel: t.hueLabel || (isNeutral ? (t.accent ? '无彩色 + 金 H40' : '无彩色 H0') : 'H' + Math.round(t.hueActual)),
       chroma: t.chroma,
       satBand: isNeutral ? 'neutral' : (t.chroma < 14 ? 'lowSat' : 'colored'),
       p500: t.p500,
@@ -432,7 +449,7 @@
 
   /**
    * 切换主题。
-   * @param {string} key 14 个合法 key 之一（t1~t12 基础 + t13 云白/t14 玄青）；非法 key = 空操作（不改状态、不写存储）
+   * @param {string} key TABLE 里的合法 key 之一（t1~t14 基础 + t15~t20 品牌，共 20 个）；非法 key = 空操作（不改状态、不写存储）
    * @param {{defer?: number}} [opts] defer 毫秒；键盘方向键连扫请传 250
    */
   function setTheme(key, opts) {

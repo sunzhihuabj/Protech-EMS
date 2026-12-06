@@ -8,13 +8,27 @@
 import tokens from './tokens.json'
 import ProtechTheme from './index'
 
-/** 14 套主题元数据（t1~t12 基础 12 套 + t13 云白卡片/t14 玄青驾驶舱两套重设计方向；小样A「深岩」即 t1）。名称/档位/主色梯度，供外观面板渲染；色值唯一来源 tokens.json */
+/** 预览用角色色（亮/暗各取一份）：外观面板的品牌卡片按模式各画一张缩略图，色值直接来自 tokens.json */
+function preview(m) {
+  return { bg: m['bg'], ink: m['ink'], ink3: m['ink-3'], line: m['line'], btn: m['btn-pri-bg'], btnInk: m['btn-pri-ink'] }
+}
+
+/** 20 套主题元数据（t1~t14 基础 14 套 + t15~t20 大厂品牌风格 6 套；小样A「深岩」即 t1）。
+ *  名称/档位/主色梯度/分组，供外观面板渲染；色值唯一来源 tokens.json。
+ *  group：base=基础主题（渐变色块卡片）；brand=品牌风格（亮暗双面缩略图卡片 + 取值说明 note）。
+ *  品牌主题暗态的主色可能与亮态不同（tokens.json 的 dark-pri），darkPri 取暗态实际那一档。 */
 export const THEMES = tokens.themes.map(t => ({
   key: t.key,
   name: t.name,
   grade: t.grade,
   p500: t.pri['500'],
-  p800: t.pri['800']
+  p800: t.pri['800'],
+  group: t.group === 'brand' ? 'brand' : 'base',
+  note: t.note || '',
+  light: preview(t.light),
+  dark: preview(t.dark),
+  darkPri: (t['dark-pri'] || t.pri)['500'],
+  shape: t.shape || {}
 }))
 
 export const MODES = [
@@ -30,10 +44,12 @@ export const DENSITIES = [
 ]
 
 /** 主题建议密度（重设计 2026-11-21）：B 云白=舒适(44)、C 玄青=紧凑(32)，其余=标准(36)。
+ *  R42 品牌风格：IBM 碳蓝=紧凑（Carbon 规范原话 "Content is dense by design"），其余不动。
  *  切换主题时随动到建议密度，用户可在外观页再手调；手调结果仍按引擎偏好持久化。 */
-const THEME_DENSITY = { t13: 'comfortable', t14: 'compact' }
-/** 主题建议明暗（重设计 2026-11-21）：C 玄青=暗色优先（小样 C 核心语言），其余不动。 */
-const THEME_MODE = { t14: 'dark' }
+const THEME_DENSITY = { t13: 'comfortable', t14: 'compact', t18: 'compact' }
+/** 主题建议明暗（重设计 2026-11-21）：C 玄青=暗色优先（小样 C 核心语言）。
+ *  R42 品牌风格：Linear 靛紫=暗色优先（Linear 规范只记录了暗色面，亮面是派生的），其余不动。 */
+const THEME_MODE = { t14: 'dark', t15: 'dark' }
 /** R29-UI 随动回退侧门键：进入暗色随动主题前记住用户原 mode，离开时恢复。
  *  不入偏好三元 JSON（{theme,mode,density} 漫游契约不变），仅本机辅助记忆；
  *  用户手动设置明暗（applyMode）即清——显式设置永远优先于随动记忆。 */
@@ -77,11 +93,14 @@ export function applyTheme(themeKey, persist = true) {
 }
 
 /** 明暗模式：light / dark / system（UID-04 §三，禁止业务层直写 dataset）。
- *  用户显式设置即清随动回退记忆（显式设置优先）。 */
-export function applyMode(mode) {
+ *  用户显式设置即清随动回退记忆（显式设置优先）。
+ *  explicit=false 表示"原样回放已保存的偏好"（store.fetchMe 恢复服务端偏好时用），不算用户显式设置——
+ *  R42 修复：此前保存偏好 → fetchMe 回放 applyMode(pref.mode) 会把刚记下的 prevMode 立刻清掉，
+ *  进暗色随动主题再离开时用户的原明暗恢复不回来。 */
+export function applyMode(mode, explicit = true) {
   if (ProtechTheme && ProtechTheme.setMode) {
     ProtechTheme.setMode(mode)
-    prevModeStore('clear')
+    if (explicit) prevModeStore('clear')
   }
 }
 

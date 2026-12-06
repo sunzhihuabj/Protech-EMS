@@ -5,7 +5,7 @@
   <title>Protech 企业综合业务管理系统</title>
   <!-- 首屏防闪烁（UID-04 §三）：protech-theme-init 压缩版内联，必须位于一切 stylesheet 之前；
        写 data-theme/data-mode/data-density/data-contrast + style.colorScheme（缺 colorScheme 即第二处白闪）。 -->
-  <script>try{var s=localStorage.getItem("protech:ui:pref:v1"),p=s?JSON.parse(s):{},h=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light",m=p.v>1?"system":(p.mode=="light"||p.mode=="dark"||p.mode=="system"?p.mode:"system"),t=/^t(1[0-2]|[1-9])$/.test(p.theme)?p.theme:"t1",d=/^(compact|comfortable|standard|default)$/.test(p.density)?(p.density=="default"?"standard":p.density):"standard",c=p.contrast=="high"?"high":"normal",r=m=="system"?q:m;h.dataset.theme=t;h.dataset.mode=r;h.dataset.density=d;h.dataset.contrast=c;h.style.colorScheme=r}catch(e){}</script>
+  <script>try{var s=localStorage.getItem("protech:ui:pref:v1"),p=s?JSON.parse(s):{},h=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light",m=p.v>1?"system":(p.mode=="light"||p.mode=="dark"||p.mode=="system"?p.mode:"system"),t=/^t(1[0-9]|20|[1-9])$/.test(p.theme)?p.theme:"t1",d=/^(compact|comfortable|standard|default)$/.test(p.density)?(p.density=="default"?"standard":p.density):"standard",c=p.contrast=="high"?"high":"normal",r=m=="system"?q:m;h.dataset.theme=t;h.dataset.mode=r;h.dataset.density=d;h.dataset.contrast=c;h.style.colorScheme=r}catch(e){}</script>
 </head>
 <body>
   <div id="app"></div>
