@@ -9,11 +9,15 @@ import '@/styles/base.css'
 import '@/theme/protech-theme.css'
 import '@/theme/protech-components.css'
 import '@/styles/protech-element-bridge.css'
+// R43 控制台重设计：几何/层级/页面模板层，必须排在桥接层（颜色映射）之后
+import '@/styles/protech-console.css'
 import '@/styles/print.css'
 import App from '@/App.vue'
 import router from '@/router'
 import store from '@/store'
 import permission from '@/directive/permission'
+// 线框图标全局注册（<pt-icon name="search" />）：应用框架与各页模板通用，不走逐页局部注册
+import PtIcon from '@/components/pt/PtIcon.vue'
 import ProtechTheme from '@/theme'
 import { showError } from '@/api/request'
 
@@ -21,6 +25,7 @@ Vue.use(ElementUI, { size: 'small' })
 // 全局挂载：组件内 this.$showError（http 统一显式 import @/api/request，不再挂 $http）
 Vue.prototype.$showError = showError
 Vue.directive('permission', permission)
+Vue.component('PtIcon', PtIcon)
 Vue.config.productionTip = false
 
 // 首帧主题：本地缓存先行（index.html 已防闪烁，此处对齐运行时状态）

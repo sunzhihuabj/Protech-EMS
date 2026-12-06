@@ -1,6 +1,8 @@
 <template>
-  <!-- 指标卡（UID-01 §七.3）：高 96、三行固定布局；分母 0 显示"—"禁 0%；整卡可点下钻 -->
-  <div class="pt-metric" :class="{ 'is-clickable': !!$listeners.click }" @click="$emit('click', { label, actual })">
+  <!-- 指标卡（UID-01 §七.3）：高 104、三行固定布局；分母 0 显示"—"禁 0%；整卡可点下钻（键盘 Enter 同效） -->
+  <div class="pt-metric" :class="{ 'is-clickable': !!$listeners.click }"
+       :tabindex="$listeners.click ? 0 : null" :role="$listeners.click ? 'button' : null"
+       @click="$emit('click', { label, actual })" @keydown.enter.prevent="onKey">
     <div class="pt-metric-name">
       {{ label }}
       <span v-if="manual" class="pt-metric-badge">手工</span>
@@ -12,8 +14,8 @@
     </div>
     <div class="pt-metric-target-row">
       <span class="pt-metric-target">目标 {{ target === null ? '—' : displayTarget }}{{ unit }}</span>
-      <span v-if="trend === 1" class="pt-metric-trend is-up">▲</span>
-      <span v-else-if="trend === -1" class="pt-metric-trend is-down">▼</span>
+      <span v-if="trend === 1" class="pt-metric-trend is-up" role="img" aria-label="环比上升"><pt-icon name="trending-up" :size="14" /></span>
+      <span v-else-if="trend === -1" class="pt-metric-trend is-down" role="img" aria-label="环比下降"><pt-icon name="trending-down" :size="14" /></span>
       <!-- SPRINT-UI-2：可选 sparkline（>1 点才画，归一化 3-17 高度带） -->
       <svg v-if="spark && spark.length > 1" class="pt-metric-spark" viewBox="0 0 100 20"
            preserveAspectRatio="none" aria-hidden="true">
@@ -21,7 +23,7 @@
         <circle :cx="100" :cy="sparkLastY" r="2" class="pt-metric-spark-dot" />
       </svg>
     </div>
-    <i v-if="$listeners.click" class="el-icon-arrow-right pt-metric-arrow" aria-hidden="true"></i>
+    <pt-icon v-if="$listeners.click" name="arrow-right" :size="14" class="pt-metric-arrow" />
   </div>
 </template>
 
@@ -41,6 +43,12 @@ export default {
     trend: { type: Number, default: 0 },
     manual: { type: Boolean, default: false },
     spark: { type: Array, default: null }
+  },
+  methods: {
+    /** 键盘触发（Enter）：与点击同一事件名，调用方 @click.native 照常收到 */
+    onKey() {
+      if (this.$listeners.click) this.$emit('click', { label: this.label, actual: this.actual })
+    }
   },
   computed: {
     displayActual() {
@@ -76,21 +84,27 @@ export default {
 
 <style scoped>
 .pt-metric {
-  position: relative; height: 96px; padding: 12px 16px; border-radius: var(--r-3, 6px);
-  background: var(--surface); border: 1px solid var(--line-2); box-shadow: var(--elev-1);
+  position: relative; height: 104px; padding: 14px 16px 12px; border-radius: var(--r-3, 10px);
+  background: var(--surface); border: 1px solid var(--line);
   min-width: 0;
+  transition: background-color var(--dur-fast, 100ms) var(--ease-out, ease), border-color var(--dur-fast, 100ms) var(--ease-out, ease);
 }
 .pt-metric.is-clickable { cursor: pointer; }
-.pt-metric.is-clickable:hover { background: var(--row-hover); }
-.pt-metric-name { font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pt-metric.is-clickable:hover { background: var(--row-hover); border-color: var(--line-2); }
+.pt-metric.is-clickable:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.pt-metric-name { font-size: var(--text-xs, 12px); line-height: 18px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pt-metric-badge {
-  margin-left: 4px; padding: 0 4px; border: 1px solid var(--line-2); border-radius: var(--r-1, 2px);
+  margin-left: 4px; padding: 0 4px; border: 1px solid var(--line-2); border-radius: var(--r-1, 4px);
   font-size: 11px; color: var(--ink-2);
 }
-.pt-metric-value-row { display: flex; align-items: center; gap: 6px; margin: 4px 0 2px; }
-.pt-metric-value { font-size: 28px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.pt-metric-value-row { display: flex; align-items: center; gap: 6px; margin: 6px 0 4px; }
+.pt-metric-value {
+  font-size: var(--text-2xl, 24px); line-height: 28px; font-weight: var(--fw-semibold, 600);
+  letter-spacing: -.01em; color: var(--ink); font-variant-numeric: tabular-nums;
+}
 .pt-metric-nodata { font-size: 20px; color: var(--ink-3); }
-.pt-metric-target-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.pt-metric-target-row { display: flex; align-items: center; gap: 8px; font-size: var(--text-xs, 12px); line-height: 18px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.pt-metric-trend { display: inline-flex; }
 .pt-metric-trend.is-up { color: var(--up); }
 .pt-metric-trend.is-down { color: var(--down); }
 .pt-metric-spark { width: 72px; height: 18px; margin-left: auto; opacity: .8; }
@@ -99,5 +113,5 @@ export default {
   stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke;
 }
 .pt-metric-spark-dot { fill: var(--pri-500, var(--ink-2)); }
-.pt-metric-arrow { position: absolute; right: 10px; bottom: 8px; font-size: 16px; color: var(--ink-4); }
+.pt-metric-arrow { position: absolute; right: 12px; bottom: 12px; color: var(--ink-4); }
 </style>

@@ -1,69 +1,81 @@
 <template>
   <!-- P5 单据详情七区（UID-03 §2.3，顺序固定禁止调换）：
-       1 头部状态条 56 → 2 操作区 48 → 3 主体信息（左 16 列）→ 4 关联单据（右 8 列）
-       → 5 附件（BR-07 只读水印件）→ 6 流转时间轴 → 7 审批记录（暂以操作留痕承载） -->
-  <div class="pl-page">
-    <!-- 1 头部状态条 -->
-    <div class="pl-doc-head">
-      <span class="pl-doc-no" aria-label="合同编号">{{ c.contractNo || '（未用印）' }}</span>
-      <span class="pl-doc-name">{{ c.contractName }}</span>
-      <pt-status-tag :value="c.status || 'DRAFT'" :dict="statusDict" />
-      <span class="pl-doc-meta">版本 V1.0</span>
-      <span class="spacer"></span>
-      <span class="pl-doc-meta">更新 {{ c.updatedAt || '—' }}</span>
-    </div>
+       1 头部状态条 → 2 操作区 → 3 主体信息（左）→ 4 关联单据（右）→ 5 附件 → 6 流转时间轴 → 7 审批记录（暂以操作留痕承载）
+       R43 控制台重设计：1、2 合并为页面头（标题行 + 操作行；页面自带页头 meta.headless）；3/4/5 两栏；6/7 并排。
+       区域顺序、字段、按钮、权限点、禁用条件均不变。 -->
+  <div class="pl-page cd">
+    <div class="pl-page-head cd-head">
+      <div class="pl-page-head-main">
+        <nav class="pl-crumbs" aria-label="面包屑">
+          <button class="cd-back" @click="$router.push('/ct/contract')">
+            <pt-icon name="arrow-left" :size="14" />返回台账
+          </button>
+          <pt-icon name="chevron-right" :size="12" />
+          <span aria-current="page">合同详情</span>
+        </nav>
+        <div class="cd-titleline">
+          <h1 class="pl-page-title">{{ c.contractName || '合同详情' }}</h1>
+          <pt-status-tag :value="c.status || 'DRAFT'" :dict="statusDict" />
+        </div>
+        <p class="pl-page-desc cd-meta">
+          <span class="cd-no" aria-label="合同编号">{{ c.contractNo || '（未用印）' }}</span>
+          <span>版本 V1.0</span>
+          <span>更新 {{ fmtDateTime(c.updatedAt) }}</span>
+        </p>
+      </div>
 
-    <!-- 2 操作区（主操作 1 + 次级 ≤4；状态导致只读按 §2.3(b)） -->
-    <div class="pl-doc-actions">
-      <template v-if="editable">
-        <el-button v-permission="'contract:review:submit'" size="small" type="primary" @click="submitReview">提交评审</el-button>
-      </template>
-      <template v-else>
-        <span class="pl-readonly-tip">{{ readonlyTip }}</span>
-      </template>
-      <el-button v-permission="'contract:seal'" size="small" :disabled="c.status !== 'REVIEWED'" @click="seal">用印登记</el-button>
-      <el-button v-permission="'contract:confirm'" size="small" :disabled="c.status !== 'SIGNED'" @click="goFiling">建档备案</el-button>
-      <el-button size="small" icon="el-icon-magic-stick" class="pt-ai-btn" @click="aiRisk">AI 风险</el-button>
-      <el-button size="small" icon="el-icon-magic-stick" class="pt-ai-btn" :loading="aiSumLoading" @click="genAiSummary">AI 摘要</el-button>
-      <div class="spacer"></div>
-      <el-button size="small" icon="el-icon-back" @click="$router.push('/ct/contract')">返回台账</el-button>
+      <!-- 2 操作区（主操作 1 + 次级 ≤4；状态导致只读按 §2.3(b)：主操作位换成只读原因） -->
+      <div class="pl-page-head-actions cd-actions">
+        <el-button v-if="editable" v-permission="'contract:review:submit'" type="primary" @click="submitReview">提交评审</el-button>
+        <span v-else-if="readonlyTip" class="cd-readonly-tip"><pt-icon name="lock" :size="14" />{{ readonlyTip }}</span>
+        <el-button v-permission="'contract:seal'" :disabled="c.status !== 'REVIEWED'" @click="seal">用印登记</el-button>
+        <el-button v-permission="'contract:confirm'" :disabled="c.status !== 'SIGNED'" @click="goFiling">建档备案</el-button>
+        <el-button class="pt-ai-btn" @click="aiRisk"><pt-icon name="wand-sparkles" :size="14" />AI 风险</el-button>
+        <el-button class="pt-ai-btn" :loading="aiSumLoading" @click="genAiSummary"><pt-icon v-if="!aiSumLoading" name="wand-sparkles" :size="14" />AI 摘要</el-button>
+      </div>
     </div>
     <!-- BR-02 冻结整页态（§2.3(b)：顶部条 + 去补建档） -->
     <pt-block-alert v-if="c.invoiceFrozen" block-code="BR-02"
                     reason="开票已冻结：第 4 个工作日未完成建档" link="/ct/contract" link-text="查看冻结清单" />
 
-    <el-row :gutter="16">
-      <!-- 3 主体信息（左 16 列，语义分组） -->
-      <el-col :span="16">
-        <el-card shadow="never">
-          <pt-form-section title="AI 要点摘要">
-            <div v-if="aiSummary">
-              <div style="font-size: 12px; color: var(--ink-2); margin-bottom: 6px">
-                {{ aiSummary.engine === 'hermes' ? 'Hermes 生成' : '规则摘要（AI 降级）' }}
-                <el-tag v-if="aiSummary.engine === 'hermes' && aiSummary.confidence !== null" size="mini" style="margin-left: 6px">conf {{ aiSummary.confidence }}</el-tag>
-                <el-tag v-if="aiSummary.masked" size="mini" type="info" style="margin-left: 6px">商务条款已脱敏</el-tag>
-              </div>
-              <p style="margin: 0 0 8px; line-height: 1.7">{{ aiSummary.summary }}</p>
-              <template v-if="aiSummary.highlights && aiSummary.highlights.length">
-                <div v-for="(h, i) in aiSummary.highlights" :key="'dh' + i" style="font-size: 13px">· {{ h }}</div>
-              </template>
+    <div class="cd-grid">
+      <!-- 3 主体信息（左，语义分组） -->
+      <div class="cd-main">
+      <el-card shadow="never">
+        <pt-form-section title="AI 要点摘要">
+          <div v-if="aiSummary" class="pt-ai-panel">
+            <div class="pt-ai-head">
+              <pt-status-tag :value="aiSummary.engine === 'hermes' ? 'GREEN' : 'YELLOW'"
+                             :dict="{ GREEN: 'Hermes 生成', YELLOW: '规则摘要（AI 降级）' }" />
+              <span v-if="aiSummary.engine === 'hermes' && aiSummary.confidence !== null" class="pt-ai-meta">置信度 {{ aiSummary.confidence }}</span>
+              <el-tag v-if="aiSummary.masked" size="mini" type="info">商务条款已脱敏</el-tag>
             </div>
-            <div v-else style="color: var(--ink-3); font-size: 13px">点击右上角「AI 摘要」生成要点概述（Hermes 生成；AI 不可用自动走规则摘要）</div>
-          </pt-form-section>
-          <pt-form-section title="基本信息">
-            <el-descriptions :column="2" size="small" border>
-              <el-descriptions-item label="合同性质">{{ dictLabel(natureDict, c.nature) || '—' }}</el-descriptions-item>
-              <el-descriptions-item label="业务类型">{{ dictLabel(bizDict, c.businessType) || '—' }}</el-descriptions-item>
-              <el-descriptions-item label="甲方">{{ c.partyA || '—' }}</el-descriptions-item>
-              <el-descriptions-item label="乙方">{{ c.partyB || '—' }}</el-descriptions-item>
-              <!-- B1：legalEntityId 后端暂无 /mdm/legal-entities 列表端点（MdmController 已核实），降级格式化 -->
-              <!-- TODO(mdm): 列表端点就绪后在此接入我方主体名称映射，替换 ID:{id} 兜底 -->
-              <el-descriptions-item label="法人主体">{{ legalEntityName(c.legalEntityId) }}</el-descriptions-item>
-              <el-descriptions-item label="相对方">{{ counterpartyName(c.counterpartyId) }}</el-descriptions-item>
-            </el-descriptions>
-          </pt-form-section>
+            <p class="pt-ai-summary">{{ aiSummary.summary }}</p>
+            <div v-if="aiSummary.highlights && aiSummary.highlights.length" class="pt-ai-group">
+              <div class="pt-ai-group-title">要点</div>
+              <ul><li v-for="(h, i) in aiSummary.highlights" :key="'dh' + i">{{ h }}</li></ul>
+            </div>
+          </div>
+          <div v-else class="cd-ai-hint">
+            <pt-icon name="sparkles" :size="16" />
+            <span>点击右上角「AI 摘要」生成要点概述（Hermes 生成；AI 不可用自动走规则摘要）</span>
+          </div>
+        </pt-form-section>
+        <pt-form-section title="基本信息">
+          <el-descriptions :column="2" size="small">
+            <el-descriptions-item label="合同性质">{{ dictLabel(natureDict, c.nature) || '—' }}</el-descriptions-item>
+            <el-descriptions-item label="业务类型">{{ dictLabel(bizDict, c.businessType) || '—' }}</el-descriptions-item>
+            <el-descriptions-item label="甲方">{{ c.partyA || '—' }}</el-descriptions-item>
+            <el-descriptions-item label="乙方">{{ c.partyB || '—' }}</el-descriptions-item>
+            <!-- B1：legalEntityId 后端暂无 /mdm/legal-entities 列表端点（MdmController 已核实），降级格式化 -->
+            <!-- TODO(mdm): 列表端点就绪后在此接入我方主体名称映射，替换 ID:{id} 兜底 -->
+            <el-descriptions-item label="法人主体">{{ legalEntityName(c.legalEntityId) }}</el-descriptions-item>
+            <el-descriptions-item label="相对方">{{ counterpartyName(c.counterpartyId) }}</el-descriptions-item>
+          </el-descriptions>
+        </pt-form-section>
+        <div class="cd-two">
           <pt-form-section title="金额与付款">
-            <el-descriptions :column="2" size="small" border>
+            <el-descriptions :column="1" size="small">
               <el-descriptions-item label="金额(元)">
                 <!-- BR-06/A-07：服务端 null → ***（--ink-2）；无值 → — -->
                 <span v-if="c.amount === null || c.amount === undefined" class="pl-empty-val" aria-label="无数据">{{ priceMasked ? '***' : '—' }}</span>
@@ -75,106 +87,198 @@
             </el-descriptions>
           </pt-form-section>
           <pt-form-section title="交期">
-            <el-descriptions :column="2" size="small" border>
+            <el-descriptions :column="1" size="small">
               <el-descriptions-item label="签订日">{{ c.signDate || '—' }}</el-descriptions-item>
               <el-descriptions-item label="生效日">{{ c.effectiveDate || '—' }}</el-descriptions-item>
               <el-descriptions-item label="交付地址">{{ c.deliveryAddr || '—' }}</el-descriptions-item>
               <el-descriptions-item label="建档截止">{{ c.filingDeadline || '—' }}</el-descriptions-item>
             </el-descriptions>
           </pt-form-section>
-        </el-card>
-      </el-col>
+        </div>
+      </el-card>
 
-      <!-- 4 关联单据 + 5 附件（右 8 列；1366 下移到主体下方全宽由栅格自动承载） -->
-      <el-col :span="8">
-        <el-card shadow="never" style="margin-bottom: 16px">
-          <div slot="header"><b>关联单据</b></div>
-          <div class="rel-group"><b class="rel-title">关联项目（{{ related.projects.length }}）</b>
-            <div v-if="!related.projects.length" class="muted">未创建</div>
-            <div v-for="p in related.projects" :key="'p'+p.id" class="rel-row">
-              <el-link type="primary" @click="$router.push({ name: 'prjProjectDetail', params: { id: String(p.id) } })">{{ p.projectNo }}</el-link>
-              <span>{{ p.projectName }}</span>
-              <span class="muted">{{ dictLabel(projectStatusDict, p.status) }} · {{ p.progressPct == null ? '—' : p.progressPct + '%' }}</span>
-            </div>
-          </div>
-          <div class="rel-group"><b class="rel-title">开票（{{ related.invoices.length }}）</b>
-            <div v-if="!related.invoices.length" class="muted">未创建</div>
-            <div v-for="i in related.invoices" :key="'i'+i.id" class="rel-row">
-              <span>{{ i.invoiceNo }}</span><span>{{ dictLabel(invoiceTypeDict, i.invoiceType) }}</span>
-              <span class="muted">{{ fmtMoney(i.amount) }} · {{ dictLabel(invoiceDict, i.status) }}</span>
-            </div>
-          </div>
-          <div class="rel-group"><b class="rel-title">收款计划（{{ related.paymentPlans.length }}）</b>
-            <div v-if="!related.paymentPlans.length" class="muted">未创建</div>
-            <div v-for="pl in related.paymentPlans" :key="'pl'+pl.id" class="rel-row">
-              <span>{{ pl.phaseName }}</span><span>{{ pl.percentage }}%</span>
-              <span class="muted">{{ fmtMoney(pl.amount) }} · 计划 {{ fmtDateTime(pl.planDate) }} · {{ dictLabel(planDict, pl.status) }}</span>
-            </div>
-          </div>
-        </el-card>
-        <!-- SPRINT-UID-R15：财务与交底动作（开票/回款/交底/解冻——修复合同财务闭环无入口断链） -->
-        <el-card shadow="never" style="margin-bottom: 16px">
-          <div slot="header"><b>财务与交底</b></div>
-          <div class="fin-actions">
-            <el-button v-permission="'contract:invoice:apply'" size="small" type="primary" plain @click="invDialog = true">登记开票</el-button>
-            <el-button v-permission="'contract:payment:create'" size="small" type="primary" plain @click="rcDialog = true">登记回款</el-button>
-            <el-button v-permission="'contract:dispatch'" size="small" type="warning" plain @click="dpDialog = true">发起交底</el-button>
-            <el-button v-if="c.invoiceFrozen" v-permission="'contract:unfreeze'" size="small" type="success" plain @click="unfreeze">解除冻结</el-button>
-          </div>
-          <div class="rel-group" style="margin-top:10px">
-            <b class="rel-title">开票确认</b>
+      <!-- SPRINT-UID-R15：财务与交底动作（开票/回款/交底/解冻——修复合同财务闭环无入口断链） -->
+      <el-card shadow="never">
+        <div slot="header">财务与交底</div>
+        <div class="cd-btns">
+          <el-button v-permission="'contract:invoice:apply'" @click="invDialog = true">登记开票</el-button>
+          <el-button v-permission="'contract:payment:create'" @click="rcDialog = true">登记回款</el-button>
+          <el-button v-permission="'contract:dispatch'" @click="dpDialog = true">发起交底</el-button>
+          <el-button v-if="c.invoiceFrozen" v-permission="'contract:unfreeze'" @click="unfreeze">解除冻结</el-button>
+        </div>
+        <div class="cd-fin-groups">
+          <div class="cd-group">
+            <div class="cd-group-title">开票确认</div>
             <!-- B1：开票状态权威值为 APPLIED/CONFIRMED/REJECTED（CtInvoice），原 PENDING 判断永不命中 -->
-            <div v-if="!related.invoices.some(i => i.status === 'APPLIED')" class="muted">无待确认开票</div>
-            <div v-for="i in related.invoices.filter(x => x.status === 'APPLIED')" :key="'cfm'+i.id" class="rel-row">
-              <span>{{ i.invoiceNo }}</span><span class="muted">{{ fmtMoney(i.amount) }}</span>
-              <el-button v-permission="'contract:invoice:confirm'" size="mini" type="text" class="fin-act" @click="confirmInvoice(i)">确认开票</el-button>
+            <div v-if="!related.invoices.some(i => i.status === 'APPLIED')" class="pt-empty-line">无待确认开票</div>
+            <div v-for="i in related.invoices.filter(x => x.status === 'APPLIED')" :key="'cfm'+i.id" class="cd-row">
+              <span class="cd-row-main">{{ i.invoiceNo }}<span class="cd-row-meta">{{ fmtMoney(i.amount) }}</span></span>
+              <el-button v-permission="'contract:invoice:confirm'" type="text" @click="confirmInvoice(i)">确认开票</el-button>
             </div>
           </div>
           <!-- SPRINT-UID-R18：交底台账 + 确认已读（此前发送后无回执闭环） -->
-          <div class="rel-group" style="margin-top:10px">
-            <b class="rel-title">交底台账（{{ dispatches.length }}）</b>
-            <div v-if="!dispatches.length" class="muted">未发起交底</div>
-            <div v-for="d in dispatches" :key="'dp'+d.id" class="rel-row">
-              <span>接收人 #{{ d.receiverId }}</span>
-              <span class="muted" :title="d.dispatchContent">{{ (d.dispatchContent || '').slice(0, 14) }}</span>
-              <span class="muted">{{ fmtDateTime(d.sentAt) }}</span>
+          <div class="cd-group">
+            <div class="cd-group-title">交底台账<span class="cd-count">{{ dispatches.length }}</span></div>
+            <div v-if="!dispatches.length" class="pt-empty-line">未发起交底</div>
+            <div v-for="d in dispatches" :key="'dp'+d.id" class="cd-row cd-row--wrap">
+              <span class="cd-row-main">接收人 #{{ d.receiverId }}<span class="cd-row-meta" :title="d.dispatchContent">{{ (d.dispatchContent || '').slice(0, 14) }}</span></span>
+              <span class="cd-row-meta">{{ fmtDateTime(d.sentAt) }}</span>
               <span v-if="d.readAt" class="read-ok">已读</span>
-              <el-button v-else size="mini" type="text" class="fin-act" @click="confirmRead(d)">确认已读</el-button>
+              <el-button v-else type="text" @click="confirmRead(d)">确认已读</el-button>
+            </div>
+          </div>
+        </div>
+      </el-card>
+      </div>
+
+      <div class="cd-side">
+        <!-- 4 关联单据 -->
+        <el-card shadow="never">
+          <div slot="header">关联单据</div>
+          <div class="cd-group">
+            <div class="cd-group-title">关联项目<span class="cd-count">{{ related.projects.length }}</span></div>
+            <div v-if="!related.projects.length" class="pt-empty-line">未创建</div>
+            <div v-for="p in related.projects" :key="'p'+p.id" class="cd-row">
+              <el-link type="primary" @click="$router.push({ name: 'prjProjectDetail', params: { id: String(p.id) } })">{{ p.projectNo }}</el-link>
+              <span class="cd-row-main" :title="p.projectName">{{ p.projectName }}</span>
+              <span class="cd-row-meta">{{ dictLabel(projectStatusDict, p.status) }} · {{ p.progressPct == null ? '—' : p.progressPct + '%' }}</span>
+            </div>
+          </div>
+          <div class="cd-group">
+            <div class="cd-group-title">开票<span class="cd-count">{{ related.invoices.length }}</span></div>
+            <div v-if="!related.invoices.length" class="pt-empty-line">未创建</div>
+            <div v-for="i in related.invoices" :key="'i'+i.id" class="cd-row">
+              <span class="cd-row-main">{{ i.invoiceNo }}</span>
+              <span class="cd-row-meta">{{ dictLabel(invoiceTypeDict, i.invoiceType) }} · {{ fmtMoney(i.amount) }} · {{ dictLabel(invoiceDict, i.status) }}</span>
+            </div>
+          </div>
+          <div class="cd-group">
+            <div class="cd-group-title">收款计划<span class="cd-count">{{ related.paymentPlans.length }}</span></div>
+            <div v-if="!related.paymentPlans.length" class="pt-empty-line">未创建</div>
+            <div v-for="pl in related.paymentPlans" :key="'pl'+pl.id" class="cd-row cd-row--wrap">
+              <span class="cd-row-main"><b>{{ pl.phaseName }}</b> · {{ pl.percentage }}%</span>
+              <span class="cd-row-meta">{{ fmtMoney(pl.amount) }} · 计划 {{ fmtDateTime(pl.planDate) }} · {{ dictLabel(planDict, pl.status) }}</span>
             </div>
           </div>
         </el-card>
-        <!-- SPRINT-UID-R16：接入 file-service 文件上传中心 -->
+
+        <!-- 5 附件（SPRINT-UID-R16：接入 file-service 文件上传中心；BR-07 只读水印件） -->
         <el-card shadow="never">
-          <!-- BR-07 只读水印件 -->
-          <div slot="header"><b>附件</b></div>
-          <div style="margin-bottom: 8px">
-            <el-upload
-              :action="'/api/v1/files/upload'"
-              name="file"
-              :headers="fileUploadHeaders"
-              :data="{ bizType: 'CONTRACT', bizId: String(id) }"
-              :show-file-list="false"
-              :on-success="onFileUpload"
-              :on-error="onFileError">
-              <el-button v-permission="'file:upload'" size="small" type="primary" plain icon="el-icon-upload2">上传附件</el-button>
+          <div slot="header" class="cd-card-head">
+            <span>附件<span class="cd-count">{{ attachments.length }}</span></span>
+            <el-upload :action="'/api/v1/files/upload'" name="file" :headers="fileUploadHeaders"
+                       :data="{ bizType: 'CONTRACT', bizId: String(id) }" :show-file-list="false"
+                       :on-success="onFileUpload" :on-error="onFileError">
+              <el-button v-permission="'file:upload'" class="cd-card-action"><pt-icon name="upload" :size="14" />上传附件</el-button>
             </el-upload>
           </div>
-          <el-table v-if="attachments.length" :data="attachments" size="mini" max-height="180">
-            <el-table-column prop="fileName" label="文件名" min-width="160">
+          <el-table v-if="attachments.length" :data="attachments" size="small" max-height="200">
+            <el-table-column prop="fileName" label="文件名" min-width="160" show-overflow-tooltip>
               <template slot-scope="{ row }">
                 <el-link type="primary" @click="downloadFile(row)">{{ row.fileName }}</el-link>
               </template>
             </el-table-column>
-            <el-table-column prop="fileSize" label="大小" width="80" align="right">
+            <el-table-column prop="fileSize" label="大小" width="76" align="right">
               <template slot-scope="{ row }">{{ formatSize(row.fileSize) }}</template>
             </el-table-column>
-            <el-table-column prop="uploaderId" label="上传者" width="80" />
-            <el-table-column prop="createdAt" label="上传时间" width="140" />
+            <el-table-column prop="uploaderId" label="上传者" width="84" />
+            <el-table-column prop="createdAt" label="上传时间" width="150" />
           </el-table>
-          <pt-empty v-else type="no-data" title="暂无附件" hint="上传后自动关联到本合同" />
+          <div v-else class="pt-empty-line">暂无附件 · 上传后自动关联到本合同</div>
         </el-card>
-      </el-col>
-    </el-row>
+      </div>
+    </div>
+
+    <!-- SPRINT-UID-R16：变更台账 + 审批按钮（行内化，不再去审批中心找） -->
+    <el-card shadow="never" class="cd-card">
+      <div slot="header" class="cd-card-head">
+        <span>变更台账<span class="cd-count">{{ changes.length }}</span></span>
+        <el-button v-permission="'contract:change'" class="cd-card-action" @click="$router.push({ name: 'ctContract' })">去台账发起变更</el-button>
+      </div>
+      <div v-if="!changes.length" class="pt-empty-line">本合同暂无变更单</div>
+      <el-table v-else :data="changes" size="small" class="pt-bleed">
+        <el-table-column prop="changeNo" label="变更单号" width="160" />
+        <el-table-column prop="changeType" label="类型" width="110">
+          <template slot-scope="{ row }">{{ dictLabel(changeTypeDict, row.changeType) }}</template>
+        </el-table-column>
+        <el-table-column prop="amountDelta" label="金额增减" width="120" align="right">
+          <template slot-scope="{ row }">
+            <span class="pl-num" :class="row.amountDelta > 0 ? 'is-up' : (row.amountDelta < 0 ? 'is-down' : '')">
+              {{ row.amountDelta == null ? '—' : (row.amountDelta > 0 ? '+' : '') + row.amountDelta }}
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="effectiveDate" label="生效日" width="120" />
+        <el-table-column prop="approvalStatus" label="状态" width="110">
+          <template slot-scope="{ row }">
+            <pt-status-tag :value="row.approvalStatus || 'PENDING'" :dict="approvalDict" />
+          </template>
+        </el-table-column>
+        <el-table-column label="审批" width="170">
+          <template slot-scope="{ row }">
+            <template v-if="row.approvalStatus === 'PENDING'">
+              <el-button v-permission="'contract:change:approve'" type="text" @click="approveChange(row, true)">通过</el-button>
+              <el-button v-permission="'contract:change:approve'" type="text" class="is-danger" @click="approveChange(row, false)">驳回</el-button>
+            </template>
+            <span v-else class="cd-row-meta">已{{ row.approvalStatus === 'APPROVED' ? '通过' : '处理' }}</span>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-card>
+
+    <div class="cd-grid-2">
+      <!-- 6 流转时间轴（操作留痕承载；逆序） -->
+      <el-card shadow="never">
+        <div slot="header">流转时间轴</div>
+        <div v-if="!logs.length" class="pt-empty-line">暂无流转记录</div>
+        <el-timeline v-else>
+          <el-timeline-item v-for="l in logs" :key="l.id" :timestamp="l.createdAt">
+            {{ l.action }} · {{ l.operateBy || '' }}
+          </el-timeline-item>
+        </el-timeline>
+      </el-card>
+
+      <!-- 7 审批记录（SPRINT-PRJ2：R8 审批流真实实例 + 节点时间线） -->
+      <el-card shadow="never">
+        <div slot="header" class="cd-card-head">
+          <span>审批记录</span>
+          <span v-if="approval.approvalNo" class="cd-card-meta">CONTRACT_REVIEW · {{ approval.approvalNo }}</span>
+        </div>
+        <div v-if="!approval.approvalNo" class="pt-empty-line">未走审批流（projlife.approval.enabled=false 直达，或未提交评审）</div>
+        <el-timeline v-else>
+          <el-timeline-item v-for="n in approvalNodes" :key="n.nodeSeq"
+                            :type="n.status === 'APPROVED' ? 'success' : (n.status === 'REJECTED' ? 'danger' : (n.status === 'PENDING' ? 'primary' : 'info'))"
+                            :timestamp="n.actedAt || ''">
+            <span class="cd-node">#{{ n.nodeSeq }} {{ n.nodeName }}</span>
+            <pt-status-tag :value="n.status" :dict="approvalDict" />
+            <span v-if="n.comment" class="cd-row-meta">意见：{{ n.comment }}</span>
+          </el-timeline-item>
+        </el-timeline>
+      </el-card>
+    </div>
+
+    <!-- 8 AI 风险（M7 四要素：等级 Tag/结论/依据/采纳忽略；生成入口在台账页） -->
+    <el-dialog :close-on-click-modal="false" title="AI 风险分析（AI-001，不阻塞归档）" :visible.sync="riskDialog" width="min(960px, 92vw)">
+      <pt-empty v-if="risks.length === 0 && !riskLoading" type="no-result" title="暂无 AI 风险记录" hint="在台账页对该合同执行 AI 风险分析后，这里显示结果" />
+      <el-table v-else v-loading="riskLoading" :data="risks" size="small">
+        <el-table-column prop="riskLevel" label="等级" width="70">
+          <template slot-scope="{ row }">
+            <el-tag size="mini" :type="row.riskLevel === 'H' ? 'danger' : row.riskLevel === 'M' ? 'warning' : 'success'">
+              {{ row.riskLevel === 'H' ? '红' : row.riskLevel === 'M' ? '黄' : '绿' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="riskType" label="条款" width="110" />
+        <el-table-column prop="riskDesc" label="风险描述" min-width="200" show-overflow-tooltip />
+        <el-table-column prop="suggestion" label="建议" min-width="160" />
+        <el-table-column label="操作" width="110">
+          <template slot-scope="{ row }">
+            <el-button type="text" @click="adoptRisk(row, true)">采纳</el-button>
+            <el-button type="text" @click="adoptRisk(row, false)">忽略</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-dialog>
 
     <!-- SPRINT-UID-R15：登记开票弹窗 -->
     <el-dialog :close-on-click-modal="false" title="登记开票（FR-CT-14）" :visible.sync="invDialog" width="460px">
@@ -189,8 +293,8 @@
         <el-form-item label="开票日期" required><el-date-picker v-model="invForm.invoiceDate" type="date" value-format="yyyy-MM-dd" style="width: 100%" /></el-form-item>
       </el-form>
       <div slot="footer">
-        <el-button size="small" @click="invDialog = false">取消</el-button>
-        <el-button size="small" type="primary" @click="createInvoice">提交</el-button>
+        <el-button @click="invDialog = false">取消</el-button>
+        <el-button type="primary" @click="createInvoice">提交</el-button>
       </div>
     </el-dialog>
 
@@ -207,9 +311,9 @@
         <el-form-item label="银行流水号"><el-input v-model.trim="rcForm.bankRef" /></el-form-item>
       </el-form>
       <div slot="footer">
-        <el-button size="small" @click="rcDialog = false">取消</el-button>
-        <el-button size="small" type="primary" @click="createReceipt(true)">登记并确认</el-button>
-        <el-button size="small" @click="createReceipt(false)">仅登记</el-button>
+        <el-button @click="rcDialog = false">取消</el-button>
+        <el-button @click="createReceipt(false)">仅登记</el-button>
+        <el-button type="primary" @click="createReceipt(true)">登记并确认</el-button>
       </div>
     </el-dialog>
 
@@ -221,96 +325,9 @@
         </el-form-item>
       </el-form>
       <div slot="footer">
-        <el-button size="small" @click="dpDialog = false">取消</el-button>
-        <el-button size="small" type="primary" @click="createDispatch">发送交底</el-button>
+        <el-button @click="dpDialog = false">取消</el-button>
+        <el-button type="primary" @click="createDispatch">发送交底</el-button>
       </div>
-    </el-dialog>
-
-    <!-- SPRINT-UID-R16：变更台账 + 审批按钮（行内化，不再去审批中心找） -->
-    <el-card shadow="never" style="margin-top: 16px">
-      <div slot="header" style="display: flex; justify-content: space-between; align-items: center">
-        <b>变更台账（{{ changes.length }}）</b>
-        <el-button v-permission="'contract:change'" size="mini" type="primary" plain
-                   @click="$router.push({ name: 'ctContract' })">去台账发起变更</el-button>
-      </div>
-      <el-empty v-if="!changes.length" description="本合同暂无变更单" :image-size="50" />
-      <el-table v-else :data="changes" size="small">
-        <el-table-column prop="changeNo" label="变更单号" width="140" />
-        <el-table-column prop="changeType" label="类型" width="100">
-          <template slot-scope="{ row }">{{ dictLabel(changeTypeDict, row.changeType) }}</template>
-        </el-table-column>
-        <el-table-column prop="amountDelta" label="金额增减" width="110" align="right">
-          <template slot-scope="{ row }">
-            <span :style="{ color: row.amountDelta > 0 ? 'var(--danger)' : (row.amountDelta < 0 ? 'var(--pri-500)' : 'inherit') }">
-              {{ row.amountDelta == null ? '—' : (row.amountDelta > 0 ? '+' : '') + row.amountDelta }}
-            </span>
-          </template>
-        </el-table-column>
-        <el-table-column prop="effectiveDate" label="生效日" width="110" />
-        <el-table-column prop="approvalStatus" label="状态" width="110">
-          <template slot-scope="{ row }">
-            <pt-status-tag :value="row.approvalStatus || 'PENDING'" :dict="approvalDict" />
-          </template>
-        </el-table-column>
-        <el-table-column label="审批" width="200">
-          <template slot-scope="{ row }">
-            <template v-if="row.approvalStatus === 'PENDING'">
-              <el-button v-permission="'contract:change:approve'" size="mini" type="success" @click="approveChange(row, true)">通过</el-button>
-              <el-button v-permission="'contract:change:approve'" size="mini" type="danger" plain @click="approveChange(row, false)">驳回</el-button>
-            </template>
-            <span v-else class="muted">已{{ row.approvalStatus === 'APPROVED' ? '通过' : '处理' }}</span>
-          </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
-
-    <!-- 6 流转时间轴（操作留痕承载；逆序） -->
-    <el-card shadow="never" style="margin-top: 16px">
-      <div slot="header"><b>流转时间轴</b></div>
-      <el-empty v-if="!logs.length" description="暂无流转记录" :image-size="50" />
-      <el-timeline>
-        <el-timeline-item v-for="l in logs" :key="l.id" :timestamp="l.createdAt">
-          {{ l.action }} · {{ l.operateBy || '' }}
-        </el-timeline-item>
-      </el-timeline>
-    </el-card>
-
-    <!-- 7 审批记录（SPRINT-PRJ2：R8 审批流真实实例 + 节点时间线） -->
-    <el-card shadow="never" style="margin-top: 16px">
-      <div slot="header"><b>审批记录（CONTRACT_REVIEW{{ approval.approvalNo ? ' · ' + approval.approvalNo : '' }}）</b></div>
-      <el-empty v-if="!approval.approvalNo" description="未走审批流（projlife.approval.enabled=false 直达，或未提交评审）" :image-size="50" />
-      <el-timeline v-else>
-        <el-timeline-item v-for="n in approvalNodes" :key="n.nodeSeq"
-                          :type="n.status === 'APPROVED' ? 'success' : (n.status === 'REJECTED' ? 'danger' : (n.status === 'PENDING' ? 'primary' : 'info'))"
-                          :timestamp="n.actedAt || ''">
-          <b>#{{ n.nodeSeq }} {{ n.nodeName }}</b> ·
-          <pt-status-tag :value="n.status" :dict="approvalDict" />
-          <span v-if="n.comment" class="muted">意见：{{ n.comment }}</span>
-        </el-timeline-item>
-      </el-timeline>
-    </el-card>
-
-    <!-- 8 AI 风险（M7 四要素：等级 Tag/结论/依据/采纳忽略；生成入口在台账页） -->
-    <el-dialog :close-on-click-modal="false" title="AI 风险分析（AI-001，不阻塞归档）" :visible.sync="riskDialog" width="min(960px, 92vw)">
-      <pt-empty v-if="risks.length === 0 && !riskLoading" type="no-result" title="暂无 AI 风险记录" hint="在台账页对该合同执行 AI 风险分析后，这里显示结果" />
-      <el-table v-else v-loading="riskLoading" :data="risks" size="mini">
-        <el-table-column prop="riskLevel" label="等级" width="70">
-          <template slot-scope="{ row }">
-            <el-tag size="mini" :type="row.riskLevel === 'H' ? 'danger' : row.riskLevel === 'M' ? 'warning' : 'success'">
-              {{ row.riskLevel === 'H' ? '红' : row.riskLevel === 'M' ? '黄' : '绿' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="riskType" label="条款" width="110" />
-        <el-table-column prop="riskDesc" label="风险描述" min-width="200" show-overflow-tooltip />
-        <el-table-column prop="suggestion" label="建议" min-width="160" />
-        <el-table-column label="操作" width="110">
-          <template slot-scope="{ row }">
-            <el-button size="mini" type="text" @click="adoptRisk(row, true)">采纳</el-button>
-            <el-button size="mini" type="text" @click="adoptRisk(row, false)">忽略</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
     </el-dialog>
   </div>
 </template>
@@ -566,27 +583,95 @@ export default {
 </script>
 
 <style scoped>
-.pl-doc-head {
-  height: 56px; display: flex; align-items: center; gap: 12px;
-  background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-3, 6px);
-  padding: 0 20px; margin-bottom: 8px;
+/* 合同详情（R43 控制台重设计）：页面头 + 两栏主体 + 并排的留痕区 */
+.cd-head { align-items: flex-end; }
+.cd-back {
+  display: inline-flex; align-items: center; gap: 2px; padding: 0; border: none; background: none;
+  color: var(--ink-3); font: inherit; cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out);
 }
-.pl-doc-no { font-family: var(--mono); font-size: 14px; color: var(--ink-2); }
-.pl-doc-name { font-size: var(--fs-16, 16px); font-weight: 600; color: var(--ink); }
-.pl-doc-meta { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.pl-doc-actions {
-  height: 48px; display: flex; align-items: center; gap: 8px; justify-content: flex-end;
-  background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-3, 6px);
-  padding: 0 20px; margin-bottom: 8px;
+.cd-back:hover { color: var(--pri-text); }
+.cd-back:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--r-1); }
+.cd-titleline { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cd-titleline .pl-page-title { min-width: 0; overflow-wrap: anywhere; }
+.cd-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-variant-numeric: tabular-nums; }
+.cd-no { font-family: var(--mono); color: var(--ink-2); }
+.cd-actions { flex-wrap: wrap; justify-content: flex-end; max-width: 640px; }
+.cd-readonly-tip {
+  display: inline-flex; align-items: center; gap: 6px; margin-right: 4px;
+  font-size: var(--text-xs); line-height: 18px; color: var(--ink-3);
 }
-.pl-readonly-tip { font-size: 12px; color: var(--ink-3); margin-right: auto; }
-.pl-num { font-variant-numeric: tabular-nums; }
-.muted { color: var(--ink-3); font-size: 12px; }
-.rel-group { margin-bottom: 10px; }
-.fin-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.fin-act { color: var(--pri-500, #1F7B8C); font-weight: 600; }
-.fin-act:hover { color: var(--pri-700, #155E6C); }
-.rel-title { font-size: 13px; color: var(--ink-2); display: block; margin-bottom: 4px; }
-.rel-row { display: flex; gap: 8px; align-items: center; font-size: 12px; padding: 2px 0; }
-.read-ok { color: var(--ok); font-size: 12px; }
+.cd-head + .pl-block-alert { margin: -8px 0 16px; }
+
+/* 两栏：主体 2 / 侧栏 1；留痕两卡并排 */
+.cd-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; align-items: start; margin-bottom: 16px; }
+.cd-main, .cd-side { display: grid; gap: 16px; }
+/* 宽卡里的两个分组并排 */
+.cd-fin-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 14px; }
+.cd-fin-groups .cd-group + .cd-group { margin-top: 0; padding-top: 0; border-top: none; }
+/* 留痕两卡并排、等高（默认 stretch） */
+.cd-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.cd-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 32px; }
+.cd-card { margin-bottom: 16px; }
+.cd-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cd-card-meta { font-family: var(--mono); font-size: var(--text-xs); font-weight: var(--fw-regular); color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-card-action { font-weight: var(--fw-medium); }
+
+/* 键值组（el-descriptions 非边框模式）：标签定宽、弱化；值 13 字 */
+.cd-main ::v-deep .el-descriptions-item__label { min-width: 64px; font-size: var(--text-sm); font-weight: var(--fw-regular); color: var(--ink-3); }
+.cd-main ::v-deep .el-descriptions-item__content { font-size: var(--text-sm); color: var(--ink); overflow-wrap: anywhere; }
+.cd-main ::v-deep .el-descriptions :not(.is-bordered) .el-descriptions-item__cell { padding-bottom: 6px; }
+.cd-ai-hint {
+  display: flex; align-items: flex-start; gap: 8px; padding: 12px 14px;
+  background: var(--surface-2); border: 1px dashed var(--line-2); border-radius: var(--r-2);
+  font-size: var(--text-sm); line-height: 20px; color: var(--ink-3);
+}
+.cd-ai-hint .pt-icon { flex-shrink: 0; margin-top: 2px; color: var(--ink-4); }
+
+/* 侧栏分组：小标题 + 计数 + 列表行 */
+.cd-group + .cd-group { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.cd-group-title {
+  display: flex; align-items: center; gap: 6px; margin-bottom: 4px;
+  font-size: var(--text-xs); font-weight: var(--fw-medium); color: var(--ink-3);
+}
+.cd-count {
+  display: inline-block; min-width: 18px; padding: 0 5px; text-align: center; line-height: 18px;
+  border-radius: var(--r-pill); background: var(--surface-3); color: var(--ink-2);
+  font-weight: var(--fw-medium); font-variant-numeric: tabular-nums;
+}
+.cd-row {
+  display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 6px 0;
+  border-bottom: 1px solid var(--line); font-size: var(--text-sm); color: var(--ink);
+}
+.cd-row:last-of-type { border-bottom: none; }
+.cd-row--wrap { flex-wrap: wrap; }
+.cd-row-main { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-row-main b { font-weight: var(--fw-semibold); }
+.cd-row-main .cd-row-meta { margin-left: 8px; }
+.cd-row-meta { flex-shrink: 0; font-size: var(--text-xs); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.cd-row .el-button { flex-shrink: 0; }
+.cd-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.cd-btns .el-button + .el-button { margin-left: 0; }
+.read-ok { flex-shrink: 0; font-size: var(--text-xs); color: var(--ok-ink); }
+
+/* 变更金额增减：正数红、负数主色（文字色取 -ink/-text 档，保证 ≥4.5） */
+.pl-num.is-up { color: var(--danger-ink); }
+.pl-num.is-down { color: var(--pri-text); }
+.cd-node { margin-right: 8px; font-weight: var(--fw-semibold); color: var(--ink); }
+
+@media (max-width: 1200px) {
+  .cd-grid, .cd-grid-2 { grid-template-columns: minmax(0, 1fr); }
+}
+/* 手机宽：页头操作区换到标题下方并左对齐；并排的两个分组改上下堆叠 */
+@media (max-width: 600px) {
+  .cd-actions { justify-content: flex-start; }
+  .cd-fin-groups, .cd-two { grid-template-columns: minmax(0, 1fr); }
+  /* 描述表两列放不下：每对键值各占一行，格内按「标签 | 值」两栏排
+     （Element 2.15 非边框模式：一行一个 tbody，标签与值是同一单元格里并列的行内元素） */
+  .cd-main ::v-deep .el-descriptions__table,
+  .cd-main ::v-deep .el-descriptions__table tbody { display: block; }
+  .cd-main ::v-deep .el-descriptions-row,
+  .cd-main ::v-deep .el-descriptions-item__cell { display: block; }
+  .cd-main ::v-deep .el-descriptions-item__container { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 8px; }
+}
 </style>

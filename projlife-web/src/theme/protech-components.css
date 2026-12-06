@@ -99,14 +99,14 @@ html[data-density="compact"]{
 
 /* ===== 3. Tag：尺寸红线 + 流转态 outline（phase1 二·6 定案） ==============
    红线（phase2 §7 / R21 修订）：Tag 高 22 / 字号 12 在 24 组合下永不变化；
-   圆角自 R21 起开放为令牌 --tag-radius（默认 2px，UID-01 已同步修订）——
+   圆角自 R21 起开放为令牌 --tag-radius（R43 起默认 4px，此前 2px）——
    主题可覆写（t13 云白卡片覆写为 999px 胶囊），业务代码不得绕过令牌硬覆盖。 */
 .pl-tag{
   display: inline-flex;
   align-items: center;
   height: 22px;                        /* 红线，勿改 */
   padding: 0 8px;
-  border-radius: var(--tag-radius, var(--r-1)); /* R21：圆角令牌化（默认 2px，t13 胶囊） */
+  border-radius: var(--tag-radius, var(--r-1)); /* R21：圆角令牌化（R43 起默认 4px，t13 胶囊） */
   font-size: 12px;                     /* 红线 */
   line-height: 1;
   font-weight: 400;

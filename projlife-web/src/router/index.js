@@ -2,6 +2,7 @@
  * 路由总表（UID-05 §二，131 条口径；本批落"完整"档中已实现页 + 旧路径兼容重定向）。
  * 命名唯一来源 UID-05：/{域}/{资源}；禁止组件内硬编码路径字符串（统一 router.push({name})）。
  * 菜单按权限动态渲染（FR-SYS-03）；meta.permCode 为侧栏高亮键。
+// meta.headless=true 的页面自带页头（工作台、详情页）：布局不再渲染默认的「面包屑 + 标题」页头（R43）。
  */
 import Vue from 'vue'
 import VueRouter from 'vue-router'
@@ -19,13 +20,13 @@ const routes = [
     children: [
       // ① 工作台
       { path: '', redirect: '/workbench' },
-      { path: 'workbench', name: 'workbench', component: () => import('@/views/Workbench.vue'), meta: { title: '个人工作台', permCode: 'menu:workbench' } },
+      { path: 'workbench', name: 'workbench', component: () => import('@/views/Workbench.vue'), meta: { title: '个人工作台', permCode: 'menu:workbench', headless: true } },
       { path: 'workbench/message', name: 'workbenchMessage', component: () => import('@/views/Notifications.vue'), meta: { title: '消息中心', permCode: 'menu:workbench' } },
       // ② 合同与项目
       { path: 'crm/opportunity', name: 'crmOpportunity', component: () => import('@/views/crm/Opportunities.vue'), meta: { title: '商机台账', permCode: 'menu:crm' } },
       { path: 'crm/quotation', name: 'crmQuotation', component: () => import('@/views/crm/Quotations.vue'), meta: { title: '报价单台账', permCode: 'menu:crm' } },
       { path: 'ct/contract', name: 'ctContract', component: () => import('@/views/contract/Contracts.vue'), meta: { title: '合同台账', permCode: 'menu:contract' } },
-      { path: 'ct/contract/:id', name: 'ctContractDetail', component: () => import('@/views/contract/ContractDetail.vue'), meta: { title: '合同详情', permCode: 'menu:contract' } },
+      { path: 'ct/contract/:id', name: 'ctContractDetail', component: () => import('@/views/contract/ContractDetail.vue'), meta: { title: '合同详情', permCode: 'menu:contract', headless: true } },
       { path: 'ct/contract/:id/filing', name: 'ctContractFiling', component: () => import('@/views/contract/ContractFiling.vue'), meta: { title: '建档备案', permCode: 'menu:contract' } },
       { path: 'prj/project', name: 'prjProject', component: () => import('@/views/project/Projects.vue'), meta: { title: '项目台账', permCode: 'menu:project' } },
       { path: 'prj/project/:id', name: 'prjProjectDetail', component: () => import('@/views/project/ProjectDetail.vue'), meta: { title: '项目甘特详情', permCode: 'menu:project' } },

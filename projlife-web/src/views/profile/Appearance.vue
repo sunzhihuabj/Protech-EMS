@@ -3,7 +3,7 @@
     <el-card shadow="never">
       <div slot="header">
         <b>外观设置</b>
-        <span class="muted">{{ baseThemes.length }} 套基础主题 + {{ brandThemes.length }} 套品牌风格 × 亮/暗 = {{ themes.length * 2 }} 组（UID-00 D-UI-04）；
+        <span class="muted">新版默认 {{ nextThemes.length }} 套 + 基础主题 {{ baseThemes.length }} 套 + 品牌风格 {{ brandThemes.length }} 套 × 亮/暗 = {{ themes.length * 2 }} 组（UID-00 D-UI-04）；
         切换即时生效无需保存；密度仅改表格行高（36/44/32，控件高不随密度变化 A-02）；不允许自定义色值</span>
       </div>
 
@@ -19,6 +19,41 @@
           </el-radio-group>
         </el-form-item>
       </el-form>
+
+      <el-divider content-position="left">新版默认</el-divider>
+
+      <div class="pl-theme-grid">
+        <div v-for="t in nextThemes" :key="t.key" class="pl-theme-card"
+             :class="{ 'is-active': t.key === effectiveTheme }"
+             :style="t.key === effectiveTheme ? { borderColor: activeColor(t) } : {}" @click="choose(t)">
+          <div class="pl-brand-swatch">
+            <div class="pl-brand-half" :style="halfStyle(t.light, t)">
+              <i class="ln ln-title" :style="{ background: t.light.ink }"></i>
+              <i class="ln" :style="{ background: t.light.ink3 }"></i>
+              <i class="ln" :style="{ background: t.light.ink3 }"></i>
+              <b class="btn" :style="{ background: t.light.btn, color: t.light.btnInk, borderRadius: btnRadius(t) }"></b>
+            </div>
+            <div class="pl-brand-half" :style="halfStyle(t.dark, t)">
+              <i class="ln ln-title" :style="{ background: t.dark.ink }"></i>
+              <i class="ln" :style="{ background: t.dark.ink3 }"></i>
+              <i class="ln" :style="{ background: t.dark.ink3 }"></i>
+              <b class="btn" :style="{ background: t.dark.btn, color: t.dark.btnInk, borderRadius: btnRadius(t) }"></b>
+            </div>
+          </div>
+          <div>
+            <span class="pl-theme-name">{{ t.name }}</span>
+            <span class="pl-theme-grade">默认 · {{ t.key }}</span>
+          </div>
+          <el-tooltip placement="bottom" :open-delay="300">
+            <div slot="content" class="pl-brand-note">{{ t.note }}</div>
+            <p class="pl-brand-hint">取值说明</p>
+          </el-tooltip>
+        </div>
+      </div>
+      <p class="muted" style="margin: 4px 0 0">
+        新版控制台界面的默认外观（亮/暗）：点击上方卡片即回到新版默认配色；「清除个人偏好（跟随默认）」同样回到这一套。
+        原有 14 套基础主题与 6 套品牌风格仍可在下方选用，功能不变。
+      </p>
 
       <el-divider content-position="left">基础主题</el-divider>
 
@@ -98,10 +133,14 @@ export default {
   },
   computed: {
     defaultTheme() {
-      return this.$store.state.defaultTheme || 't1'
+      return this.$store.state.defaultTheme || 't21'
+    },
+    /** R43：新版默认主题单独成组，面板置顶；其余主题的原有分组不变 */
+    nextThemes() {
+      return this.themes.filter(t => t.group === 'next')
     },
     baseThemes() {
-      return this.themes.filter(t => t.group !== 'brand')
+      return this.themes.filter(t => t.group !== 'brand' && t.group !== 'next')
     },
     brandThemes() {
       return this.themes.filter(t => t.group === 'brand')

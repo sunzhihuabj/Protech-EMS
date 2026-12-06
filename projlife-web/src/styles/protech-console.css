@@ -1,0 +1,364 @@
+/* ============================================================================
+   Protech 控制台外观层  v1.0.0   （R43 控制台重设计，2026-12-06）
+   ----------------------------------------------------------------------------
+   定位：令牌层（protech-theme.css）→ 组件约定（protech-components.css）→ Element 颜色桥接
+        （protech-element-bridge.css）之上的【几何与层级层】。只管字号/字重/行高、控件高、
+        圆角、间距、描边与阴影、页面模板工具类；颜色一律引用令牌（本文件零 hex、零 rgba）。
+        颜色映射继续归桥接层——这里不重复声明颜色，免得两处打架。
+
+   纪律：
+     · 不用 !important。唯一例外在 §9：Element 把菜单项 padding-left 写进行内 style。
+     · 选择器与 Element 编译结果同形（如 .el-table th.el-table__cell），靠加载顺序取胜，
+       不靠堆特异性；凡 Element 按尺寸档（--small/--mini）单写的规则，这里也按同档写回去。
+     · 字重只用 400 / 500 / 600。圆角/间距/字号从令牌取，不写死数值
+       （表格单元格 22px 内容高除外：它与桥接层行高换算 (row-h − 22) / 2 是一对，必须同改）。
+   加载顺序：必须排在 protech-element-bridge.css 之后、print.css 之前（见 main.js）。
+   ========================================================================== */
+
+/* ===== 1. 语义令牌：字阶 / 控件高 / 应用框架 / 动效 ==========================
+   颜色令牌在 protech-theme.css（随主题），形态令牌在同文件第 5 段（圆角/间距/密度）。
+   这里补的是设计系统的语义层：页面与组件只引这些名字，不各写各的字号与高度。 */
+html {
+  /* 字阶（约 1.25 比，7 级）与行高 */
+  --text-xs: 12px;    --text-sm: 13px;    --text-base: 14px;  --text-lg: 16px;
+  --text-xl: 20px;    --text-2xl: 24px;   --text-3xl: 28px;
+  --lh-tight: 1.3;    --lh-snug: 1.45;    --lh-normal: 22px;  --lh-loose: 1.7;
+  --fw-regular: 400;  --fw-medium: 500;   --fw-semibold: 600;
+  /* 控件高：32 表单与工具条 / 28 表格行内与紧凑位 / 24 图标按钮与行内文字按钮 */
+  --ctl-h: 32px;      --ctl-h-sm: 28px;   --ctl-h-xs: 24px;
+  /* 应用框架 */
+  --topbar-h: 56px;   --aside-w: 232px;   --aside-w-collapsed: 64px;
+  --page-pt: 20px;    --page-px: 24px;    --page-pb: 32px;
+  /* 浮层圆角与动效时长（150ms 默认；100ms 即时反馈；进入类动画见 §12） */
+  --radius-pop: 8px;
+  --dur-fast: 100ms;  --dur-base: 150ms;  --ease-out: cubic-bezier(.2, 0, 0, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  html { --dur-fast: 0s; --dur-base: 0s; }
+}
+
+/* ===== 2. 基础文字 ======================================================== */
+html, body { font-size: var(--text-base); line-height: var(--lh-normal); }
+b, strong { font-weight: var(--fw-semibold); }
+code, kbd, samp { font-family: var(--mono); font-size: .92em; }
+code { padding: 1px 6px; border-radius: var(--r-1); background: var(--surface-3); color: var(--ink-2); }
+
+/* ===== 3. 按钮 ===========================================================
+   统一 32 高 / 13 字 / 500 字重 / 6 圆角；mini 档 28 高 / 12 字。
+   inline-flex：图标与文字按盒子居中对齐（原 inline-block 靠 vertical-align，图标一换就偏）。 */
+.el-button {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: var(--ctl-h); padding: 0 12px; line-height: 1;
+  font-size: var(--text-sm); font-weight: var(--fw-medium);
+  border-radius: var(--btn-radius, var(--r-2));
+  transition: background-color var(--dur-fast) var(--ease-out),
+              border-color var(--dur-fast) var(--ease-out),
+              color var(--dur-fast) var(--ease-out);
+}
+.el-button + .el-button { margin-left: 8px; }
+.el-button [class*="el-icon-"] { font-size: var(--text-base); }
+.el-button [class*="el-icon-"] + span,
+.el-button .pt-icon + span { margin-left: 6px; }
+.el-button--mini { height: var(--ctl-h-sm); padding: 0 8px; font-size: var(--text-xs); }
+.el-button.is-circle { width: var(--ctl-h); height: var(--ctl-h); padding: 0; }
+.el-button--mini.is-circle { width: var(--ctl-h-sm); height: var(--ctl-h-sm); padding: 0; }
+/* 文字按钮：无自带左右内边距会把点击热区压成一条线；给 4px 并保底 24 高 */
+.el-button--text { height: auto; min-height: var(--ctl-h-xs); padding: 0 4px; }
+.el-button-group .el-button:first-child:last-child { border-radius: var(--btn-radius, var(--r-2)); }
+
+/* ===== 4. 输入类 ========================================================= */
+.el-input__inner, .el-textarea__inner {
+  font-size: var(--text-sm); border-radius: var(--r-2);
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+.el-input .el-input__inner { height: var(--ctl-h); line-height: var(--ctl-h); padding: 0 10px; }
+.el-input--mini .el-input__inner { height: var(--ctl-h-sm); line-height: var(--ctl-h-sm); }
+/* 前后缀位的内边距：上一条的特异性压过 Element 的 --prefix/--suffix，这里按同档写回 */
+.el-input--prefix .el-input__inner { padding-left: 30px; }
+.el-input--suffix .el-input__inner { padding-right: 30px; }
+.el-input__icon { line-height: var(--ctl-h); }
+.el-input__suffix { transition: none; }
+.el-input--mini .el-input__icon { line-height: var(--ctl-h-sm); }
+.el-textarea__inner { padding: 6px 10px; line-height: var(--lh-loose); }
+/* 聚焦：中性双环（环色与主色无关，t7/t11 中性主色主题下不隐形）。
+   鼠标聚焦也显示——输入框的焦点态不能只在键盘导航时才可见。 */
+.el-input__inner:focus, .el-textarea__inner:focus {
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 2px var(--focus-ring-gap, var(--surface)), 0 0 0 4px var(--focus-ring);
+}
+.el-form-item.is-error .el-input__inner:focus,
+.el-form-item.is-error .el-textarea__inner:focus {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 2px var(--focus-ring-gap, var(--surface)), 0 0 0 4px var(--danger);
+}
+.el-input-group__prepend { border-radius: var(--r-2) 0 0 var(--r-2); }
+.el-input-group__append { border-radius: 0 var(--r-2) var(--r-2) 0; }
+.el-input-group--prepend .el-input__inner,
+.el-input-group__append { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.el-input-group--append .el-input__inner,
+.el-input-group__prepend { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+
+/* ===== 5. 表单 =========================================================== */
+.el-form-item--small .el-form-item__label {
+  font-size: var(--text-sm); color: var(--ink-2); font-weight: var(--fw-regular);
+}
+.el-form-item--small .el-form-item__content { line-height: var(--ctl-h); }
+.el-form-item__error { font-weight: var(--fw-regular); }
+.el-checkbox__label, .el-radio__label { font-size: var(--text-sm); }
+.el-radio { font-weight: var(--fw-regular); }
+.el-radio-button--small .el-radio-button__inner { font-size: var(--text-sm); font-weight: var(--fw-medium); }
+.el-switch__label { font-size: var(--text-sm); font-weight: var(--fw-regular); }
+
+/* ===== 6. 表格 ===========================================================
+   表头：surface-2 底 / 12 字 500 ink-2；行内容高 22（与桥接层行高换算成对）；行线 --line。 */
+.el-table { font-size: var(--text-sm); }
+.el-table .cell { line-height: 22px; word-break: normal; overflow-wrap: break-word; padding-left: var(--cell-px); padding-right: var(--cell-px); }
+.el-table th.el-table__cell { font-weight: var(--fw-medium); }
+.el-table th.el-table__cell > .cell {
+  font-size: var(--text-xs); line-height: 22px; letter-spacing: .02em;
+  padding-left: var(--cell-px); padding-right: var(--cell-px);
+}
+.el-table th.el-table__cell.is-sortable { cursor: pointer; }
+/* 行高换算：上下内边距 =（行高 − 22）/ 2。桥接层按 th / td 写的同一条换算，在 size="small" 的表格上从未生效——
+   Element 2.15 另有一条更高一档的 .el-table--small .el-table__cell { padding: 8px 0 }：三档密度实际都是 39px 行。
+   这里按 Element 同形选择器写回，标准 36 / 舒适 44 / 紧凑 32 才真正成立。 */
+.el-table td.el-table__cell, .el-table--small td.el-table__cell {
+  padding-top: calc((var(--row-h) - 22px) / 2); padding-bottom: calc((var(--row-h) - 22px) / 2);
+}
+.el-table th.el-table__cell, .el-table--small th.el-table__cell {
+  padding-top: calc((var(--row-h-head) - 22px) / 2); padding-bottom: calc((var(--row-h-head) - 22px) / 2);
+}
+/* 行内控件一律 22 高并顶对齐：行盒高度 = max(内容行 22, 控件 22)，行高恒等于 --row-h，
+   不会因为某几行多一个标签/按钮就比别的行高。 */
+.el-table td .el-tag, .el-table td .pt-status-tag,
+.el-table td .el-button { vertical-align: top; }
+.el-table td .el-button:not(.el-button--text) { height: 22px; min-height: 0; padding: 0 8px; font-size: var(--text-xs); }
+/* 固定在右侧的操作列：内容单行不折行（列宽由 PtTable 按内容实测自适应） */
+.el-table td.pt-table-actions > .cell { white-space: nowrap; }
+/* 行内文字按钮：高 22 与单元格内容行等高（行高换算 (row-h − 22) / 2 以 22 为准，按钮一高一低都会把行撑开），
+   点击热区用 ::after 向上下各扩 5px（绝对定位不参与行盒计算，命中区 ≈ 32 高）；
+   相邻之间用发丝线分隔（"查看 | 编辑 | 删除"） */
+.el-table td .el-button--text { position: relative; height: 22px; min-height: 0; line-height: 22px; padding: 0 5px; font-size: var(--text-xs); }
+.el-table td .el-button--text:first-child { padding-left: 0; }   /* 第一个贴左，与其它列的文字起点对齐 */
+.el-table td .el-button--text::after { content: ''; position: absolute; left: 0; right: 0; top: -5px; bottom: -5px; }
+.el-table td .el-button--text + .el-button--text { margin-left: 0; }
+/* 分隔线落在相邻按钮的交界处（各让出 5px），不额外占宽——操作列按内容定宽，省下的都是数据列的 */
+.el-table td .el-button--text + .el-button--text::before {
+  content: ''; position: absolute; left: 0; top: 50%; width: 1px; height: 12px;
+  margin-top: -6px; background: var(--line-2);
+}
+.el-table__empty-block { min-height: 96px; }
+
+/* ===== 7. 卡片 ===========================================================
+   页面卡片一律「发丝描边 + 无阴影」：层级靠底色与留白表达，不靠投影。
+   含 PtTable 的卡片：表格区左右下三边出血到卡片边（工具条/表头/分页带各自内边距），
+   页面模板不用逐页改结构。 */
+.el-card { border-radius: var(--r-3); box-shadow: none; transition: none; }
+.el-card.is-always-shadow, .el-card.is-hover-shadow:hover { box-shadow: none; }
+.el-card__header {
+  padding: 12px var(--card-pad); border-bottom: 1px solid var(--line);
+  font-size: var(--text-base); font-weight: var(--fw-semibold); line-height: 24px; color: var(--ink);
+}
+.el-card__header small, .el-card__header .muted { font-weight: var(--fw-regular); }
+.el-card__body { padding: var(--card-pad); }
+/* 出血：PtTable 或挂了 .pt-bleed 的块级内容（原生 el-table 等）左右下贴到卡片边；作为卡体第一个子元素时连顶边一起贴 */
+.el-card__body > .pt-table,
+.el-card__body > .pt-bleed {
+  margin: 0 calc(-1 * var(--card-pad)) calc(-1 * var(--card-pad));
+  border-radius: 0 0 calc(var(--r-3) - var(--bw)) calc(var(--r-3) - var(--bw));
+}
+.el-card__body > .pt-table:first-child,
+.el-card__body > .pt-bleed:first-child {
+  margin-top: calc(-1 * var(--card-pad));
+  border-radius: calc(var(--r-3) - var(--bw));
+}
+/* 不在卡片里的 PtTable：自己成卡 */
+.pl-page > .pt-table {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-3);
+}
+
+/* ===== 8. 标签 ===========================================================
+   三档尺寸统一为 高 22 / 字 12（UID-01 红线口径；mini 的 10px 字在中文下不可读）。 */
+.el-tag, .el-tag.el-tag--medium, .el-tag.el-tag--small, .el-tag.el-tag--mini {
+  height: 22px; padding: 0 8px; line-height: 20px; font-size: var(--text-xs);
+  border-radius: var(--tag-radius, var(--r-1));
+}
+.el-badge__content { font-weight: var(--fw-medium); }
+
+/* ===== 9. 菜单（侧栏折叠态的弹出菜单；挂在 body 下，故写在全局层） ========== */
+.el-menu--popup {
+  min-width: 200px; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius-pop);
+  background: var(--surface); box-shadow: var(--elev-2);
+}
+.el-menu--popup .el-menu-item {
+  height: 36px; line-height: 36px; margin: 1px 0; padding: 0 10px 0 12px !important;   /* 覆写 Element 行内 padding-left */
+  font-size: var(--text-sm); color: var(--ink-2); border-radius: var(--r-2);
+}
+.el-menu--popup .el-menu-item:hover { background: var(--row-hover); color: var(--ink); }
+.el-menu--popup .el-menu-item.is-active { background: var(--pri-soft); color: var(--pri-text); font-weight: var(--fw-medium); }
+
+/* ===== 10. 浮层：弹窗 / 抽屉 / 下拉 / 提示 / 消息 ========================== */
+.el-dialog { border: 1px solid var(--line); border-radius: var(--r-4); box-shadow: var(--elev-3); }
+.el-dialog__header { padding: 20px 56px 0 24px; }
+.el-dialog__title {
+  font-size: var(--text-lg); font-weight: var(--fw-semibold); line-height: 24px;
+  letter-spacing: -.01em; color: var(--ink);
+}
+.el-dialog__headerbtn { top: 16px; right: 16px; width: 32px; height: 32px; font-size: var(--text-lg); border-radius: var(--r-2); }
+.el-dialog__body { padding: 16px 24px 20px; font-size: var(--text-sm); }
+.el-dialog__footer { padding: 0 24px 20px; }
+.el-drawer__header {
+  margin-bottom: 0; padding: 16px 24px; border-bottom: 1px solid var(--line);
+  font-size: var(--text-lg); font-weight: var(--fw-semibold); color: var(--ink);
+}
+.el-drawer__body { padding: 20px 24px; }
+.el-message-box { padding: 20px; border: 1px solid var(--line); border-radius: var(--r-4); font-size: var(--text-sm); box-shadow: var(--elev-3); }
+.el-message-box__header { padding: 0 28px 0 0; }
+.el-message-box__title { font-size: var(--text-lg); font-weight: var(--fw-semibold); line-height: 24px; color: var(--ink); }
+.el-message-box__headerbtn { top: 14px; right: 12px; width: 32px; height: 32px; }
+.el-message-box__content { padding: 8px 0 0; font-size: var(--text-sm); }
+.el-message-box__btns { padding-top: 20px; }
+.el-dropdown-menu { padding: 4px; border: 1px solid var(--line); border-radius: var(--radius-pop); box-shadow: var(--elev-2); }
+.el-dropdown-menu__item { line-height: 34px; padding: 0 12px; margin: 0 4px; font-size: var(--text-sm); border-radius: var(--r-1); }
+.el-dropdown-menu__item--divided { margin: 4px 4px 0; }
+.el-dropdown-menu__item--divided::before { height: 1px; margin: 0 -4px; background: var(--line); }
+.el-select-dropdown, .el-picker-panel, .el-popover, .el-cascader__dropdown, .el-cascader-menus { border-radius: var(--radius-pop); }
+.el-select-dropdown__list { padding: 4px; }
+.el-select-dropdown__item { height: 34px; line-height: 34px; padding: 0 10px; margin: 0 4px; font-size: var(--text-sm); border-radius: var(--r-1); }
+.el-select-dropdown.is-multiple .el-select-dropdown__item { padding-right: 36px; }
+.el-select-dropdown.is-multiple .el-select-dropdown__item.selected::after { right: 12px; font-weight: var(--fw-semibold); }
+.el-tooltip__popper { padding: 6px 10px; border-radius: var(--r-2); font-size: var(--text-xs); line-height: 18px; }
+.el-message { min-width: 320px; padding: 9px 36px 9px 14px; border: 1px solid var(--line); border-radius: var(--r-2); box-shadow: var(--elev-3); }
+.el-message__content { font-size: var(--text-sm); line-height: 20px; }
+.el-message .el-message__icon { font-size: var(--text-lg); }
+.el-notification { border: 1px solid var(--line); border-radius: var(--r-4); box-shadow: var(--elev-3); }
+.el-notification__title { font-size: var(--text-base); font-weight: var(--fw-semibold); }
+.el-notification__content { font-size: var(--text-sm); }
+
+/* ===== 11. 分页 / 选项卡 / 描述列表 / 提示条 / 其它 ======================== */
+.el-pagination { font-weight: var(--fw-regular); }
+.el-pagination .el-select .el-input { margin: 0; }
+.el-pagination.is-background.el-pagination--small .btn-prev,
+.el-pagination.is-background.el-pagination--small .btn-next,
+.el-pagination.is-background.el-pagination--small .el-pager li {
+  min-width: 28px; height: 28px; line-height: 28px; margin: 0 2px; border-radius: var(--r-2); font-weight: var(--fw-medium);
+}
+.el-pagination__jump { margin-left: 16px; font-size: var(--text-xs); }
+.el-pagination__editor.el-input .el-input__inner { height: var(--ctl-h-sm); line-height: var(--ctl-h-sm); }
+.el-tabs__header { margin-bottom: 16px; }
+.el-tabs__nav-wrap::after { height: 1px; background: var(--line); }
+.el-tabs__item { font-size: var(--text-base); font-weight: var(--fw-medium); }
+.el-tabs--card > .el-tabs__header { border-bottom-color: var(--line); }
+.el-tabs--card > .el-tabs__header .el-tabs__item { font-weight: var(--fw-regular); }
+.el-tabs--card > .el-tabs__header .el-tabs__item.is-active { font-weight: var(--fw-medium); }
+.el-descriptions { font-size: var(--text-sm); }
+.el-descriptions--small, .el-descriptions--mini { font-size: var(--text-sm); }
+.el-descriptions__header { margin-bottom: 12px; }
+.el-descriptions__title { font-size: var(--text-base); font-weight: var(--fw-semibold); }
+.el-descriptions .is-bordered .el-descriptions-item__cell { padding: 8px 12px; }
+.el-descriptions-item__label.is-bordered-label { font-weight: var(--fw-medium); color: var(--ink-2); }
+.el-alert { padding: 9px 14px; border-radius: var(--r-2); }
+.el-alert__title { font-size: var(--text-sm); line-height: 20px; font-weight: var(--fw-medium); }
+.el-alert__description { font-size: var(--text-xs); line-height: 18px; }
+.el-divider__text { font-size: var(--text-sm); font-weight: var(--fw-medium); color: var(--ink-2); }
+.el-dropdown, .el-breadcrumb, .el-dropdown-link { font-size: var(--text-sm); }
+.el-breadcrumb__separator { font-weight: var(--fw-regular); }
+.el-dropdown-menu__item, .el-select-dropdown__item { font-weight: var(--fw-regular); }
+.el-empty { padding: 28px 0; }
+.el-empty__description p { font-size: var(--text-sm); }
+.el-loading-spinner i { font-size: 24px; }
+
+/* ===== 12. 页面模板 ======================================================= */
+/* 页面进入：整页 150ms 淡入（原「逐块 240ms 递进上浮」在生产工具里是装饰性动效，去掉）。
+   reduced-motion 豁免在 base.css 的全局块里。 */
+.pl-page { animation: pt-page-in var(--dur-base) var(--ease-out) both; }
+@keyframes pt-page-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* 页面头（由 MainLayout 按路由渲染）：面包屑一行 + 标题行。
+   标题区理想宽 280：与操作区放不进同一行时操作区整体换到下一行，不把标题挤成一字一行 */
+.pl-page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.pl-page-head-main { flex: 1 1 280px; min-width: 0; }
+.pl-crumbs { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: var(--text-xs); line-height: 18px; color: var(--ink-3); }
+.pl-crumbs .pt-icon { color: var(--ink-4); }
+.pl-crumbs [aria-current="page"] { color: var(--ink-2); }
+.pl-page-title {
+  margin: 0; font-size: var(--text-xl); font-weight: var(--fw-semibold); line-height: 28px;
+  letter-spacing: -.01em; color: var(--ink);
+}
+.pl-page-desc { margin: 4px 0 0; font-size: var(--text-sm); line-height: 20px; color: var(--ink-3); }
+.pl-page-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex-shrink: 0; }
+
+/* 工具条/筛选行：控件按 32 高中线对齐 */
+.pl-toolbar { gap: 8px; margin-bottom: 16px; }
+.pl-toolbar .el-input, .pl-toolbar .el-select { margin: 0; }
+
+/* 图标按钮（顶栏待办/消息、折叠等）：32 命中区、6 圆角 */
+.pl-icon-btn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: var(--ctl-h); height: var(--ctl-h); padding: 0; border: none; border-radius: var(--r-2);
+  background: transparent; color: var(--ink-2); cursor: pointer; font-family: inherit;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.pl-icon-btn:hover { background: var(--surface-3); color: var(--ink); }
+.pl-icon-btn:active { background: var(--surface-4); }
+
+/* 文字与杂项 */
+.pt-muted { color: var(--ink-3); font-size: var(--text-xs); line-height: 18px; }
+.pt-section-title { margin: 0 0 12px; font-size: var(--text-base); font-weight: var(--fw-semibold); line-height: 24px; color: var(--ink); }
+.pl-kbd {
+  display: inline-block; min-width: 20px; padding: 0 6px; text-align: center;
+  font: var(--fw-medium) 12px/18px var(--mono); color: var(--ink-3);
+  background: var(--surface); border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 5px;
+}
+.el-button + .pt-muted, .pl-toolbar .pt-muted { align-self: center; }
+
+/* 紧凑空行：卡片/分组里「暂无 XX」用一行图文，不放大插画（大插画空态留给表格与整页空态的 PtEmpty） */
+.pt-empty-line {
+  display: flex; align-items: center; gap: 8px; min-height: 40px;
+  font-size: var(--text-sm); line-height: 20px; color: var(--ink-3);
+}
+.pt-empty-line .pt-icon { flex-shrink: 0; color: var(--ink-4); }
+
+/* AI 输出面板（摘要/要点）：浅底面板，结论段 + 三组要点并排。AI 类按钮的外观见 protech-components.css §9 .pt-ai-btn */
+.pt-ai-panel { padding: 14px 16px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-2); }
+.pt-ai-panel + .pt-ai-panel { margin-top: 12px; }
+.pt-ai-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.pt-ai-title { font-size: var(--text-base); font-weight: var(--fw-semibold); color: var(--ink); }
+.pt-ai-meta { font-size: var(--text-xs); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.pt-ai-summary { margin: 10px 0 0; font-size: var(--text-sm); line-height: var(--lh-loose); color: var(--ink-2); }
+.pt-ai-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 12px; }
+.pt-ai-group { margin-top: 12px; }
+.pt-ai-grid .pt-ai-group { margin-top: 0; }
+.pt-ai-group-title { margin-bottom: 4px; font-size: var(--text-xs); font-weight: var(--fw-medium); color: var(--ink-3); }
+.pt-ai-group-title.is-risk { color: var(--danger-ink); }
+.pt-ai-group ul { margin: 0; padding-left: 18px; }
+.pt-ai-group li { font-size: var(--text-sm); line-height: 22px; color: var(--ink); }
+
+/* 文字按钮的语义色（行内「驳回 / 删除」这类破坏性操作）：字色取 -ink 档（≥4.5），悬停换同色浅底 */
+.el-button--text.is-danger { color: var(--danger-ink); }
+.el-button--text.is-danger:hover, .el-button--text.is-danger:focus { color: var(--danger-ink); background-color: var(--danger-bg); }
+
+/* 链接 / 时间轴 / 键值表 */
+.el-link { font-size: var(--text-sm); }
+.el-link--inner:hover { color: var(--pri-text); text-decoration: none; }
+.el-timeline { padding-left: 6px; margin: 12px 0 4px; }
+.el-timeline-item__node { width: 10px; height: 10px; left: 2px; }
+.el-timeline-item__tail { left: 6px; border-left-color: var(--line-2); }
+.el-timeline-item__wrapper { padding-left: 24px; }
+.el-timeline-item__content { font-size: var(--text-sm); line-height: 22px; color: var(--ink); }
+.el-timeline-item__timestamp { font-size: var(--text-xs); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+/* ≤768：表格整体横向滚动，不再固定列——固定操作列在手机宽度会盖住几乎全部数据列 */
+@media (max-width: 768px) {
+  .el-table__fixed, .el-table__fixed-right, .el-table__fixed-right-patch { display: none; }
+}
+
+/* 窄屏（手机宽）：顶栏只留搜索与账号（折叠键用侧栏底部那一个）；分页去掉跳页项并允许折行。
+   数据表本身不为手机优化——本产品是桌面端业务控制台，表格靠横向滚动查看。 */
+@media (max-width: 600px) {
+  .pl-header > .pl-icon-btn { display: none; }
+  .el-pagination__jump { display: none; }
+  .pt-table-pager { flex-wrap: wrap; row-gap: 8px; padding-top: 8px; padding-bottom: 8px; }
+  /* 页头：操作区换行后左对齐，占满一行 */
+  .pl-page-head-actions { flex-basis: 100%; }
+}

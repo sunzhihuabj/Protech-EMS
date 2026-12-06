@@ -43,32 +43,20 @@ html, body, #app {
 ::-webkit-scrollbar-thumb:hover { background: var(--ink-3, #98A5B1); }
 * { scrollbar-width: thin; scrollbar-color: var(--line-2, #D5DAE0) transparent; }
 
-/* SPRINT-UID-R15：卡片悬停轻交互（一致 180ms 过渡，prefers-reduced-motion 由主题层兜底） */
-.el-card { transition: box-shadow 180ms ease; }
-
 /* 禁止 body 滚动（UID-02 §一.2：内容区是唯一滚动容器；body 滚动会错位水印与 sticky） */
 body { overflow: hidden; }
 
 .pl-page { padding: 0; }
 
-/* SPRINT-UI-1 P2：页面载入递进显现（路由容器直接子元素 60ms 递进 fade-up；
-   仅入挂载时触发一次，tab 内切换不重建不重播；prefers-reduced-motion 兜底） */
-.pl-page > * { animation: pl-page-in 240ms ease both; }
-.pl-page > *:nth-child(1) { animation-delay: 0ms; }
-.pl-page > *:nth-child(2) { animation-delay: 60ms; }
-.pl-page > *:nth-child(3) { animation-delay: 120ms; }
-.pl-page > *:nth-child(4) { animation-delay: 160ms; }
-.pl-page > *:nth-child(n+5) { animation-delay: 200ms; }
-@keyframes pl-page-in {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: none; }
-}
+/* R43：页面载入动效改为「整页 150ms 淡入」（规则在 protech-console.css §12）。
+   原「路由容器直接子元素 60ms 递进 fade-up」是装饰性动效，生产工具里不需要；
+   本块保留 reduced-motion 豁免（验收 16 断言锚点）。 */
 @media (prefers-reduced-motion: reduce) {
-  .pl-page > * { animation: none; }
+  .pl-page, .pl-page > * { animation: none; }
 }
 
 .pl-toolbar {
-  margin-bottom: 12px;
+  margin-bottom: 16px;
   display: flex;
   gap: 8px;
   align-items: center;
@@ -85,7 +73,7 @@ body { overflow: hidden; }
 }
 
 .pl-theme-card {
-  border: 2px solid var(--line-2);
+  border: 1px solid var(--line-2);
   border-radius: var(--r-3, 6px);
   padding: 12px;
   cursor: pointer;
@@ -95,7 +83,7 @@ body { overflow: hidden; }
 
 .pl-theme-card:hover { box-shadow: var(--elev-2); }
 
-.pl-theme-card.is-active { border-color: var(--pri-500, #1F7B8C); }
+.pl-theme-card.is-active { border-color: var(--pri-500, #1F7B8C); box-shadow: 0 0 0 1px var(--pri-500, #1F7B8C); }
 
 .pl-theme-swatch { height: 44px; border-radius: var(--r-2, 4px); margin-bottom: 8px; }
 
@@ -112,7 +100,7 @@ body { overflow: hidden; }
 .pl-block-alert {
   display: flex; align-items: center; gap: 10px; min-height: 40px;
   padding: 8px 12px; border-radius: var(--r-2);
-  background: var(--danger-bg); border-left: 3px solid var(--danger);
+  background: var(--danger-bg); border: 1px solid var(--danger);
   margin: 8px 0;
 }
 .pl-block-alert .pl-block-code {

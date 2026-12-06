@@ -26,7 +26,7 @@
    [A] 可直接粘贴的压缩版 —— 下面这一整段（单行）就是全部内容
    ------------------------------------------------------------------------ */
 
-try{var s=localStorage.getItem("protech:ui:pref:v1"),p=s?JSON.parse(s):{},h=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light",m=p.v>1?"system":(p.mode=="light"||p.mode=="dark"||p.mode=="system"?p.mode:"system"),t=/^t(1[0-9]|20|[1-9])$/.test(p.theme)?p.theme:"t1",d=/^(compact|comfortable|standard|default)$/.test(p.density)?(p.density=="default"?"standard":p.density):"standard",c=p.contrast=="high"?"high":"normal",r=m=="system"?q:m;h.dataset.theme=t;h.dataset.mode=r;h.dataset.density=d;h.dataset.contrast=c;h.style.colorScheme=r}catch(e){}
+try{var s=localStorage.getItem("protech:ui:pref:v1"),p=s?JSON.parse(s):{},h=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light",m=p.v>1?"system":(p.mode=="light"||p.mode=="dark"||p.mode=="system"?p.mode:"system"),t=/^t(1[0-9]|2[0-1]|[1-9])$/.test(p.theme)?p.theme:"t21",d=/^(compact|comfortable|standard|default)$/.test(p.density)?(p.density=="default"?"standard":p.density):"standard",c=p.contrast=="high"?"high":"normal",r=m=="system"?q:m;h.dataset.theme=t;h.dataset.mode=r;h.dataset.density=d;h.dataset.contrast=c;h.style.colorScheme=r}catch(e){}
 
 /* ---------------------------------------------------------------------------
    [B] 注释版 —— 与 [A] 语义完全等价，仅供阅读/评审，不要直接粘贴这一版
@@ -53,13 +53,13 @@ try {
         ? pref.mode
         : "system";                       // 默认 跟随系统（phase2 §5.3）
 
-  // 4.2 theme：合法 key 用正则判定（比数组 indexOf 省字节）—— t1–t20（t15–t20 品牌主题）。
-  //     三段并集：[1-9] | 1[0-9] | 20。
+  // 4.2 theme：合法 key 用正则判定（比数组 indexOf 省字节）—— t1–t21（t15–t20 品牌主题，t21 新版默认）。
+  //     三段并集：[1-9] | 1[0-9] | 2[0-1]。
   //     ⚠ 主题键白名单共三处必须同步：本脚本 / index.html 内联版 / 后端 AuthService.saveTheme，
   //       漏改本处的后果是「新主题首帧先画 t1 再被引擎纠正」= 每次刷新闪屏。
   //       t13/t14 上线（2026-11-21）时三处只同步了后端与引擎，本脚本与 index.html 仍停在 t1–t12，
   //       R42（2026-12）一并补齐。uid-acceptance 验收 21 逐键校验。
-  var theme = /^t(1[0-9]|20|[1-9])$/.test(pref.theme) ? pref.theme : "t1";   // 默认 t1 深岩青
+  var theme = /^t(1[0-9]|2[0-1]|[1-9])$/.test(pref.theme) ? pref.theme : "t21";  // 默认 t21 岩蓝（R43 新版默认主题；须与引擎 DEFAULTS.theme / 系统参数 app.theme.default 一致）
 
   // 4.3 density：standard(36) / comfortable(44) / compact(32)；兼容 phase2 §5.1 的旧写法 "default"
   //     ⚠ comfortable 必须认，否则用户存了 44px、首帧却按 36px 画，脚本接管后行高从 36 跳到 44
@@ -92,7 +92,7 @@ try {
      <head>
        <meta charset="utf-8" />
        <title>Protech</title>
-       <script>try{var s=localStorage.getItem("protech:ui:pref:v1"),p=s?JSON.parse(s):{},h=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light",m=p.v>1?"system":(p.mode=="light"||p.mode=="dark"||p.mode=="system"?p.mode:"system"),t=/^t(1[0-9]|20|[1-9])$/.test(p.theme)?p.theme:"t1",d=/^(compact|comfortable|standard|default)$/.test(p.density)?(p.density=="default"?"standard":p.density):"standard",c=p.contrast=="high"?"high":"normal",r=m=="system"?q:m;h.dataset.theme=t;h.dataset.mode=r;h.dataset.density=d;h.dataset.contrast=c;h.style.colorScheme=r}catch(e){}</script>
+       <script>try{var s=localStorage.getItem("protech:ui:pref:v1"),p=s?JSON.parse(s):{},h=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light",m=p.v>1?"system":(p.mode=="light"||p.mode=="dark"||p.mode=="system"?p.mode:"system"),t=/^t(1[0-9]|2[0-1]|[1-9])$/.test(p.theme)?p.theme:"t21",d=/^(compact|comfortable|standard|default)$/.test(p.density)?(p.density=="default"?"standard":p.density):"standard",c=p.contrast=="high"?"high":"normal",r=m=="system"?q:m;h.dataset.theme=t;h.dataset.mode=r;h.dataset.density=d;h.dataset.contrast=c;h.style.colorScheme=r}catch(e){}</script>
        <link rel="stylesheet" href="./element-plus/index.css" />
        <link rel="stylesheet" href="./theme-engine/protech-theme.css" />
        <link rel="stylesheet" href="./theme-engine/protech-components.css" />

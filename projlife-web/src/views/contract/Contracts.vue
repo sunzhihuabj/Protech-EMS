@@ -1,19 +1,16 @@
 <template>
   <div class="pl-page">
+    <!-- R43 控制台重设计（台账页模板）：页头由布局按路由渲染；卡片内 = 筛选行 + 表格（左右下出血到卡片边）；
+         批量操作走 PtTable 的 batch 插槽（原页面自绘的批量条），行内操作单行排列、操作列按内容自适应。功能与按钮不变。 -->
     <el-card shadow="never">
-      <div v-if="selectedRows.length" class="pl-batch-bar">
-        已选 <b>{{ selectedRows.length }}</b> 条
-        <span v-if="selectedRows.length > 50" class="danger-ink">（超 50 条建议导出处理）</span>
-        <el-button size="mini" type="primary" icon="el-icon-s-check" @click="batchSubmitReview">批量提交评审</el-button>
-      </div>
       <div class="pl-toolbar">
-        <el-input v-model="query.keyword" placeholder="合同名称/编号" size="small" style="width: 220px" clearable @keyup.enter.native="load" />
-        <el-select v-model="query.status" size="small" style="width: 130px" clearable placeholder="状态" @change="load">
+        <el-input v-model="query.keyword" placeholder="合同名称 / 编号" style="width: 240px" clearable @keyup.enter.native="load" />
+        <el-select v-model="query.status" style="width: 140px" clearable placeholder="状态" @change="load">
           <el-option v-for="s in statuses" :key="s.value" :value="s.value" :label="s.label" />
         </el-select>
-        <el-button size="small" type="primary" icon="el-icon-search" @click="load">查询</el-button>
+        <el-button type="primary" @click="load"><pt-icon name="search" :size="14" />查询</el-button>
         <div class="spacer"></div>
-        <el-button v-permission="'contract:create'" size="small" type="primary" icon="el-icon-plus" @click="openCreate">合同起草</el-button>
+        <el-button v-permission="'contract:create'" type="primary" @click="openCreate"><pt-icon name="plus" :size="14" />合同起草</el-button>
       </div>
 
       <pt-table :columns="columns" :data="records" :loading="loading" :total="total"
@@ -22,20 +19,24 @@
                 @page-change="load"
           selectable
           @selection-change="rows => selectedRows = rows">
+        <template slot="batch" slot-scope="{ count }">
+          <span v-if="count > 50" class="danger-ink">（超 50 条建议导出处理）</span>
+          <el-button type="primary" @click="batchSubmitReview"><pt-icon name="badge-check" :size="14" />批量提交评审</el-button>
+        </template>
         <template slot="cell-contractNo" slot-scope="{ value }">{{ value || '（未用印）' }}</template>
         <template slot="cell-status" slot-scope="{ row }">
           <pt-status-tag :value="row.status" :dict="statusDict" />
           <el-tag v-if="row.invoiceFrozen" size="mini" type="danger" style="margin-left: 4px">冻结</el-tag>
         </template>
         <template slot="actions" slot-scope="{ row }">
-          <el-button size="mini" type="text" @click.stop="openSummary(row)">摘要</el-button>
-          <el-button v-if="row.status === 'DRAFT'" size="mini" type="text" @click.stop="submitReview(row)">提交评审</el-button>
-          <el-button v-if="row.status === 'REVIEWED'" size="mini" type="text" @click.stop="seal(row)">用印登记</el-button>
-          <el-button v-if="row.status === 'SIGNED'" size="mini" type="text" @click.stop="filing(row)">建档备案</el-button>
-          <el-button size="mini" type="text" @click.stop="aiRisk(row)">AI 风险</el-button>
-          <el-button size="mini" type="text" @click.stop="aiExtract(row)">AI 提取</el-button>
-          <el-button v-if="row.contractNo" size="mini" type="text" @click.stop="change(row)">变更</el-button>
-          <el-button v-if="row.status === 'PERFORMING'" size="mini" type="text" @click.stop="receipt(row)">录入收款</el-button>
+          <el-button type="text" @click.stop="openSummary(row)">摘要</el-button>
+          <el-button v-if="row.status === 'DRAFT'" type="text" @click.stop="submitReview(row)">提交评审</el-button>
+          <el-button v-if="row.status === 'REVIEWED'" type="text" @click.stop="seal(row)">用印登记</el-button>
+          <el-button v-if="row.status === 'SIGNED'" type="text" @click.stop="filing(row)">建档备案</el-button>
+          <el-button type="text" @click.stop="aiRisk(row)">AI 风险</el-button>
+          <el-button type="text" @click.stop="aiExtract(row)">AI 提取</el-button>
+          <el-button v-if="row.contractNo" type="text" @click.stop="change(row)">变更</el-button>
+          <el-button v-if="row.status === 'PERFORMING'" type="text" @click.stop="receipt(row)">录入收款</el-button>
         </template>
       </pt-table>
     </el-card>
@@ -69,29 +70,32 @@
             <el-descriptions-item label="开票冻结">{{ summaryData.invoiceFrozen ? '是' : '否' }}</el-descriptions-item>
           </el-descriptions>
           <!-- R31：AI 智能摘要（Hermes 生成要点；AI 不可用走规则摘要兜底，engine 标记） -->
-          <div style="margin-top: 12px">
-            <el-button size="small" type="primary" icon="el-icon-magic-stick" :loading="aiSumLoading"
-                       @click="genAiSummary">AI 生成要点摘要</el-button>
+          <div class="ct-ai-actions">
+            <el-button type="primary" :loading="aiSumLoading" @click="genAiSummary"><pt-icon name="wand-sparkles" :size="14" />AI 生成要点摘要</el-button>
           </div>
-          <el-card v-if="aiSummary" shadow="never" style="margin-top: 10px">
-            <div slot="header" style="font-size: 12px; color: var(--ink-2)">
-              AI 要点摘要 · {{ aiSummary.engine === 'hermes' ? 'Hermes 生成' : '规则摘要（AI 降级）' }}
-              <el-tag v-if="aiSummary.engine === 'hermes' && aiSummary.confidence !== null" size="mini" style="margin-left: 6px">conf {{ aiSummary.confidence }}</el-tag>
+          <div v-if="aiSummary" class="pt-ai-panel">
+            <div class="pt-ai-head">
+              <span class="pt-ai-title">AI 要点摘要</span>
+              <pt-status-tag :value="aiSummary.engine === 'hermes' ? 'GREEN' : 'YELLOW'"
+                             :dict="{ GREEN: 'Hermes 生成', YELLOW: '规则摘要（AI 降级）' }" />
+              <span v-if="aiSummary.engine === 'hermes' && aiSummary.confidence !== null" class="pt-ai-meta">置信度 {{ aiSummary.confidence }}</span>
             </div>
-            <p style="margin: 0 0 8px; line-height: 1.7">{{ aiSummary.summary }}</p>
-            <template v-if="aiSummary.highlights && aiSummary.highlights.length">
-              <div style="font-size: 12px; color: var(--ink-2); margin-bottom: 4px">要点</div>
-              <div v-for="(h, i) in aiSummary.highlights" :key="'h' + i" style="font-size: 13px">· {{ h }}</div>
-            </template>
-            <template v-if="aiSummary.riskHints && aiSummary.riskHints.length">
-              <div style="font-size: 12px; color: var(--ink-2); margin: 8px 0 4px">需关注</div>
-              <div v-for="(r, i) in aiSummary.riskHints" :key="'r' + i" style="font-size: 13px">· {{ r }}</div>
-            </template>
-            <template v-if="aiSummary.nextActions && aiSummary.nextActions.length">
-              <div style="font-size: 12px; color: var(--ink-2); margin: 8px 0 4px">下一步建议</div>
-              <div v-for="(n, i) in aiSummary.nextActions" :key="'n' + i" style="font-size: 13px">· {{ n }}</div>
-            </template>
-          </el-card>
+            <p class="pt-ai-summary">{{ aiSummary.summary }}</p>
+            <div class="pt-ai-grid">
+              <div v-if="aiSummary.highlights && aiSummary.highlights.length" class="pt-ai-group">
+                <div class="pt-ai-group-title">要点</div>
+                <ul><li v-for="(h, i) in aiSummary.highlights" :key="'h' + i">{{ h }}</li></ul>
+              </div>
+              <div v-if="aiSummary.riskHints && aiSummary.riskHints.length" class="pt-ai-group">
+                <div class="pt-ai-group-title is-risk">需关注</div>
+                <ul><li v-for="(r, i) in aiSummary.riskHints" :key="'r' + i">{{ r }}</li></ul>
+              </div>
+              <div v-if="aiSummary.nextActions && aiSummary.nextActions.length" class="pt-ai-group">
+                <div class="pt-ai-group-title">下一步建议</div>
+                <ul><li v-for="(n, i) in aiSummary.nextActions" :key="'n' + i">{{ n }}</li></ul>
+              </div>
+            </div>
+          </div>
         </template>
       </div>
       <div slot="footer">
@@ -142,7 +146,7 @@
             <el-input-number v-model="plan.percentage" :min="0" :max="1" :step="0.05" style="width: 34%" />
             <el-button size="mini" type="text" @click="form.paymentPlans.splice(idx, 1)">删除</el-button>
           </div>
-          <el-button size="mini" @click="form.paymentPlans.push({ phaseName: '', percentage: 0.3 })">+ 阶段</el-button>
+            <el-button @click="form.paymentPlans.push({ phaseName: '', percentage: 0.3 })"><pt-icon name="plus" :size="14" />阶段</el-button>
         </el-form-item>
         <el-form-item label="签订/生效日" prop="signDate" required>
           <el-date-picker v-model="form.signDate" type="date" value-format="yyyy-MM-dd" placeholder="签订" style="width: 48%" />
@@ -552,9 +556,10 @@ export default {
 </script>
 
 <style scoped>
-.extract-row { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
-.extract-key { width: 130px; color: var(--ink-4); font-size: 12px; flex-shrink: 0; }
+.extract-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.extract-key { width: 130px; color: var(--ink-3); font-size: 12px; flex-shrink: 0; }
 
-.pl-batch-bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; margin-bottom: 8px;
-  background: var(--pri-soft, #eef4ff); border: 1px solid var(--pri-200, #b7ccf7); border-radius: var(--r-2, 6px); }
+/* AI 要点摘要（合同摘要弹窗内）：面板样式是全局 .pt-ai-panel（protech-console.css），这里只留按钮行的间距 */
+.ct-ai-actions { margin-top: 4px; }
+.ct-ai-actions + .pt-ai-panel { margin-top: 12px; }
 </style>

@@ -15,7 +15,7 @@ export default new Vuex.Store({
     user: null,
     permissions: [],
     menus: [],
-    defaultTheme: 't1',
+    defaultTheme: 't21',            // R43：新版默认主题（与系统参数 app.theme.default / 引擎 DEFAULTS 同值）
     unread: 0
   },
   getters: {
@@ -35,10 +35,10 @@ export default new Vuex.Store({
       state.user = me
       state.permissions = me.permissions || []
       state.menus = me.menus || []
-      state.defaultTheme = me.defaultTheme || 't1'
+      state.defaultTheme = me.defaultTheme || 't21'
     },
     SET_UNREAD(state, count) {
-      state.unread = count || 0
+      state.unread = Number(count) || 0   // 接口可能给字符串 "0"，转数值后 0 才能触发角标隐藏
     },
     SET_DEFAULT_THEME(state, theme) {
       state.defaultTheme = theme

@@ -76,15 +76,15 @@ export default {
 
 <style scoped>
 .pt-board-card {
-  position: relative; width: 100%; padding: 16px; border-radius: var(--r-3, 6px);
-  background: var(--surface); border: 1px solid var(--line-2); box-shadow: var(--elev-1);
+  position: relative; width: 100%; padding: 16px; border-radius: var(--r-3, 10px);
+  background: var(--surface); border: 1px solid var(--line);
   margin-bottom: 8px;
 }
 .pt-board-card.is-escalated { border-color: var(--danger-ink); }
 .pt-board-card.is-missing { border: 1px dashed var(--danger); }
 .pt-board-card-todo {
   position: absolute; top: 8px; right: 8px; height: 22px; padding: 0 8px;
-  font-size: 12px; color: var(--ink-2); background: var(--surface-3); border-radius: var(--r-1, 2px);
+  font-size: 12px; color: var(--ink-2); background: var(--surface-3); border-radius: var(--tag-radius, var(--r-1));
 }
 .pt-bc-title {
   font-size: 14px; line-height: 22px; color: var(--ink); word-break: break-all;
@@ -98,13 +98,13 @@ export default {
 .pt-bc-block { font-size: 12px; color: var(--ink-2); word-break: break-all; }
 .pt-bc-escalated {
   height: 22px; padding: 0 8px; font-size: 12px; color: var(--ink-2);
-  background: var(--surface-3); border-radius: var(--r-1, 2px); /* 中性 Tag，不用红色（UID-03 §2.2(d)） */
+  background: var(--surface-3); border-radius: var(--tag-radius, var(--r-1)); /* 中性 Tag，不用红色（UID-03 §2.2(d)） */
 }
 .pt-bc-escalated-text { margin-top: 6px; font-size: 12px; color: var(--danger-ink); font-variant-numeric: tabular-nums; }
 /* 缺项位 = danger-bg 底 + 2px dashed 围框（内缩 2px）+ 12px 文案（UID-03 §2.2(c)） */
 .pt-bc-missing {
   display: inline-block; padding: 1px 6px; margin: -1px -2px;
-  background: var(--danger-bg); border: 2px dashed var(--danger); border-radius: var(--r-1, 2px);
+  background: var(--danger-bg); border: 2px dashed var(--danger); border-radius: var(--r-1, 4px);
   color: var(--danger-ink); font-size: 12px;
 }
 </style>

@@ -106,8 +106,8 @@ theme_css = (WEB / 'src' / 'theme' / 'protech-theme.css').read_text(encoding='ut
 tag_bad = []
 if 'border-radius: var(--tag-radius' not in comp_css:
     tag_bad.append('.pl-tag 未引用 --tag-radius 令牌')
-if '--tag-radius:2px' not in theme_css:
-    tag_bad.append('根令牌缺 --tag-radius:2px（UID-01 默认口径）')
+if '--tag-radius:4px' not in theme_css:   # R43 控制台重设计：默认圆角 2 → 4
+    tag_bad.append('根令牌缺 --tag-radius:4px（R43 默认口径）')
 if 'html[data-theme="t13"]' not in comp_css or '--tag-radius:999px' not in comp_css:
     tag_bad.append('t13 胶囊覆写缺失（--tag-radius:999px）')
 # 业务层硬覆盖扫描：views/ 内对 pl-tag 的 radius 覆盖（规范↔实现漂移防线）
@@ -118,7 +118,7 @@ for f in vue_files:
         hard_override.append(f"{f.relative_to(WEB)}")
 if hard_override:
     tag_bad.append('业务层硬覆盖 radius：' + '; '.join(hard_override))
-ok.append(f'验收 14 Tag 圆角令牌化：.pl-tag 走 --tag-radius（默认 2px，t13 胶囊），硬覆盖 {len(hard_override)} 处'
+ok.append(f'验收 14 Tag 圆角令牌化：.pl-tag 走 --tag-radius（默认 4px，t13 胶囊），硬覆盖 {len(hard_override)} 处'
           + (f' → {tag_bad}' if tag_bad else ''))
 if tag_bad:
     fail.append('Tag 圆角令牌化违规：' + '; '.join(tag_bad))

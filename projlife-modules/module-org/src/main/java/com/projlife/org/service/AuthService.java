@@ -226,12 +226,13 @@ public class AuthService {
      *  R42：键范围 t1-t20（t15-t20 为品牌主题）；密度补 standard——它是前端 canonical 值
      *  （theme.js DENSITIES / 引擎 DENSITIES），原正则只认旧写法 default，默认密度下切换主题
      *  持久化被 400 拒（S42-①）。default 保留以兼容 phase2 §5.1 旧偏好串。
+     *  R43：键范围扩到 t21（新版默认主题「岩蓝」）。
      *  主题键白名单共三处，必须同步：本处 / index.html 防闪脚本 / protech-theme-init.js
      *  （uid-acceptance 验收 21 逐键机器校验）；增减主题时三处一并改。 */
     private static final java.util.regex.Pattern PLAIN_THEME =
-            java.util.regex.Pattern.compile("^$|^t(1[0-9]|20|[1-9])$");
+            java.util.regex.Pattern.compile("^$|^t(1[0-9]|2[0-1]|[1-9])$");
     private static final java.util.regex.Pattern PREF_JSON = java.util.regex.Pattern.compile(
-            "^\\{\"theme\":\"t(1[0-9]|20|[1-9])\"(,\"mode\":\"(light|dark|system)\")?"
+            "^\\{\"theme\":\"t(1[0-9]|2[0-1]|[1-9])\"(,\"mode\":\"(light|dark|system)\")?"
                     + "(,\"density\":\"(standard|default|comfortable|compact)\")?\\}$");
 
     @Transactional

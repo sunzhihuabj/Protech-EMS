@@ -13,9 +13,10 @@ function preview(m) {
   return { bg: m['bg'], ink: m['ink'], ink3: m['ink-3'], line: m['line'], btn: m['btn-pri-bg'], btnInk: m['btn-pri-ink'] }
 }
 
-/** 20 套主题元数据（t1~t14 基础 14 套 + t15~t20 大厂品牌风格 6 套；小样A「深岩」即 t1）。
+/** 21 套主题元数据（t1~t14 基础 14 套 + t15~t20 大厂品牌风格 6 套 + t21 新版默认；小样A「深岩」即 t1）。
  *  名称/档位/主色梯度/分组，供外观面板渲染；色值唯一来源 tokens.json。
- *  group：base=基础主题（渐变色块卡片）；brand=品牌风格（亮暗双面缩略图卡片 + 取值说明 note）。
+ *  group：base=基础主题（渐变色块卡片）；brand=品牌风格（亮暗双面缩略图卡片 + 取值说明 note）；
+ *  next=新版默认（R43 控制台重设计，面板置顶）。
  *  品牌主题暗态的主色可能与亮态不同（tokens.json 的 dark-pri），darkPri 取暗态实际那一档。 */
 export const THEMES = tokens.themes.map(t => ({
   key: t.key,
@@ -23,7 +24,7 @@ export const THEMES = tokens.themes.map(t => ({
   grade: t.grade,
   p500: t.pri['500'],
   p800: t.pri['800'],
-  group: t.group === 'brand' ? 'brand' : 'base',
+  group: t.group || 'base',
   note: t.note || '',
   light: preview(t.light),
   dark: preview(t.dark),
@@ -111,10 +112,11 @@ export function applyDensity(density) {
   }
 }
 
-/** 清除本地偏好并回到引擎默认（t1 + system + standard）；服务端偏好由调用方另行清空 */
+/** 清除本地偏好并回到引擎默认（t21 + system + standard）；服务端偏好由调用方另行清空。
+ *  不传 defaultTheme 时回落新版默认主题 t21（R43；须与引擎 DEFAULTS.theme / 系统参数 app.theme.default 同值） */
 export function resetLocalTheme(defaultTheme) {
   try { localStorage.removeItem('protech:ui:pref:v1') } catch (e) { /* 无痕模式忽略 */ }
-  applyTheme(defaultTheme || 't1')
+  applyTheme(defaultTheme || 't21')
   applyMode('system')
   applyDensity('standard')
 }
@@ -123,7 +125,7 @@ export function currentTheme() {
   if (ProtechTheme && ProtechTheme.get) {
     return ProtechTheme.get().theme
   }
-  return document.documentElement.getAttribute('data-theme') || 't1'
+  return document.documentElement.getAttribute('data-theme') || 't21'
 }
 
 export default { applyTheme, applyMode, applyDensity, resetLocalTheme, currentTheme, THEMES, MODES, DENSITIES }

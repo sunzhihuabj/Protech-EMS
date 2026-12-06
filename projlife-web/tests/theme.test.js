@@ -222,7 +222,7 @@ describe('R42：偏好回放不清随动记忆（保存 → fetchMe 回放的链
   })
 })
 
-describe('resetLocalTheme：清偏好键 + 回默认三元（t1/system/standard）', () => {
+describe('resetLocalTheme：清偏好键 + 回默认三元（t21/system/standard）', () => {
   it('从 t14/dark/compact 重置：偏好三元键与随动记忆全部清除', () => {
     __state.theme = 't14'
     __state.mode = 'dark'
@@ -234,10 +234,10 @@ describe('resetLocalTheme：清偏好键 + 回默认三元（t1/system/standard�
 
     expect(kv.has(PREF_KEY)).toBe(false)        // 偏好三元键清除
     expect(kv.has(PREV_MODE_KEY)).toBe(false)   // 随动记忆清除
-    expect(ProtechTheme.setTheme).toHaveBeenLastCalledWith('t1', { defer: 120 })
+    expect(ProtechTheme.setTheme).toHaveBeenLastCalledWith('t21', { defer: 120 })
     expect(ProtechTheme.setDensity).toHaveBeenLastCalledWith('standard')
     expect(ProtechTheme.setMode).toHaveBeenLastCalledWith('system') // 默认三元 mode
-    expect(__state.theme).toBe('t1')
+    expect(__state.theme).toBe('t21')
     expect(__state.mode).toBe('system')
     expect(__state.density).toBe('standard')
   })
@@ -276,9 +276,9 @@ describe('鲁棒性与静态导出', () => {
     expect(currentTheme()).toBe('t14')
   })
 
-  it('THEMES/MODES/DENSITIES：20 套主题元数据齐全（14 基础 + 6 品牌风格，tokens.json 唯一来源）', () => {
+  it('THEMES/MODES/DENSITIES：21 套主题元数据齐全（14 基础 + 6 品牌风格 + 1 新版默认，tokens.json 唯一来源）', () => {
     expect(THEMES.map(t => t.key)).toEqual(tokens.themes.map(t => t.key))
-    expect(THEMES).toHaveLength(20)
+    expect(THEMES).toHaveLength(21)
     const t14 = THEMES.find(t => t.key === 't14')
     expect(t14.name).toBe('玄青驾驶舱')
     expect(t14.p500).toBe('#22B8A2')
@@ -290,6 +290,8 @@ describe('鲁棒性与静态导出', () => {
   it('R42 品牌风格单独成组：外观面板分两区，基础 14 套的 group 不受影响', () => {
     expect(THEMES.filter(t => t.group === 'brand').map(t => t.key)).toEqual(['t15', 't16', 't17', 't18', 't19', 't20'])
     expect(THEMES.filter(t => t.group === 'base')).toHaveLength(14)
+    // R43：新版默认主题单独成组，外观面板置顶展示；不走 brand（无取值说明卡）也不混入基础 14 套
+    expect(THEMES.filter(t => t.group === 'next').map(t => t.key)).toEqual(['t21'])
     // 每套品牌主题都带取值说明（原值/派生清单）与亮暗两面的预览色，供面板缩略图与悬停说明使用
     for (const t of THEMES.filter(x => x.group === 'brand')) {
       expect(t.note.length).toBeGreaterThan(20)

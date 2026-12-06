@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * ① 密度 "standard"——前端 canonical 值（theme.js DENSITIES / 引擎 DENSITIES），原正则只认旧写法 default，
  *    默认密度下切换主题 → 服务端持久化 400（本地已切、刷新即回弹）；
  * ② 品牌主题键 t15-t20——原正则范围 t1-t14。
+ * ③ 新版默认主题键 t21（R43 控制台重设计）——原正则范围 t1-t20；用例收尾的越界键顺延为 t22。
  * 同时钉住安全属性不回退：越界键 / 任意串 / 非法 mode 仍须拒绝（防任意串入库，R21 P0-2.3）。
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -98,13 +99,33 @@ class S42ThemeWhitelistTest {
     @DisplayName("S42-④：越界键 / 任意串 / 非法 mode 仍被拒绝（安全属性不回退）")
     void outOfRangeAndGarbageRejected() {
         loginAs("biz@demo");
-        assertEquals(1001, code(putTheme("t21")), "t21 未注册，应拒（1001）");
+        assertEquals(1001, code(putTheme("t22")), "t22 未注册，应拒（1001）");
         assertEquals(1001, code(putTheme("t1;drop")), "任意串应拒");
         assertEquals(1001, code(putTheme("{\"theme\":\"t20\",\"mode\":\"neon\"}")), "非法 mode 应拒");
     }
 
     @Test
     @Order(5)
+    @DisplayName("S42-⑥：新版默认主题 t21 岩蓝——纯键与偏好三元均可持久化并原样回读（R43）")
+    void nextDefaultThemeAcceptedAndEchoed() {
+        loginAs("biz@demo");
+        assertEquals(0, code(putTheme("t21")), "新版默认主题纯键 t21 应可持久化");
+        String pref = "{\"theme\":\"t21\",\"mode\":\"light\",\"density\":\"standard\"}";
+        assertEquals(0, code(putTheme(pref)), "t21 偏好三元应可持久化");
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        Map<?, ?> me = rest.exchange("/api/v1/auth/me", HttpMethod.GET, new HttpEntity<>(headers), Map.class).getBody();
+        Object stored = ((Map<?, ?>) me.get("data")).get("themeCode");
+        assertEquals(pref, String.valueOf(stored), "/auth/me 应原样回读 t21 偏好串");
+        // 系统默认主题随 /auth/me 下发（前端 store.defaultTheme 的数据源）；
+        // 测试库由 Flyway 从 V1 跑到 V41：V2 种子是 t1、V41 切到 t21——断言等于 t21 即证明 V41 生效
+        assertEquals("t21", String.valueOf(((Map<?, ?>) me.get("data")).get("defaultTheme")),
+                "系统默认主题应为 t21（V41）");
+    }
+
+    @Test
+    @Order(6)
     @DisplayName("S42-⑤：清空偏好跟随默认（用例收尾，还原 biz@demo）")
     void cleanup() {
         loginAs("biz@demo");

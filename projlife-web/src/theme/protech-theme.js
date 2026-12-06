@@ -36,7 +36,7 @@
   var DEFER_MS = 250;           // phase2 §6.2：方向键连扫防抖，跳色收敛到 ≤1 次
 
   var DEFAULTS = {
-    theme: 't1',                // phase2 §5.3：默认 t1 深岩青
+    theme: 't21',               // R43：默认 t21 岩蓝（新版默认主题）；phase2 §5.3 原为 t1 深岩青，仍可选
     mode: 'system',             // phase2 §5.3：默认跟随系统
     density: 'standard',
     contrast: 'normal'
@@ -50,7 +50,7 @@
      面板拿它拼 class / data-grade，不要拿中文串做 switch。 */
   var GRADE_KEYS = { '推荐': 'recommended', '可用': 'usable', '实验': 'experimental', '反例': 'counter' };
 
-  /* -------------------------------------------------- 主题元数据（t1~t14 基础 + t15~t20 品牌）
+  /* -------------------------------------------------- 主题元数据（t1~t14 基础 + t15~t20 品牌 + t21 新版默认，共 21 个）
      数据来源与权威性（改档位/色值前先读这段）：
      · 色值 p200/p300/p500/p600/p800 + darkSurface：取自 spec/tokens.json 与
        protech-theme.css（运行时真正渲染的那份）。**12 套 = 全量，无 disabled，无隐藏。**
@@ -109,7 +109,10 @@
    { key: 't17', name: 'Stripe 柔紫', grade: '推荐', order: 16, hue: 248, hueActual: 247.7, hueUsable: true,  chroma: 112.2, accent: '#533AFD', p200: '#B9B9F9', p300: '#908CFB', p500: '#533AFD', p600: '#4434D4', p800: '#252470', ds: '#193047', dp3: '#908CFB', dpt: '#9C96FE' },
    { key: 't18', name: 'IBM 碳蓝', grade: '推荐', order: 17, hue: 219, hueActual: 219.2, hueUsable: true,  chroma: 91.2, accent: '#0F62FE', p200: '#BCD3FF', p300: '#87B0FE', p500: '#0F62FE', p600: '#0050E6', p800: '#072674', ds: '#262626', dp3: '#2C75FE', dpt: '#6FA1FE' },
    { key: 't19', name: 'SAP 应用蓝', grade: '推荐', order: 18, hue: 215, hueActual: 215.1, hueUsable: true,  chroma: 74.2, accent: '#6BC0FF', p200: '#C2D7F4', p300: '#8CB3EB', p500: '#0057D2', p600: '#0040B0', p800: '#022879', ds: '#13203D', dp3: '#4378A8', dpt: '#6BC0FF' },
-   { key: 't20', name: 'Retool 骨炭', grade: '实验', order: 19, hue: 0,   hueActual: 0,     hueUsable: false, chroma: 0,    accent: '#518DD2', p200: '#B8B8B6', p300: '#949492', p500: '#151515', p600: '#0E0E0E', p800: '#000000', ds: '#242424', dp3: '#989991', dpt: '#E9EBDF', hueLabel: '无彩色 + 发送蓝 H212' }
+   { key: 't20', name: 'Retool 骨炭', grade: '实验', order: 19, hue: 0,   hueActual: 0,     hueUsable: false, chroma: 0,    accent: '#518DD2', p200: '#B8B8B6', p300: '#949492', p500: '#151515', p600: '#0E0E0E', p800: '#000000', ds: '#242424', dp3: '#989991', dpt: '#E9EBDF', hueLabel: '无彩色 + 发送蓝 H212' },
+   /* 新版默认主题（R43 控制台重设计，2026-12-06）：t21 岩蓝——Protech 自有配色，不是品牌借鉴。
+      主按钮亮暗同色（pri-500），暗态只把文字/图形用的主色换成 pri-300，与 t1-t14 的推断一致，无需 dp3/dpt。 */
+   { key: 't21', name: '岩蓝', grade: '推荐', order: 20, hue: 211, hueActual: 208.9, hueUsable: true,  chroma: 55.9, accent: null,      p200: '#ADD2F6', p300: '#7BB6EE', p500: '#1074D1', p600: '#0C60AE', p800: '#0B3B6B', ds: '#111826' }
   ];
 
   /* ------------------------------------------------ WCAG 相对亮度 / 对比度 */
@@ -449,7 +452,7 @@
 
   /**
    * 切换主题。
-   * @param {string} key TABLE 里的合法 key 之一（t1~t14 基础 + t15~t20 品牌，共 20 个）；非法 key = 空操作（不改状态、不写存储）
+   * @param {string} key TABLE 里的合法 key 之一（t1~t14 基础 + t15~t20 品牌 + t21 新版默认，共 21 个）；非法 key = 空操作（不改状态、不写存储）
    * @param {{defer?: number}} [opts] defer 毫秒；键盘方向键连扫请传 250
    */
   function setTheme(key, opts) {

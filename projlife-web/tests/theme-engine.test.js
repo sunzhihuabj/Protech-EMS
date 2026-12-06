@@ -36,7 +36,7 @@ describe('主题引擎 × tokens.json', () => {
     for (const key of keys) {
       expect(meta(key)).toBeTruthy()
     }
-    for (const bad of ['t21', 't0', 't1;drop', '', null, undefined]) {
+    for (const bad of ['t22', 't0', 't1;drop', '', null, undefined]) {
       const before = engine.get().theme
       engine.setTheme(bad)
       expect(engine.get().theme).toBe(before)
@@ -76,6 +76,17 @@ describe('主题引擎 × tokens.json', () => {
     expect(meta('t20').hueLabel).toBe('无彩色 + 发送蓝 H212')
     expect(meta('t15').hueLabel).toBe('H234')
     expect(meta('t15').hueUsable).toBe(true)
+  })
+
+  it('新版默认主题（R43）：引擎默认键 t21 已注册，暗态主色文本与 tokens.json 同色且对暗面实测 ≥ 4.5', () => {
+    expect(engine.DEFAULTS.theme).toBe('t21')
+    const m = meta('t21')
+    expect(m.name).toBe('岩蓝')
+    const t21 = tokens.themes.find(t => t.key === 't21')
+    expect(m.darkPriText.toUpperCase()).toBe(t21.dark['pri-text'].toUpperCase())
+    expect(m.darkPriTextContrast).toBeGreaterThanOrEqual(4.5)
+    expect(m.cDark).toBeGreaterThanOrEqual(3.0)
+    expect(m.hueLabel).toBe('H209')
   })
 
   it('setTheme 落到合法品牌键：状态与元数据同步切过去', () => {

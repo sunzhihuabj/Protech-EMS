@@ -257,6 +257,8 @@ html[data-mode='dark'] .el-button--primary:active {
 
 /* ---------------- Pagination / Tabs ---------------- */
 .el-pagination { color: var(--ink-2); }
+/* R43 运行态巡检抓到：Element 给「共 x 条 / 前往 x 页」单独写死了深灰字色（直接落在元素上，继承不到上面的 ink-2），暗态下读不出 */
+.el-pagination__total, .el-pagination__jump { color: var(--ink-2); }
 .el-pagination button { background-color: var(--surface); color: var(--ink-2); }
 .el-pagination .btn-prev, .el-pagination .btn-next { background-color: var(--surface); color: var(--ink-2); }
 .el-pager li { background-color: var(--surface); color: var(--ink-2); }

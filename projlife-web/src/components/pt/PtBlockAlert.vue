@@ -2,7 +2,7 @@
   <!-- 422 阻断条（三段式强制，UID-01 §7.4 / UID-03 §2.4(d) / V4-01 §6.2）：
        blockCode 徽标（12 mono）+ 一句话原因 + 「去处理 →」直达链接；不自动消失 -->
   <div class="pl-block-alert" role="alert" aria-live="assertive">
-    <i class="el-icon-warning-outline" aria-hidden="true"></i>
+    <pt-icon name="circle-alert" :size="16" class="pl-block-ico" />
     <span class="pl-block-code">{{ blockCode }}</span>
     <span class="pl-block-reason">{{ reason }}</span>
     <span v-if="detail" class="pl-block-detail">{{ detail }}</span>
@@ -43,5 +43,6 @@ export default {
 </script>
 
 <style scoped>
+.pl-block-ico { color: var(--danger-ink); flex-shrink: 0; }
 .pl-block-detail { font-size: 12px; color: var(--danger-ink); }
 </style>
