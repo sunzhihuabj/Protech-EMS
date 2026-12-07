@@ -1,7 +1,9 @@
 <template>
   <div class="pl-page">
-    <el-tabs v-model="tab" type="card">
+    <el-tabs v-model="tab">
       <el-tab-pane label="成本归集" name="items">
+        <!-- R44：页签内容区即一张卡（.pl-tab-body，规则在 protech-console.css §7） -->
+        <div class="pl-tab-body">
         <div class="pl-toolbar">
           <el-button v-permission="'cost:budget'" size="small" type="primary" icon="el-icon-plus" @click="itemDialog = true">归集成本（E-33 七项）</el-button>
         </div>
@@ -25,11 +27,13 @@
         <el-alert v-if="overrun" :title="'超支预警：' + overrun.level + ' — ' + overrun.message"
                   :type="overrun.level === 'RED' ? 'error' : overrun.level === 'YELLOW' ? 'warning' : 'info'"
                   :closable="false" show-icon style="margin-top: 10px" />
+        </div>
       </el-tab-pane>
 
       <el-tab-pane label="EVM" name="evm">
-        <el-card shadow="never">
-          <div slot="header"><b>挣值分析（SPI=EV/PV，CPI=EV/AC）</b></div>
+        <!-- R44：页签内容区即一张卡（.pl-tab-body + .pl-tab-title，规则在 protech-console.css §7） -->
+        <div class="pl-tab-body">
+          <div class="pl-tab-title">挣值分析（SPI=EV/PV，CPI=EV/AC）</div>
           <el-form inline size="small">
             <el-form-item label="项目ID"><el-input v-model.trim="evmForm.projectId" style="width: 80px" /></el-form-item>
             <el-form-item label="日期"><el-date-picker v-model="evmForm.date" type="date" value-format="yyyy-MM-dd" style="width: 130px" /></el-form-item>
@@ -47,11 +51,12 @@
             </el-descriptions-item>
             <el-descriptions-item label="口径">SPI&lt;1 进度滞后；CPI&lt;1 成本超支</el-descriptions-item>
           </el-descriptions>
-        </el-card>
+        </div>
       </el-tab-pane>
       <el-tab-pane label="成本快照" name="snapshot">
-        <el-card shadow="never">
-          <div slot="header"><b>手动成本快照（七项归集 + 三口径毛利，按日固化）</b></div>
+        <!-- R44：页签内容区即一张卡（.pl-tab-body，规则在 protech-console.css §7） -->
+        <div class="pl-tab-body">
+          <div class="pl-tab-title">手动成本快照（七项归集 + 三口径毛利，按日固化）</div>
           <el-form inline size="small">
             <el-form-item label="项目ID"><el-input v-model.trim="snapForm.projectId" style="width: 80px" /></el-form-item>
             <el-form-item label="快照日"><el-date-picker v-model="snapForm.date" type="date" value-format="yyyy-MM-dd" style="width: 130px" /></el-form-item>
@@ -74,7 +79,7 @@
             <el-descriptions-item label="毛利·阶段口径">{{ marginPct(snapResult.grossMarginStage) }}</el-descriptions-item>
           </el-descriptions>
           <el-empty v-else description="选择项目与日期后生成快照（金额与毛利按当日归集口径固化）" />
-        </el-card>
+        </div>
       </el-tab-pane>
     </el-tabs>
 
@@ -104,13 +109,15 @@
 
 <script>
 import http from '@/api/request'
-import { COST_TYPE } from '@/dicts/common'
+import { COST_TYPE, dictLabel } from '@/dicts/common'
 import { showError } from '@/api/request'
 
 export default {
   name: 'CostCenter',
   data() {
     return {
+      // Vue2 模板不解析模块导入：模板用到的字典常量/函数必须挂 data/methods（否则渲染期抛错、整页空白）
+      COST_TYPE,
       aiExplaining: false, aiRead: null,
       tab: 'items',
       types: ['MATERIAL', 'LABOR', 'EQUIPMENT', 'SUBCONTRACT', 'DESIGN', 'FINANCE', 'OTHER'],
@@ -122,6 +129,7 @@ export default {
     }
   },
   methods: {
+    dictLabel,
     async aiExplain() {
       this.aiExplaining = true
       http.post('/ai/explain-report', {

@@ -1,8 +1,10 @@
 <template>
   <div class="pl-page">
-    <el-tabs v-model="tab" type="card">
+    <el-tabs v-model="tab">
+      <!-- R44：页签内容区即一张卡（.pl-tab-body：工具条在卡内、表格左右下出血到卡边，规则在 protech-console.css §7） -->
       <!-- 数据源 -->
       <el-tab-pane label="数据源" name="sources">
+        <div class="pl-tab-body">
         <div class="pl-toolbar">
           <el-button v-permission="'bid:source:manage'" size="small" type="primary" icon="el-icon-plus" @click="srcDialog = true">登记数据源</el-button>
           <el-button size="small" icon="el-icon-refresh" @click="loadSources">刷新</el-button>
@@ -27,10 +29,12 @@
             </template>
           </el-table-column>
         </el-table>
+        </div>
       </el-tab-pane>
 
       <!-- 标讯公告 -->
       <el-tab-pane label="标讯公告" name="notices">
+        <div class="pl-tab-body">
         <div class="pl-toolbar">
           <el-select v-model="noticeLevel" size="small" style="width: 130px" clearable placeholder="匹配级别" @change="loadNotices">
             <el-option value="HIGH" label="高匹配" /><el-option value="MEDIUM" label="中匹配" /><el-option value="ARCHIVED" label="归档" />
@@ -51,10 +55,12 @@
             <el-button v-if="row.status === 'ACTIVE'" size="mini" type="text" @click.stop="push(row)">推送订阅</el-button>
           </template>
         </pt-table>
+        </div>
       </el-tab-pane>
 
       <!-- 订阅 -->
       <el-tab-pane label="我的订阅" name="subscribe">
+        <div class="pl-tab-body">
         <el-form inline size="small">
           <el-form-item label="关键词"><el-input v-model="sub.keywords" placeholder='["风电"]' style="width: 200px" /></el-form-item>
           <el-form-item label="区域"><el-input v-model="sub.regions" placeholder='["内蒙古"]' style="width: 160px" /></el-form-item>
@@ -63,6 +69,7 @@
           </el-form-item>
         </el-form>
         <p class="muted">命中订阅条件的公告将在推送后出现在消息中心（FR-BID-10/11）。</p>
+        </div>
       </el-tab-pane>
     </el-tabs>
 

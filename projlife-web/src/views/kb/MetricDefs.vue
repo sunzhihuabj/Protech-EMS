@@ -2,7 +2,6 @@
   <div class="pl-page">
     <el-card shadow="never" :body-style="{ padding: '16px' }">
       <div class="pl-toolbar">
-        <span style="font-weight:600">指标口径</span>
         <div class="spacer"></div>
         <el-button v-permission="'kb:metric:def'" size="small" type="primary" icon="el-icon-plus" @click="dialog = true">定义指标</el-button>
       </div>

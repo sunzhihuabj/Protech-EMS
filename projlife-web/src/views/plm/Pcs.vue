@@ -1,10 +1,11 @@
 <template>
   <!-- FR-PCS-01~11：PCS 工艺（过程控制文件 + 工艺路线 + 覆盖度矩阵，SPRINT-UID-R17 接线） -->
   <div class="pl-page">
-    <el-tabs v-model="tab" type="card">
+    <el-tabs v-model="tab">
       <!-- ① 工艺文件台账 -->
       <el-tab-pane label="工艺文件" name="docs">
-        <el-card shadow="never" :body-style="{ padding: '16px' }">
+        <!-- R44：页签内容区即一张卡（.pl-tab-body，规则在 protech-console.css §7） -->
+        <div class="pl-tab-body">
           <div class="pl-toolbar">
             <el-select v-model="query.productLine" size="small" style="width: 150px" clearable placeholder="产品线" @change="onFilter">
               <el-option v-for="l in productLines" :key="l" :value="l" :label="lineLabel(l)" />
@@ -34,11 +35,12 @@
               <el-button v-if="row.status === 'PUBLISHED'" v-permission="'pcs:manage'" size="mini" type="text" @click="pause(row)">暂停</el-button>
             </template>
           </pt-table>
-        </el-card>
+        </div>
       </el-tab-pane>
       <!-- ② 工艺路线（创建后回显步骤） -->
       <el-tab-pane label="工艺路线" name="routes">
-        <el-card shadow="never" :body-style="{ padding: '16px' }">
+        <!-- R44：页签内容区即一张卡（.pl-tab-body，规则在 protech-console.css §7） -->
+        <div class="pl-tab-body">
           <div class="pl-toolbar">
             <span class="muted">为已发布 BOM 版本定义工序路线（标准工时 / 关键工序 / 是否需检）</span>
             <div class="spacer"></div>
@@ -63,17 +65,18 @@
               <el-table-column prop="description" label="说明" min-width="140" />
             </el-table>
           </div>
-        </el-card>
+        </div>
       </el-tab-pane>
       <!-- ③ 覆盖度矩阵（FR-PCS-11） -->
       <el-tab-pane label="覆盖度矩阵" name="coverage">
-        <el-card shadow="never" :body-style="{ padding: '16px' }">
+        <!-- R44：页签内容区即一张卡（.pl-tab-body，规则在 protech-console.css §7） -->
+        <div class="pl-tab-body">
           <div class="pl-toolbar">
             <span class="muted">已发布 BOM × 已发布工艺文件 覆盖度（FR-PCS-11）</span>
             <div class="spacer"></div>
             <el-button size="small" icon="el-icon-refresh" @click="loadCoverage">刷新</el-button>
           </div>
-          <el-table :data="coverage" size="mini" border v-loading="covLoading">
+          <el-table :data="coverage" size="mini" v-loading="covLoading">
             <el-table-column label="产品线" width="140">
               <template slot-scope="{ row }">{{ lineLabel(row.productLine) }}</template>
             </el-table-column>
@@ -90,7 +93,7 @@
               </template>
             </el-table-column>
           </el-table>
-        </el-card>
+        </div>
       </el-tab-pane>
     </el-tabs>
 

@@ -84,7 +84,7 @@
 
 <script>
 import { PtFormSection, PtStatusTag } from '@/components/pt'
-import { REASONING } from '@/dicts/common'
+import { REASONING, dictLabel } from '@/dicts/common'
 import http, { showError } from '@/api/request'
 
 export default {
@@ -92,6 +92,8 @@ export default {
   components: { PtFormSection, PtStatusTag },
   data() {
     return {
+      // Vue2 模板不解析模块导入：模板用到的字典常量/函数必须挂 data/methods（否则渲染期抛错、整页空白）
+      REASONING,
       form: {
         model: 'z-ai/glm-5.3-flash', reasoning: 'minimal', toolsets: 'memory',
         maxTurns: 3, timeoutMs: 180000, allowHands: false, crossCheck: false, crossModel: 'google/gemma-4-e4b',
@@ -113,6 +115,7 @@ export default {
   },
   mounted() { this.load() },
   methods: {
+    dictLabel,
     load() {
       http.get('/ai/agent/config').then(body => { this.form = body.data }).catch(showError)
     },

@@ -8,13 +8,11 @@
 
       <!-- ②③④ PtTable：total 接 body.data.total（R32 教训）；时间列 fmtShort（UID-03 列表短格式口径，
            R34 残留已修——fmtShort 必须 methods 挂载，Vue2 模板不解析模块导入）；
-           标记已读操作保留（行内 actions，读态门控不变）；空态由 pt-table 内置 PtEmpty（禁裸文案） -->
+           标记已读操作保留（行内 actions，读态门控不变）；空态由 pt-table 内置 PtEmpty（禁裸文案）。
+           R44：工具条里只有一行与页面标题重复的「消息中心」，去掉后表格直接顶到卡内首行 -->
       <pt-table :columns="columns" :data="records" :loading="loading" :total="total"
                 :page.sync="page" @page-change="onPage" aria-label="消息中心"
                 empty-type="no-data" empty-label="消息">
-        <template slot="toolbar">
-          <b>消息中心</b>
-        </template>
         <template slot="cell-createdAt" slot-scope="{ row }">{{ fmtShort(row.createdAt) }}</template>
         <template slot="cell-isRead" slot-scope="{ row }">
           <!-- isRead(0/1) 非字典值域，保留原 el-tag info/danger 双态语义 -->

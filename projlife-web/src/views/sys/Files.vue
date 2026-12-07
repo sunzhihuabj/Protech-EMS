@@ -6,10 +6,11 @@
         <b>文件上传中心</b>
         <span class="muted">BR-07 仅输出水印合成件；无任何路径返回原文件</span>
       </div>
-      <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start">
+      <!-- R44：左上传 / 右列表两栏；列宽按内容收紧（原合计 870 宽，右栏放不下必横滚）；控件统一 32 高、表格不叠斑马纹 -->
+      <div class="file-cols">
         <!-- 上传区 -->
         <div class="upload-box">
-          <div style="font-weight: 600; margin-bottom: 8px">上传文件</div>
+          <div class="file-sub">上传文件</div>
           <el-upload
             class="uploader"
             action="/api/v1/files/upload"
@@ -21,48 +22,48 @@
             :on-success="onUploadSuccess"
             :on-error="onUploadError"
             drag>
-            <i class="el-icon-upload"></i>
+            <pt-icon name="upload" :size="36" class="file-upload-ico" />
             <div class="el-upload__text">拖拽文件到此处，或 <em>点击上传</em></div>
           </el-upload>
-          <div style="margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap">
-            <el-select v-model="bizForm.bizType" size="mini" style="width: 140px">
+          <div class="pl-toolbar file-upload-meta">
+            <el-select v-model="bizForm.bizType" style="width: 130px">
               <el-option value="COMMON" label="通用" />
               <el-option value="CONTRACT" label="合同附件" />
               <el-option value="PROJECT" label="项目交付物" />
               <el-option value="QC" label="质量报告" />
               <el-option value="FILING" label="建档资料" />
             </el-select>
-            <el-input v-model.trim="bizForm.bizId" size="mini" placeholder="业务单号（选填）" style="width: 140px" />
+            <el-input v-model.trim="bizForm.bizId" placeholder="业务单号（选填）" style="width: 130px" />
           </div>
         </div>
         <!-- 列表区 -->
         <div class="list-box">
-          <div style="font-weight: 600; margin-bottom: 8px">最近上传（按业务类型筛选）</div>
-          <div style="display: flex; gap: 8px; margin-bottom: 10px">
-            <el-select v-model="listBizType" size="mini" style="width: 140px" clearable placeholder="业务类型">
+          <div class="file-sub">最近上传（按业务类型筛选）</div>
+          <div class="pl-toolbar">
+            <el-select v-model="listBizType" style="width: 130px" clearable placeholder="业务类型">
               <el-option value="COMMON" label="通用" />
               <el-option value="CONTRACT" label="合同附件" />
               <el-option value="PROJECT" label="项目交付物" />
               <el-option value="QC" label="质量报告" />
               <el-option value="FILING" label="建档资料" />
             </el-select>
-            <el-input v-model.trim="listBizId" size="mini" placeholder="业务单号" style="width: 160px" clearable />
-            <el-button size="mini" type="primary" @click="loadList">查询</el-button>
+            <el-input v-model.trim="listBizId" placeholder="业务单号" style="width: 150px" clearable />
+            <el-button type="primary" @click="loadList"><pt-icon name="search" :size="14" />查询</el-button>
           </div>
-          <el-table :data="files" size="small" v-loading="listLoading" max-height="320" stripe>
-            <el-table-column prop="fileName" label="文件名" min-width="200">
+          <el-table :data="files" size="small" v-loading="listLoading" max-height="320">
+            <el-table-column prop="fileName" label="文件名" min-width="200" show-overflow-tooltip>
               <template slot-scope="{ row }">
                 <el-link type="primary" @click="download(row)">{{ row.fileName }}</el-link>
               </template>
             </el-table-column>
-            <el-table-column prop="fileSize" label="大小" width="90" align="right">
+            <el-table-column prop="fileSize" label="大小" width="84" align="right">
               <template slot-scope="{ row }">{{ formatSize(row.fileSize) }}</template>
             </el-table-column>
-            <el-table-column prop="bizType" label="类型" width="100" />
-            <el-table-column prop="bizId" label="业务号" width="110" />
-            <el-table-column prop="uploaderId" label="上传者" width="90" />
-            <el-table-column prop="createdAt" label="上传时间" width="160" />
-            <el-table-column label="操作" width="120">
+            <el-table-column prop="bizType" label="类型" width="88" />
+            <el-table-column prop="bizId" label="业务号" width="100" show-overflow-tooltip />
+            <el-table-column prop="uploaderId" label="上传者" width="80" />
+            <el-table-column prop="createdAt" label="上传时间" width="158" />
+            <el-table-column label="操作" width="76">
               <template slot-scope="{ row }">
                 <el-button v-permission="'file:download'" size="mini" type="text" @click="download(row)">下载</el-button>
               </template>
@@ -140,8 +141,14 @@ export default {
 
 <style scoped>
 .file-head { display: flex; align-items: center; gap: 12px; }
-.upload-box { width: 340px; flex: none; }
-.list-box { flex: 1; min-width: 420px; }
+.file-cols { display: flex; gap: 24px; align-items: flex-start; }
+.upload-box { width: 300px; flex: none; }
+.list-box { flex: 1; min-width: 0; }
+/* 栏内小标题：与卡片头同字重、同字阶 */
+.file-sub { margin-bottom: 8px; font-size: var(--text-base); font-weight: var(--fw-semibold); line-height: 24px; color: var(--ink); }
 .uploader { width: 100%; }
+.uploader ::v-deep .el-upload-dragger { width: 100%; }   /* Element 固定 360 宽，这里随栏宽 */
+.file-upload-ico { margin-bottom: 10px; color: var(--pri-400); }
+.file-upload-meta { flex-wrap: nowrap; margin-bottom: 0; }
 .muted { color: var(--ink-3); font-size: 12px; }
 </style>

@@ -2,7 +2,6 @@
   <div class="pl-page">
     <el-card shadow="never" :body-style="{ padding: '16px' }">
       <div class="pl-toolbar">
-        <span style="font-weight:600">数据源管理</span>
         <div class="spacer"></div>
         <el-button v-permission="'bid:source:manage'" size="small" type="primary" icon="el-icon-plus" @click="dialog = true">登记数据源</el-button>
       </div>

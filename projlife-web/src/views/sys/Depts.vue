@@ -2,7 +2,8 @@
   <div class="pl-page">
     <el-card shadow="never">
       <div class="pl-toolbar">
-        <b>组织部门（14 部门树）</b>
+        <!-- R44：页面标题已由布局给出；这里只留计数（原写死的「14 部门树」改成按实际数据统计） -->
+        <span class="pt-muted">部门树 · 共 {{ flatDepts.length }} 个部门</span>
         <div class="spacer"></div>
         <el-button v-permission="'org:dept:manage'" size="small" type="primary" icon="el-icon-plus" @click="openCreate()">新增部门</el-button>
       </div>

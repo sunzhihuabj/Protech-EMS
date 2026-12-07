@@ -1,8 +1,9 @@
 <template>
   <div class="pl-page">
-    <el-tabs v-model="tab" type="card">
-      <!-- 生产订单 -->
+    <el-tabs v-model="tab">
+      <!-- 生产订单（R44：页签内容区即一张卡 .pl-tab-body，规则在 protech-console.css §7） -->
       <el-tab-pane label="生产订单" name="orders">
+        <div class="pl-tab-body">
         <div class="pl-toolbar">
           <el-button v-permission="'mes:order:create'" size="small" type="primary" icon="el-icon-plus" @click="moDialog = true">新建 MO（三类型）</el-button>
           <el-button size="small" icon="el-icon-refresh" @click="loadOrders">刷新</el-button>
@@ -23,10 +24,12 @@
           <el-button size="mini" type="text" @click="materialCheck(row)">齐套检查</el-button>
         </template>
       </pt-table>
+      </div>
       </el-tab-pane>
 
       <!-- 工序 -->
       <el-tab-pane label="工序与报工" name="processes">
+        <div class="pl-tab-body">
         <div class="pl-toolbar">
           <span class="muted">{{ currentMo ? '当前 MO：' + currentMo.moNo : '点击上方订单查看工序' }}</span>
         </div>
@@ -51,14 +54,17 @@
             </template>
           </el-table-column>
         </el-table>
+      </div>
       </el-tab-pane>
 
       <!-- Andon -->
       <el-tab-pane label="Andon" name="andon">
+        <div class="pl-tab-body">
         <div class="pl-toolbar">
           <el-button v-permission="'mes:andon:raise'" size="small" type="danger" icon="el-icon-warning-outline" @click="andonDialog = true">拉响 Andon</el-button>
         </div>
         <p class="muted">分级升级（工位→班长→主任）由 job 扫描推进；升级记录见通知中心。</p>
+      </div>
       </el-tab-pane>
     </el-tabs>
 

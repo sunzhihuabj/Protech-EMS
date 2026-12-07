@@ -12,7 +12,7 @@
                 aria-label="系统参数" empty-type="no-result" empty-label="系统参数"
                 empty-action-text="清除筛选" @empty-action="clearFilter">
         <template slot="toolbar">
-          <span style="font-size: 12px; color: var(--ink-3)">系统参数（app.theme.default 由 R03 配置，03 册 §6A.1；变更已留审计）</span>
+          <span class="pt-muted">系统参数（app.theme.default 由 R03 配置，03 册 §6A.1；变更已留审计）</span>
         </template>
         <template slot="actions" slot-scope="{ row }">
           <el-button v-permission="'system:config:manage'" size="mini" type="text" @click.stop="openEdit(row)">编辑</el-button>
@@ -49,11 +49,12 @@ export default {
   components: { PtFilterBar, PtTable },
   data() {
     return {
+      // R44：值/说明是 JSON 或长句，改为单元格内折行完整展示（原截成一行省略号）
       columns: [
         { prop: 'configGroup', label: '分组', width: 130 },
         { prop: 'configKey', label: '键', minWidth: 220 },
-        { prop: 'configValue', label: '值', minWidth: 220 },
-        { prop: 'remark', label: '说明', minWidth: 260 }
+        { prop: 'configValue', label: '值', minWidth: 280, wrap: true },
+        { prop: 'remark', label: '说明', minWidth: 220, wrap: true }
       ],
       // 全量首载缓存：仅用于派生分组下拉选项（group 过滤时选项不缩水）
       allConfigs: [],

@@ -1,71 +1,81 @@
 <template>
-  <div class="pl-page">
-    <!-- 头部 -->
-    <div class="pl-doc-head">
-      <span class="pl-doc-no">{{ project.projectNo || ('#' + id) }}</span>
-      <span class="pl-doc-name">{{ project.projectName }}</span>
-      <pt-status-tag :value="project.status" :dict="'PLANNED:计划中,ACTIVE:执行中,COMPLETED:已完工,CLOSED:已关闭,SUSPENDED:暂停'" />
-      <span class="spacer"></span>
-      <span class="muted">进度 {{ project.progressPct == null ? '—' : project.progressPct + '%' }}</span>
-      <span class="muted">工期 {{ project.planStart }} ~ {{ project.planEnd }}</span>
+  <!-- 项目甘特详情：CPM 关键路径 / WBS 甘特（拖拽调完成日）/ 成员·门控 / ECO·依赖·说明。
+       R44 控制台重设计：页头对齐合同详情的模板（面包屑 + 返回 + 标题行 + 编号/进度/工期；路由 meta.headless），
+       原页首「编号 + 名称 + 状态 + 进度 + 工期」横条并入页头；卡片间距统一 16、卡内表格出血到卡边、
+       行内操作改文字按钮。功能、字段、按钮、权限点、禁用条件均不变。 -->
+  <div class="pl-page pd">
+    <div class="pl-page-head">
+      <div class="pl-page-head-main">
+        <nav class="pl-crumbs" aria-label="面包屑">
+          <button class="pl-page-back" @click="$router.push('/prj/project')">
+            <pt-icon name="arrow-left" :size="14" />返回台账
+          </button>
+          <pt-icon name="chevron-right" :size="12" />
+          <span aria-current="page">项目甘特详情</span>
+        </nav>
+        <div class="pl-doc-titleline">
+          <h1 class="pl-page-title">{{ project.projectName || '项目甘特详情' }}</h1>
+          <pt-status-tag :value="project.status" :dict="'PLANNED:计划中,ACTIVE:执行中,COMPLETED:已完工,CLOSED:已关闭,SUSPENDED:暂停'" />
+        </div>
+        <p class="pl-page-desc pl-doc-meta">
+          <span class="pl-doc-no" aria-label="项目编号">{{ project.projectNo || ('#' + id) }}</span>
+          <span>进度 {{ project.progressPct == null ? '—' : project.progressPct + '%' }}</span>
+          <span>工期 {{ project.planStart }} ~ {{ project.planEnd }}</span>
+        </p>
+      </div>
     </div>
 
     <!-- 关键路径（CPM） -->
-    <el-card shadow="never" :body-style="{ padding: '16px' }" style="margin-bottom:8px">
-      <pt-form-section title="关键路径（CPM：松弛=0 即关键）" :error-count="0">
-        <div class="muted" style="margin-bottom:8px">
-          总工期 <b>{{ cpm.totalDurationDays == null ? '—' : cpm.totalDurationDays + ' 天' }}</b>
-          · 关键任务 <b>{{ criticalCount }}</b>/{{ (cpm.tasks || []).length }}
-        </div>
-        <el-table :data="cpm.tasks || []" size="small" max-height="260">
-          <el-table-column prop="wbsCode" label="WBS" width="110" />
-          <el-table-column prop="taskName" label="任务" min-width="200" />
-          <el-table-column prop="es" label="最早开始" width="104" />
-          <el-table-column prop="ef" label="最早完成" width="104" />
-          <el-table-column prop="slack" label="松弛(天)" width="88" align="right" />
-          <el-table-column label="关键" width="70">
-            <template slot-scope="{ row }">
-              <span :class="row.critical ? 'cpm-yes' : 'cpm-no'">{{ row.critical ? '关键' : '—' }}</span>
-            </template>
-          </el-table-column>
-        </el-table>
-      </pt-form-section>
+    <el-card shadow="never" class="pl-doc-card">
+      <div slot="header" class="pl-doc-card-head">
+        <span>关键路径（CPM：松弛=0 即关键）</span>
+        <span class="pt-muted pd-card-meta">总工期 <b>{{ cpm.totalDurationDays == null ? '—' : cpm.totalDurationDays }}</b> 天 · 关键任务 <b>{{ criticalCount }}</b>/{{ (cpm.tasks || []).length }}</span>
+      </div>
+      <el-table :data="cpm.tasks || []" size="small" max-height="260" class="pt-bleed">
+        <el-table-column prop="wbsCode" label="WBS" width="110" />
+        <el-table-column prop="taskName" label="任务" min-width="200" />
+        <el-table-column prop="es" label="最早开始" width="104" />
+        <el-table-column prop="ef" label="最早完成" width="104" />
+        <el-table-column prop="slack" label="松弛(天)" width="88" align="right" />
+        <el-table-column label="关键" width="70">
+          <template slot-scope="{ row }">
+            <span :class="row.critical ? 'cpm-yes' : 'cpm-no'">{{ row.critical ? '关键' : '—' }}</span>
+          </template>
+        </el-table-column>
+      </el-table>
     </el-card>
 
     <!-- 甘特（日刻度，拖拽右缘调整完成日） -->
-    <el-card shadow="never" :body-style="{ padding: '16px' }">
-      <pt-form-section title="WBS 甘特（拖拽条形 → 松手按 project:task:adjust_date 调整完成日）" :error-count="0">
-        <div class="gantt-wrap" ref="ganttWrap" @mousemove="onDragMove" @mouseup="onDragEnd" @mouseleave="onDragEnd">
-          <div v-for="row in ganttRows" :key="row.task.id" class="gantt-row">
-            <div class="gantt-label" :title="row.task.taskName">{{ row.task.wbsCode }} {{ row.task.taskName }}</div>
-            <div class="gantt-track">
-              <div class="gantt-bar" :class="{ critical: row.critical, dragging: drag && drag.id === row.task.id }"
-                   :style="{ left: row.leftPx + 'px', width: row.widthPx + 'px' }"
-                   :disabled="!canAdjust"
-                   @mousedown="onDragStart($event, row)">
-                <span class="gantt-bar-text">{{ row.days }}d{{ row.critical ? ' ★' : '' }}</span>
-              </div>
+    <el-card shadow="never" class="pl-doc-card">
+      <div slot="header">WBS 甘特（拖拽条形 → 松手按 project:task:adjust_date 调整完成日）</div>
+      <div class="gantt-wrap" ref="ganttWrap" @mousemove="onDragMove" @mouseup="onDragEnd" @mouseleave="onDragEnd">
+        <div v-for="row in ganttRows" :key="row.task.id" class="gantt-row">
+          <div class="gantt-label" :title="row.task.taskName">{{ row.task.wbsCode }} {{ row.task.taskName }}</div>
+          <div class="gantt-track">
+            <div class="gantt-bar" :class="{ critical: row.critical, dragging: drag && drag.id === row.task.id }"
+                 :style="{ left: row.leftPx + 'px', width: row.widthPx + 'px' }"
+                 :disabled="!canAdjust"
+                 @mousedown="onDragStart($event, row)">
+              <span class="gantt-bar-text">{{ row.days }}d{{ row.critical ? ' ★' : '' }}</span>
             </div>
           </div>
-          <el-empty v-if="!ganttRows.length" description="项目暂无任务（任务计划在 WBS 分解中创建）" :image-size="60" />
         </div>
-        <div class="muted" style="margin-top:8px">
-          刻度 {{ PX_PER_DAY }}px/天 · 拖拽后按 project:task:adjust_date 持久化并重算 CPM
-        </div>
-      </pt-form-section>
+        <el-empty v-if="!ganttRows.length" description="项目暂无任务（任务计划在 WBS 分解中创建）" :image-size="60" />
+      </div>
+      <div class="pt-muted pd-gantt-note">刻度 {{ PX_PER_DAY }}px/天 · 拖拽后按 project:task:adjust_date 持久化并重算 CPM</div>
     </el-card>
 
     <!-- SPRINT-UID-R16：成员管理 + 门控 + ECO 补齐 -->
-    <el-row :gutter="16" style="margin-top: 8px">
+    <el-row :gutter="16">
       <el-col :span="14">
         <!-- 成员管理 -->
-        <el-card shadow="never" :body-style="{ padding: '16px' }" style="margin-bottom: 12px">
-          <div slot="header" style="display: flex; justify-content: space-between; align-items: center">
-            <b>项目成员（{{ members.length }}）</b>
+        <el-card shadow="never" class="pl-doc-card">
+          <div slot="header" class="pl-doc-card-head">
+            <span>项目成员（{{ members.length }}）</span>
             <el-button v-permission="'project:member:manage'" size="mini" type="primary" plain @click="showAddMember">添加成员</el-button>
           </div>
           <el-empty v-if="!members.length" description="暂无项目成员" :image-size="50" />
-          <el-table v-else :data="members" size="mini">
+          <el-table v-else :data="members" class="pt-bleed">
             <el-table-column prop="userId" label="用户ID" width="90" />
             <el-table-column prop="roleCode" label="角色" width="120">
               <template slot-scope="{ row }">{{ roleDict(row.roleCode) }}</template>
@@ -82,33 +92,33 @@
             <el-table-column label="操作" width="90">
               <template slot-scope="{ row }">
                 <el-button v-if="row.isActive !== 0" v-permission="'project:member:manage'" size="mini" type="text"
-                           style="color:var(--danger)" @click="removeMember(row)">移除</el-button>
+                           class="is-danger" @click="removeMember(row)">移除</el-button>
               </template>
             </el-table-column>
           </el-table>
         </el-card>
         <!-- 门控管理 -->
-        <el-card shadow="never" :body-style="{ padding: '16px' }">
-          <div slot="header"><b>阶段门控（门控通过 = 放行下一阶段）</b></div>
+        <el-card shadow="never" class="pl-doc-card">
+          <div slot="header">阶段门控（门控通过 = 放行下一阶段）</div>
           <el-empty v-if="!gateTasks.length" description="项目暂无门控任务" :image-size="50" />
-          <el-table v-else :data="gateTasks" size="mini">
-            <el-table-column prop="wbsCode" label="WBS" width="100" />
-            <el-table-column prop="taskName" label="阶段任务" min-width="160" />
-            <el-table-column prop="planEnd" label="计划完成日" width="110" />
-            <el-table-column label="子任务" width="140">
+          <el-table v-else :data="gateTasks" class="pt-bleed">
+            <el-table-column prop="wbsCode" label="WBS" width="80" />
+            <el-table-column prop="taskName" label="阶段任务" min-width="140" />
+            <el-table-column prop="planEnd" label="计划完成日" width="104" />
+            <el-table-column label="子任务" width="96">
               <template slot-scope="{ row }">
                 <span class="muted">{{ gateInfoOf(row).doneCount }}/{{ gateInfoOf(row).totalChildren }} 完成</span>
               </template>
             </el-table-column>
-            <el-table-column label="状态" width="100">
+            <el-table-column label="状态" width="88">
               <template slot-scope="{ row }">
                 <pt-status-tag :value="gateStatusOf(row)" :dict="'PENDING:待通过,PASSED:已通过'" />
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="120">
+            <el-table-column label="操作" width="104">
               <template slot-scope="{ row }">
                 <el-button v-if="gateStatusOf(row) === 'PENDING'" v-permission="'project:gate:review'"
-                           size="mini" type="primary" :disabled="!gateInfoOf(row).gateOpen"
+                           size="mini" type="text" :disabled="!gateInfoOf(row).gateOpen"
                            @click="passGate(row)">通过门控</el-button>
                 <span v-else class="muted">已放行</span>
               </template>
@@ -118,10 +128,10 @@
       </el-col>
       <el-col :span="10">
         <!-- ECO 管理（SPRINT-UID-R18：补影响面动作） -->
-        <el-card shadow="never" :body-style="{ padding: '16px' }" style="margin-bottom: 12px">
-          <div slot="header"><b>ECO 工程变更请求（{{ ecos.length }}）</b></div>
+        <el-card shadow="never" class="pl-doc-card">
+          <div slot="header">ECO 工程变更请求（{{ ecos.length }}）</div>
           <el-empty v-if="!ecos.length" description="暂无 ECO" :image-size="50" />
-          <el-table v-else :data="ecos" size="mini" stripe>
+          <el-table v-else :data="ecos" class="pt-bleed">
             <el-table-column prop="ecoNo" label="编号" width="100" />
             <el-table-column prop="changeContent" label="变更内容" min-width="140" show-overflow-tooltip />
             <el-table-column prop="status" label="状态" width="84">
@@ -137,9 +147,9 @@
           </el-table>
         </el-card>
         <!-- SPRINT-UID-R18：任务依赖（此前 POST /tasks/{id}/dependencies 无任何前端入口） -->
-        <el-card shadow="never" :body-style="{ padding: '16px' }">
+        <el-card shadow="never" class="pl-doc-card">
           <!-- FR-PRJ-21 CPM 前置关系 -->
-          <div slot="header"><b>任务依赖</b></div>
+          <div slot="header">任务依赖</div>
           <el-form size="small" label-width="90px">
             <el-form-item label="本任务ID" required>
               <el-select v-model="depForm.taskId" filterable placeholder="选择后继任务" style="width: 100%">
@@ -165,11 +175,11 @@
             <el-button v-permission="'project:task:adjust_date'" size="small" type="primary" plain
                        icon="el-icon-connection" @click="addDependency" style="width: 100%">建立依赖</el-button>
           </el-form>
-          <p class="muted" style="margin: 8px 0 0">建立后自动参与 CPM 重算；环路由后端 400 阻断。</p>
+          <p class="pt-muted pd-note">建立后自动参与 CPM 重算；环路由后端 400 阻断。</p>
         </el-card>
-        <el-card shadow="never" :body-style="{ padding: '16px' }">
-          <div slot="header"><b>说明</b></div>
-          <ul style="font-size: 12px; color: var(--ink-2); line-height: 1.8; padding-left: 18px">
+        <el-card shadow="never" class="pl-doc-card">
+          <div slot="header">说明</div>
+          <ul class="pd-notes">
             <li>角色枚举：OWNER（项目经理）/LEAD（模块负责人）/MEMBER（执行成员）</li>
             <li>门控节点由任务计划中的 stageFlag=1 任务自动生成</li>
             <li>ECO 未附旧料处置方案 → 后端 BR-09 阻断（HTTP 422）</li>
@@ -217,14 +227,14 @@
 </template>
 
 <script>
-import { PtFormSection, PtStatusTag } from '@/components/pt'
+import { PtStatusTag } from '@/components/pt'
 import http, { showError } from '@/api/request'
 
 const PX_PER_DAY = 14
 
 export default {
   name: 'ProjectDetail',
-  components: { PtFormSection, PtStatusTag },
+  components: { PtStatusTag },
   data() {
     return {
       project: {},
@@ -404,30 +414,30 @@ export default {
 </script>
 
 <style scoped>
-.pl-doc-head {
-  height: 56px; display: flex; align-items: center; gap: 12px;
-  background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-3, 6px);
-  padding: 0 20px; margin-bottom: 8px;
-}
-.pl-doc-no { font-family: var(--mono); font-size: 14px; color: var(--ink-2); }
-.pl-doc-name { font-size: var(--fs-16, 16px); font-weight: 600; color: var(--ink); }
-.spacer { flex: 1; }
+/* 项目甘特详情（R44 控制台重设计）：页头沿用合同详情的标题行 / 编号行；卡片间距统一 16 */
+.pl-doc-card-head .pd-card-meta { font-variant-numeric: tabular-nums; }
+.pd-card-meta { font-variant-numeric: tabular-nums; }
+.pd-note { margin: 8px 0 0; }
+.pd-gantt-note { margin-top: 8px; }
+.pd-notes { margin: 0; padding-left: 18px; font-size: var(--text-sm); line-height: 22px; color: var(--ink-2); }
 .muted { font-size: 12px; color: var(--ink-3); }
+
+/* 甘特：标签列按词折行（长任务名不再截成省略号），条形上的天数 12 字 */
 .gantt-wrap { overflow-x: auto; padding: 4px 0; }
-.gantt-row { display: flex; align-items: center; height: 34px; }
+.gantt-row { display: flex; align-items: center; min-height: 34px; }
 .gantt-label {
-  width: 220px; flex: none; font-size: 12px; color: var(--ink-2);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 8px;
+  width: 260px; flex: none; font-size: var(--text-sm); line-height: 20px; color: var(--ink-2);
+  overflow-wrap: anywhere; padding: 4px 8px 4px 0;
 }
-.gantt-track { position: relative; flex: 1; height: 26px; background: var(--surface-2); border-radius: 4px; }
+.gantt-track { position: relative; flex: 1; height: 26px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-2); }
 .gantt-bar {
-  position: absolute; top: 3px; height: 20px; border-radius: 4px;
-  background: var(--pri-500); opacity: .85; cursor: pointer;
+  position: absolute; top: 2px; height: 20px; border-radius: var(--r-1);
+  background: var(--pri-500); cursor: pointer;
   display: flex; align-items: center; overflow: hidden;
 }
 .gantt-bar.critical { background: var(--danger); }
-.gantt-bar.dragging { opacity: 1; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
-.gantt-bar-text { font-size: 11px; color: #fff; padding: 0 6px; white-space: nowrap; }
-.cpm-yes { color: var(--danger); font-weight: 600; font-size: 12px; }
+.gantt-bar.dragging { box-shadow: var(--elev-2); }
+.gantt-bar-text { font-size: var(--text-xs); font-weight: var(--fw-medium); color: var(--btn-pri-ink); padding: 0 6px; white-space: nowrap; }
+.cpm-yes { color: var(--danger-ink); font-weight: 600; font-size: 12px; }
 .cpm-no { color: var(--ink-3); font-size: 12px; }
 </style>

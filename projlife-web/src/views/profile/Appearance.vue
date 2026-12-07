@@ -1,8 +1,8 @@
 <template>
   <div class="pl-page">
     <el-card shadow="never">
+      <!-- R44：页面标题已由布局给出，卡头不再重复「外观设置」，只留口径说明 -->
       <div slot="header">
-        <b>外观设置</b>
         <span class="muted">新版默认 {{ nextThemes.length }} 套 + 基础主题 {{ baseThemes.length }} 套 + 品牌风格 {{ brandThemes.length }} 套 × 亮/暗 = {{ themes.length * 2 }} 组（UID-00 D-UI-04）；
         切换即时生效无需保存；密度仅改表格行高（36/44/32，控件高不随密度变化 A-02）；不允许自定义色值</span>
       </div>

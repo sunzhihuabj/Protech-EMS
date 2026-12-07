@@ -99,7 +99,7 @@
 
 <script>
 import { PtTable, PtStatusTag } from '@/components/pt'
-import { QMS_RESULT } from '@/dicts/common'
+import { QMS_RESULT, dictLabel } from '@/dicts/common'
 import http, { showError } from '@/api/request'
 
 export default {
@@ -107,6 +107,8 @@ export default {
   components: { PtTable, PtStatusTag },
   data() {
     return {
+      // Vue2 模板不解析模块导入：模板用到的字典常量/函数必须挂 data/methods（否则纠正弹窗一打开就渲染报错）
+      QMS_RESULT,
       columns: [
         { prop: 'inspectionNo', label: '检验单号', width: 170 },
         { prop: 'inspectionType', label: '类型', width: 120 },
@@ -126,6 +128,7 @@ export default {
   },
   mounted() { this.load() },
   methods: {
+    dictLabel,
     load() {
       this.loading = true
       this.query.pageNum = this.page.pageNum

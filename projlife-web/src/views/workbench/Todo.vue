@@ -2,12 +2,12 @@
   <!-- P8 审批待办（UID-03 §2.1）：左侧待办列表 10 列 + 右侧单据只读预览 14 列 + 底部操作条 -->
   <div class="pl-page">
     <el-row :gutter="16">
-      <!-- 左：待办列表 -->
+      <!-- 左：待办列表（R44：页面标题已是「待办中心」，列表卡头改称「待办列表」避免重复） -->
       <el-col :span="10">
         <el-card shadow="never" :body-style="{ padding: '12px' }">
-          <div slot="header"><b>待办中心（{{ pendingList.length }}）</b></div>
+          <div slot="header"><b>待办列表（{{ pendingList.length }}）</b></div>
           <div v-if="pendingList.length === 0" class="pt-empty" style="text-align:center;padding:32px 0">
-            <i class="el-icon-finished" style="font-size:48px;color:var(--ink-4)"></i>
+            <pt-icon name="circle-check" :size="40" class="todo-clear-ico" />
             <div style="font-size:16px;font-weight:600;color:var(--ink);margin:8px 0 4px">待办已清零</div>
             <div style="font-size:12px;color:var(--ink-3)">所有审批已处理完毕</div>
           </div>
@@ -23,24 +23,26 @@
         </el-card>
       </el-col>
 
-      <!-- 右：操作区 -->
+      <!-- 右：操作区（R44：未选待办时同样是一张卡，空态用一行图文，不再把插画裸放在页面底上） -->
       <el-col :span="14">
-        <el-card shadow="never" v-if="selected">
+        <el-card shadow="never">
           <div slot="header"><b>审批操作</b></div>
-          <el-form label-width="45px" size="small">
-            <el-form-item label="意见">
-              <el-input v-model="comment" type="textarea" :rows="3"
-                        placeholder="审批意见（驳回须 ≥10 字）" />
-            </el-form-item>
-          </el-form>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <el-button size="small" type="primary" @click="approve">通过</el-button>
-            <el-button size="small" type="danger" plain @click="reject">驳回</el-button>
-            <el-button size="small" @click="delegateDialog = true">转办</el-button>
-            <el-button size="small" @click="addSignDialog = true">加签</el-button>
-          </div>
+          <template v-if="selected">
+            <el-form label-width="45px" size="small">
+              <el-form-item label="意见">
+                <el-input v-model="comment" type="textarea" :rows="3"
+                          placeholder="审批意见（驳回须 ≥10 字）" />
+              </el-form-item>
+            </el-form>
+            <div class="todo-actions">
+              <el-button size="small" type="primary" @click="approve">通过</el-button>
+              <el-button size="small" type="danger" plain @click="reject">驳回</el-button>
+              <el-button size="small" @click="delegateDialog = true">转办</el-button>
+              <el-button size="small" @click="addSignDialog = true">加签</el-button>
+            </div>
+          </template>
+          <div v-else class="pt-empty-line"><pt-icon name="clipboard-check" :size="16" />选择左侧待办查看</div>
         </el-card>
-        <el-empty v-else description="选择左侧待办查看" :image-size="60" />
       </el-col>
     </el-row>
 
@@ -123,6 +125,8 @@ export default {
 </script>
 
 <style scoped>
+.todo-clear-ico { color: var(--ok); }
+.todo-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .todo-item {
   padding: 10px 12px; border-radius: var(--r-2, 4px); cursor: pointer;
   border: 1px solid transparent; margin-bottom: 4px;

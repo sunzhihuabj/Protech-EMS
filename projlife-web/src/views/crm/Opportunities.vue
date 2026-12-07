@@ -1,7 +1,8 @@
 <template>
   <div class="pl-page">
+    <!-- R44：左台账右看板改 3:1（原 2:1 时台账卡只有 766 宽，表格必横滚、固定操作列压住数据列）；列宽同步收紧，1440 下整表不出横滚 -->
     <el-row :gutter="16">
-      <el-col :span="16">
+      <el-col :span="18">
         <el-card shadow="never">
           <!-- ① PtFilterBar 筛选（筛选参数对齐后端 GET /api/v1/crm/opportunities：
                keyword(oppName like)/status/intentionLevel 均为 Controller page 实参，不造假） -->
@@ -32,19 +33,19 @@
           </pt-table>
         </el-card>
       </el-col>
-      <el-col :span="8">
+      <el-col :span="6">
         <el-card shadow="never">
           <!-- FR-CRM-13 -->
           <div slot="header"><b>销售漏斗</b></div>
-          <div v-if="funnel">
-            <p>跟踪中 <b>{{ funnel.tracking }}</b> 个 · 金额 {{ funnel.trackingAmount }}</p>
-            <p>已成交 <b>{{ funnel.won }}</b> 个 · 金额 {{ funnel.wonAmount }}</p>
-            <p>已关闭 {{ funnel.lost }} 个 · 赢单率 {{ (funnel.winRate * 100).toFixed(1) }}%</p>
+          <div v-if="funnel" class="opp-funnel">
+            <div class="opp-funnel-row"><span>跟踪中</span><b>{{ funnel.tracking }}</b><span class="opp-funnel-meta">金额 {{ funnel.trackingAmount }}</span></div>
+            <div class="opp-funnel-row"><span>已成交</span><b>{{ funnel.won }}</b><span class="opp-funnel-meta">金额 {{ funnel.wonAmount }}</span></div>
+            <div class="opp-funnel-row"><span>已关闭</span><b>{{ funnel.lost }}</b><span class="opp-funnel-meta">赢单率 {{ (funnel.winRate * 100).toFixed(1) }}%</span></div>
           </div>
         </el-card>
         <el-card shadow="never" style="margin-top: 16px">
           <div slot="header"><b>跟进时间线{{ current ? '：' + current.oppName : '' }}</b></div>
-          <div v-if="followups.length === 0" class="muted">选择商机后查看跟进记录</div>
+          <div v-if="followups.length === 0" class="pt-empty-line"><pt-icon name="clock" :size="16" />选择商机后查看跟进记录</div>
           <el-timeline>
             <el-timeline-item v-for="f in followups" :key="f.id" :timestamp="f.createdAt">
               {{ f.followType }}：{{ f.content }}
@@ -116,12 +117,12 @@ export default {
         { prop: 'status', label: '状态', type: 'select', options: dictOptions(OPPORTUNITY_STATUS) }
       ],
       columns: [
-        { prop: 'oppNo', label: '编号', width: 150 },
-        { prop: 'oppName', label: '商机名称', minWidth: 200 },
-        { prop: 'intentionLevel', label: '意向', width: 70 },
-        { prop: 'expectAmount', label: '预计金额(元)', type: 'money', align: 'right' },
-        { prop: 'status', label: '状态', width: 96 },
-        { prop: 'expectSignDate', label: '预计签约', width: 112 }
+        { prop: 'oppNo', label: '编号', width: 136 },
+        { prop: 'oppName', label: '商机名称', minWidth: 140 },
+        { prop: 'intentionLevel', label: '意向', width: 60 },
+        { prop: 'expectAmount', label: '预计金额(元)', type: 'money', align: 'right', width: 112 },
+        { prop: 'status', label: '状态', width: 80 },
+        { prop: 'expectSignDate', label: '预计签约', width: 100 }
       ],
       statusDict: OPPORTUNITY_STATUS,
       levelDict: INTENTION_LEVEL,
@@ -235,7 +236,14 @@ export default {
 </script>
 
 <style scoped>
-.muted { color: var(--ink-4); font-size: 13px; }
+/* 漏斗三行：阶段名 / 个数 / 金额或比率（数字等宽，纵向可对齐读） */
+.opp-funnel-row {
+  display: flex; align-items: baseline; gap: 8px; min-height: 34px; padding: 6px 0;
+  border-bottom: 1px solid var(--line); font-size: var(--text-sm); color: var(--ink);
+}
+.opp-funnel-row:last-child { border-bottom: none; }
+.opp-funnel-row b { font-size: var(--text-lg); font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
+.opp-funnel-meta { margin-left: auto; font-size: var(--text-xs); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .opp-win { color: var(--pri-500, #1F7B8C); font-weight: 600; }
 .opp-win:hover { color: var(--pri-700, #155E6C); }
 </style>

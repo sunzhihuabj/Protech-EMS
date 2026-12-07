@@ -11,6 +11,8 @@ import '@/theme/protech-components.css'
 import '@/styles/protech-element-bridge.css'
 // R43 控制台重设计：几何/层级/页面模板层，必须排在桥接层（颜色映射）之后
 import '@/styles/protech-console.css'
+// R44 图标桥接（生成物）：Element 图标字体 el-icon-* → Lucide 线框，存量模板与组件内部图标不改模板即统一
+import '@/styles/protech-icons.css'
 import '@/styles/print.css'
 import App from '@/App.vue'
 import router from '@/router'

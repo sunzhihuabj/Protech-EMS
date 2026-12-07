@@ -12,9 +12,9 @@
                 aria-label="用户清单" empty-type="no-data" empty-label="用户"
                 empty-action-text="新增用户" @empty-action="openCreate">
         <template slot="toolbar">
+          <el-button v-permission="'org:user:manage'" size="small" type="primary" icon="el-icon-plus" @click="openCreate">新增用户</el-button>
           <el-button v-permission="'org:user:manage'" size="small" @click="openImport">批量导入</el-button>
           <el-button v-permission="'org:user:manage'" size="small" @click="exportUsers">导出</el-button>
-          <el-button v-permission="'org:user:manage'" size="small" type="primary" icon="el-icon-plus" @click="openCreate">新增用户</el-button>
         </template>
         <template slot="cell-deptId" slot-scope="{ row }">{{ deptName(row.deptId) }}</template>
         <template slot="cell-roleNames" slot-scope="{ row }">{{ (row.roleNames || []).join('、') }}</template>
@@ -111,15 +111,16 @@ export default {
   data() {
     return {
       userStatusDict: USER_STATUS,
+      // R44 列宽收紧：原合计 1167 > 表宽 1148，整表恒横滚 19px（固定操作列压住数据列）
       columns: [
-        { prop: 'userCode', label: '工号', width: 90 },
+        { prop: 'userCode', label: '工号', width: 84 },
         { prop: 'username', label: '登录名', minWidth: 140 },
-        { prop: 'realName', label: '姓名', width: 110 },
-        { prop: 'phone', label: '手机号', width: 130 },
-        { prop: 'deptId', label: '部门', width: 130 },
+        { prop: 'realName', label: '姓名', width: 104 },
+        { prop: 'phone', label: '手机号', width: 118 },
+        { prop: 'deptId', label: '部门', width: 120 },
         { prop: 'roleNames', label: '角色', minWidth: 140 },
-        { prop: 'status', label: '状态', width: 96 },
-        { prop: 'lastLoginAt', label: '最近登录', width: 160 }
+        { prop: 'status', label: '状态', width: 88 },
+        { prop: 'lastLoginAt', label: '最近登录', width: 156 }
       ],
       records: [],
       total: 0,

@@ -1,10 +1,11 @@
 <template>
   <!-- 集成运维台（SPRINT-INT1 端点集成：/integ/ops/{dingtalk|shb|tplus}/*） -->
   <div class="pl-page">
-    <el-tabs v-model="tab" type="card">
+    <el-tabs v-model="tab">
       <!-- ============ 钉钉 ============ -->
       <el-tab-pane label="钉钉通知通道" name="dingtalk">
-        <el-card shadow="never" :body-style="{ padding: '16px' }">
+        <!-- R44：页签内容区即一张卡（.pl-tab-body，规则在 protech-console.css §7） -->
+        <div class="pl-tab-body">
           <div class="health-row">
             <div class="health-item">
               <!-- B1：effect="dark" 满屏实心 tag 改 PtStatusTag（UID-01 三语法） -->
@@ -32,12 +33,13 @@
             <el-button v-permission="'sys:config'" size="small" type="primary" plain @click="dtTestNotify">测试发送</el-button>
             <el-button v-permission="'sys:config'" size="small" @click="dtRefresh">刷新 Token</el-button>
           </div>
-        </el-card>
+        </div>
       </el-tab-pane>
 
       <!-- ============ 售后宝 SHB ============ -->
       <el-tab-pane label="售后宝 SHB" name="shb">
-        <el-card shadow="never" :body-style="{ padding: '16px' }">
+        <!-- R44：页签内容区即一张卡（健康行 + 操作 + 同步结果同卡分段） -->
+        <div class="pl-tab-body">
           <div class="health-row">
             <div class="health-item">
               <pt-status-tag :value="shb.enabled ? 'ON' : 'OFF'" :dict="opsSwitchDict" />
@@ -62,23 +64,24 @@
             <el-button v-permission="'sys:config'" size="small" type="primary" @click="shbHealth">健康检查</el-button>
             <el-button v-permission="'sys:config'" size="small" type="primary" plain @click="shbSync">手动增量对账</el-button>
           </div>
-        </el-card>
-        <el-card v-if="shbSyncResult" shadow="never" style="margin-top: 12px" :body-style="{ padding: '16px' }">
-          <div><b>同步结果</b></div>
-          <el-descriptions :column="3" size="small" border style="margin-top:8px">
-            <el-descriptions-item label="拉取条数">{{ shbSyncResult.total || 0 }}</el-descriptions-item>
-            <el-descriptions-item label="遍历页数">{{ shbSyncResult.pages || 0 }}</el-descriptions-item>
-            <el-descriptions-item label="时间窗口">{{ shbSyncResult.timeFilter || '—' }}</el-descriptions-item>
-            <el-descriptions-item v-if="shbSyncResult.lastError" label="最后错误">
-              <span class="danger-text">{{ shbSyncResult.lastError }}</span>
-            </el-descriptions-item>
-          </el-descriptions>
-        </el-card>
+          <div v-if="shbSyncResult" style="margin-top: 16px">
+            <div><b>同步结果</b></div>
+            <el-descriptions :column="3" size="small" border style="margin-top:8px">
+              <el-descriptions-item label="拉取条数">{{ shbSyncResult.total || 0 }}</el-descriptions-item>
+              <el-descriptions-item label="遍历页数">{{ shbSyncResult.pages || 0 }}</el-descriptions-item>
+              <el-descriptions-item label="时间窗口">{{ shbSyncResult.timeFilter || '—' }}</el-descriptions-item>
+              <el-descriptions-item v-if="shbSyncResult.lastError" label="最后错误">
+                <span class="danger-text">{{ shbSyncResult.lastError }}</span>
+              </el-descriptions-item>
+            </el-descriptions>
+          </div>
+        </div>
       </el-tab-pane>
 
       <!-- ============ 捷信通 T+ ============ -->
       <el-tab-pane label="捷信通 T+" name="tplus">
-        <el-card shadow="never" :body-style="{ padding: '16px' }">
+        <!-- R44：页签内容区即一张卡（健康行 + 操作 + 查询结果同卡分段） -->
+        <div class="pl-tab-body">
           <div class="health-row">
             <div class="health-item">
               <pt-status-tag :value="tplus.enabled ? 'ON' : 'OFF'" :dict="opsSwitchDict" />
@@ -104,11 +107,11 @@
             <el-button v-permission="'sys:config'" size="small" type="primary" @click="tplusHealth">健康检查</el-button>
             <el-button v-permission="'sys:config'" size="small" type="primary" plain @click="tplusQuery">通用查询</el-button>
           </div>
-        </el-card>
-        <el-card v-if="tplusQueryResult" shadow="never" style="margin-top: 12px" :body-style="{ padding: '16px' }">
-          <div><b>查询结果</b></div>
-          <pre class="json-pre">{{ prettyJson(tplusQueryResult) }}</pre>
-        </el-card>
+          <div v-if="tplusQueryResult" style="margin-top: 16px">
+            <div><b>查询结果</b></div>
+            <pre class="json-pre">{{ prettyJson(tplusQueryResult) }}</pre>
+          </div>
+        </div>
       </el-tab-pane>
     </el-tabs>
 

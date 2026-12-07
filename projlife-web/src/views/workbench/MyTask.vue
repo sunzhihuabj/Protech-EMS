@@ -1,15 +1,16 @@
 <template>
-  <!-- SPRINT-UID-R18：接真实 FR-PRJ-12 我的任务（原页面为项目列表伪装的任务骨架）+ FR-PRJ-25 部门负载 -->
+  <!-- SPRINT-UID-R18：接真实 FR-PRJ-12 我的任务（原页面为项目列表伪装的任务骨架）+ FR-PRJ-25 部门负载
+       R44：页面标题已由布局给出，首卡不再重复写「我的任务」卡头，刷新移到表格工具条 -->
   <div class="pl-page">
     <el-card shadow="never" :body-style="{ padding: '16px' }" style="margin-bottom: 16px">
-      <div slot="header" style="display: flex; justify-content: space-between; align-items: center">
-        <b>我的任务（FR-PRJ-12）</b>
-        <el-button size="mini" icon="el-icon-refresh" @click="load">刷新</el-button>
-      </div>
       <pt-table :columns="columns" :data="tasks" :loading="loading" :total="total"
                 :page.sync="page" @page-change="onPage"
                 aria-label="我的任务" empty-type="no-data" empty-label="任务"
                 empty-action-text="去项目管理" @empty-action="$router.push('/prj/project')">
+        <template slot="toolbar">
+          <div class="spacer"></div>
+          <el-button size="small" icon="el-icon-refresh" @click="load">刷新</el-button>
+        </template>
         <template slot="cell-status" slot-scope="{ row }">
           <pt-status-tag :value="row.status || 'TODO'"
                          :dict="'TODO:待处理,DOING:进行中,DONE:已完成,DELAYED:延期,CANCELLED:已取消'" />

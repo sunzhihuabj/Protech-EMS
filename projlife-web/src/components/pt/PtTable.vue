@@ -33,7 +33,8 @@
                        :label="col.label + (isMasked(col) ? '（无查看权限）' : '')"
                        :width="col.width" :min-width="col.minWidth || (col.type === 'money' ? 120 : undefined)"
                        :align="col.align || alignOf(col)" :sortable="col.sortable || false"
-                       :fixed="col.fixed" :show-overflow-tooltip="col.type !== 'action'">
+                       :fixed="col.fixed" :class-name="col.wrap ? 'pt-cell-wrap' : undefined"
+                       :show-overflow-tooltip="col.type !== 'action' && !col.wrap">
         <template slot-scope="{ row, $index }">
           <slot v-if="$scopedSlots['cell-' + col.prop]" :name="'cell-' + col.prop"
                 :row="row" :value="row[col.prop]" :$index="$index" />
@@ -65,7 +66,7 @@
         <el-option v-for="s in [20, 50, 100, 200]" :key="s" :value="s" :label="s + ' 条/页'" />
       </el-select>
       <div class="spacer"></div>
-      <el-pagination background layout="prev, pager, next, jumper" :total="total"
+      <el-pagination background layout="prev, pager, next, jumper" :total="totalCount"
                      :page-size="page.pageSize" :current-page.sync="currentPage"
                      @current-change="p => change({ pageNum: p, pageSize: page.pageSize })" />
     </div>
@@ -86,7 +87,9 @@ export default {
     columns: { type: Array, required: true },
     data: { type: Array, default: () => [] },
     loading: { type: Boolean, default: false },
-    total: { type: Number, default: 0 },
+    // total 兼容字符串：部分接口（/eng/dispatch 等）把 long 型 total 序列化成字符串，
+    // 直接透传给 el-pagination 会每次渲染都告警「Expected Number, got String」
+    total: { type: [Number, String], default: 0 },
     page: { type: Object, default: () => ({ pageNum: 1, pageSize: 20 }) },
     rowKey: { type: String, default: 'id' },
     selectable: { type: Boolean, default: false },
@@ -131,7 +134,8 @@ export default {
       })
     },
     actionsWidth() { return this.actionWidth || this.autoActionW || ACTION_MIN },
-    totalLabel() { return this.total > 50000 ? '约 ' + this.total : this.total },
+    totalCount() { return Number(this.total) || 0 },
+    totalLabel() { return this.totalCount > 50000 ? '约 ' + this.totalCount : this.totalCount },
     emptyTitle() {
       return { 'no-data': '还没有' + this.emptyLabel, 'no-result': '没有符合条件的' + this.emptyLabel, 'no-scope': '你的数据范围下暂无数据' }[this.emptyType]
     }
@@ -188,6 +192,8 @@ export default {
 /* R29-UI：数字/金额列等宽数字——纵向读数不跳动（tabular-nums 对非数字字形无影响，安全全局） */
 .pt-table .el-table .cell { font-variant-numeric: tabular-nums; }
 
+/* R44：长文本列（JSON 配置、说明）可设 wrap: true——单元格内折行完整展示，不截断成一行省略号 */
+.pt-table ::v-deep .pt-cell-wrap .cell { white-space: normal; overflow-wrap: anywhere; }
 /* 首屏骨架（shimmer 扫光走令牌色，禁自创 hex） */
 .pt-skeleton { padding: 4px 0; }
 .pt-skeleton-row { display: flex; gap: 16px; padding: 0 var(--cell-px, 12px); margin: 12px 0; }

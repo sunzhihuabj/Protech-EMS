@@ -13,6 +13,9 @@ ProjLife 规格一致性自检（16 册 §7.1 verify-spec.py，S0 范围实现�
   5. 禁公网 AI     —— 全源码扫描公网 AI SDK/域名（BR-AI-02，出现即 FAIL）。
   6. 编码规范      —— Java 禁 System.out/printStackTrace；金额禁 double/float（语义命名 widened）。
   7. 测试存在性    —— S0 冒烟测试类存在，关键用例须以方法声明形式存在且文件含 @Test。
+  8. 模板字典引用  —— Vue2 模板不解析模块导入（R34 fmtShort / R44 dictLabel 两次教训：渲染期抛错，
+                      轻则弹窗报错重则整页空白）：模板里用到的 @/dicts、@/utils 具名导入，
+                      必须挂到组件实例（data 返回成员 / methods / computed / this.xxx 赋值）。
 """
 import re
 import sys
@@ -267,6 +270,41 @@ if not smoke.exists() or not gateway.exists() or missing_tests or not has_tests:
     FAIL.append(f"7.测试存在性: 缺关键用例 {missing_tests}（域名级=方法声明匹配）或无 @Test")
 else:
     OK.append("7.测试存在性: S0 冒烟关键用例方法声明齐备 + AI 网关用例在位（锁定/数据范围/编码并发/字典保护/BR-08）")
+
+# ---------- 8. 模板字典引用（R34/R44 教训：Vue2 模板不解析模块导入） ----------
+vue_bad, vue_refs = [], 0
+for p in sorted((ROOT / 'projlife-web' / 'src').rglob('*.vue')):
+    text = p.read_text(encoding='utf-8', errors='replace')
+    script_m = re.search(r'<script[^>]*>([\s\S]*?)</script>', text)
+    if not script_m:
+        continue
+    # 模板区 = <script 之前的部分（SFC 根模板，slot 作用域模板嵌套在内，同属模板编译范围）；
+    # 先剥离 HTML 注释——注释里的字典名只是留痕说明，不是模板编译范围
+    tmpl = re.sub(r'<!--[\s\S]*?-->', '', text[:script_m.start()])
+    # 收集 @/dicts、@/utils 的具名导入（跨多行 import 一并覆盖；[^}] 保证不跨语句吞并相邻 import）
+    names = []
+    for m in re.finditer(r"import\s*\{([^}]*)\}\s*from\s*['\"]@/(?:dicts|utils)/", script_m.group(1)):
+        names += [n.strip() for n in m.group(1).replace('\n', ' ').split(',') if n.strip()]
+    used = [re.split(r'\s+as\s+', n)[0].strip() for n in names
+            if re.search(r'\b' + re.escape(re.split(r'\s+as\s+', n)[0].strip()) + r'\b', tmpl)]
+    if not used:
+        continue
+    vue_refs += len(used)
+    code = strip_java_comments(script_m.group(1))
+    for n in used:
+        esc = re.escape(n)
+        # 实例暴露的三种形态：data 返回/方法/计算属性的成员声明（shorthand 或键名；
+        # 前导允许 { 或 , ——同一行多个 shorthand 如「BOM_STATUS, BOM_FORM, VERIFY_LEVEL,」也算），
+        # 以及 created/mounted 里的 this.xxx 赋值。值位置（X: NAME）与调用实参 dictOptions(NAME) 不算暴露。
+        exposed = (re.search(r'(?:^|[,{])\s*' + esc + r'\s*(?=[,:(])', code, re.M)
+                   or re.search(r'this\.\s*' + esc + r'\s*=', code))
+        if not exposed:
+            vue_bad.append(f"{p.relative_to(ROOT)}: 模板用到 {n} 但未挂 data/methods")
+if vue_bad:
+    FAIL.append(f"8.模板字典引用: {vue_bad[:5]}")
+else:
+    OK.append(f"8.模板字典引用: {vue_refs} 处模板引用的 dicts/utils 导入均已挂实例"
+              f"（Vue2 模板不解析模块导入，R34/R44 教训门禁）")
 
 # ---------- 汇总 ----------
 print('=' * 64)

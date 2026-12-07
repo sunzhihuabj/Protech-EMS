@@ -1,8 +1,7 @@
 <template>
   <div class="pl-page">
+    <!-- FR-KB-16 组合视图（R44：页面标题已由布局给出，卡头不再重复） -->
     <el-card shadow="never" :body-style="{ padding: '16px' }">
-      <!-- FR-KB-16 组合视图 -->
-      <div slot="header"><b>我的看板订阅</b></div>
       <el-row :gutter="12" v-loading="loading">
         <el-col :xs="12" :sm="8" :md="8" :lg="6" v-for="b in boards" :key="b.boardCode">
           <el-card shadow="hover" class="kb-my-card" @click.native="go(b)">
@@ -23,7 +22,7 @@
 
 <script>
 import http, { showError } from '@/api/request'
-import { KB_CARD_STATUS } from '@/dicts/common'
+import { KB_CARD_STATUS, dictLabel } from '@/dicts/common'
 
 /**
  * SPRINT-UID-R15：修复硬编码壳页——原 9 个看板写死在 data()，
@@ -33,12 +32,15 @@ export default {
   name: 'KbMy',
   data() {
     return {
+      // Vue2 模板不解析模块导入：模板用到的字典常量/函数必须挂 data/methods（否则遇到非启用态看板就渲染报错）
+      KB_CARD_STATUS,
       boards: [],
       loading: false
     }
   },
   mounted() { this.load() },
   methods: {
+    dictLabel,
     load() {
       this.loading = true
       http.get('/kb/boards').then(body => { this.boards = body.data || [] })

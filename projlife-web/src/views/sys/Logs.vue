@@ -15,7 +15,7 @@
                 aria-label="操作日志" empty-type="no-result" empty-label="日志"
                 empty-hint="可调整筛选条件后重试">
         <template slot="toolbar">
-          <span style="font-size: 12px; color: var(--ink-3)">审计日志（只读，禁改禁删，03 册 §七；点击行查看 before/after JSON）</span>
+          <span class="pt-muted">审计日志（只读，禁改禁删，03 册 §七；点击行查看 before/after JSON）</span>
         </template>
         <template slot="cell-createdAt" slot-scope="{ row }">{{ fmtShort(row.createdAt) }}</template>
         <template slot="cell-module" slot-scope="{ row }">
@@ -58,15 +58,16 @@ export default {
     return {
       // Vue2 模板不解析模块导入：模板用到的字典常量必须挂 data（R34 静默失效教训）
       LOG_MODULE,
+      // R44：traceId 是 32 位等宽十六进制（约 230 宽），原 200 宽被截成省略号；其余列各让出一点
       columns: [
         { prop: 'createdAt', label: '时间', width: 130 },
         { prop: 'userName', label: '操作人', width: 110 },
         { prop: 'module', label: '模块', width: 110 },
-        { prop: 'action', label: '动作', width: 160 },
-        { prop: 'targetType', label: '对象类型', width: 130 },
+        { prop: 'action', label: '动作', width: 150 },
+        { prop: 'targetType', label: '对象类型', width: 120 },
         { prop: 'targetId', label: '对象', width: 140 },
         { prop: 'ip', label: 'IP', width: 130 },
-        { prop: 'traceId', label: 'traceId', minWidth: 200 }
+        { prop: 'traceId', label: 'traceId', minWidth: 254 }
       ],
       records: [],
       total: 0,

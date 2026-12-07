@@ -1,7 +1,9 @@
 <template>
   <div class="pl-page">
-    <el-tabs v-model="tab" type="card">
+    <el-tabs v-model="tab">
       <el-tab-pane label="九板卡片" name="cards">
+        <!-- R44：页签内容区即一张卡（.pl-tab-body，规则在 protech-console.css §7） -->
+        <div class="pl-tab-body">
         <div class="pl-toolbar">
           <el-button v-permission="'kb:card:manage'" size="small" type="primary" icon="el-icon-plus" @click="cardDialog = true">建卡（五要素，VAGUE 拦截）</el-button>
           <el-button size="small" icon="el-icon-time" @click="escalate">红灯 3 天升级扫描</el-button>
@@ -17,9 +19,11 @@
           <el-button v-if="row.status === 'BLOCKED'" v-permission="'kb:card:manage'" size="mini" type="text" @click.stop="close(row)">三问闭环</el-button>
         </template>
       </pt-table>
+      </div>
       </el-tab-pane>
 
       <el-tab-pane label="指标灯" name="metrics">
+        <div class="pl-tab-body">
         <div class="pl-toolbar">
           <el-button v-permission="'kb:metric:def'" size="small" type="primary" icon="el-icon-plus" @click="metricDialog = true">指标口径</el-button>
         </div>
@@ -39,6 +43,7 @@
             </template>
           </el-table-column>
         </el-table>
+      </div>
       </el-tab-pane>
     </el-tabs>
 
@@ -72,7 +77,7 @@
 
 <script>
 import http from '@/api/request'
-import { KB_LIGHT } from '@/dicts/common'
+import { KB_LIGHT, dictLabel } from '@/dicts/common'
 import { showError } from '@/api/request'
 import { PtTable, PtStatusTag } from '@/components/pt'
 
@@ -81,6 +86,8 @@ export default {
   components: { PtTable, PtStatusTag },
   data() {
     return {
+      // Vue2 模板不解析模块导入：模板用到的字典常量/函数必须挂 data/methods（否则指标灯页签一出数据就渲染报错）
+      KB_LIGHT,
 cardCols: [
         { prop: 'id', label: '卡', width: 60 },
         { prop: 'boardId', label: '板', width: 60 },
@@ -99,6 +106,7 @@ cardCols: [
     this.loadCards()
   },
   methods: {
+    dictLabel,
     loadCards() {
       this.loading = true
       http.get('/kb/cards', { params: { pageNum: 1, pageSize: 20 } })

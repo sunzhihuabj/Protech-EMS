@@ -1,16 +1,20 @@
 <template>
   <div class="pl-page">
-    <el-tabs v-model="tab" type="card">
+    <el-tabs v-model="tab">
       <el-tab-pane label="建档" name="archives">
-        <div class="pl-toolbar">
-          <el-button v-permission="'arc:manage'" size="small" type="primary" icon="el-icon-plus" @click="archDialog = true">建档（PRT 编号）</el-button>
+        <!-- R44：页签内容区即一张卡（.pl-tab-body，规则在 protech-console.css §7） -->
+        <div class="pl-tab-body">
+          <div class="pl-toolbar">
+            <el-button v-permission="'arc:manage'" size="small" type="primary" icon="el-icon-plus" @click="archDialog = true">建档（PRT 编号）</el-button>
+          </div>
+          <p class="muted">门类 E-41（HT 合同/TZ 图纸…）× 保管期限 E-42（P10/P30 永久）。</p>
         </div>
-        <p class="muted">门类 E-41（HT 合同/TZ 图纸…）× 保管期限 E-42（P10/P30 永久）。</p>
       </el-tab-pane>
 
       <el-tab-pane label="借阅归还" name="borrow">
-        <el-card shadow="never">
-          <div slot="header"><b>借阅（在借档案不得重复借出/销毁）</b></div>
+        <!-- R44：页签内容区即一张卡（.pl-tab-body + .pl-tab-title，规则在 protech-console.css §7） -->
+        <div class="pl-tab-body">
+          <div class="pl-tab-title">借阅（在借档案不得重复借出/销毁）</div>
           <el-form inline size="small">
             <el-form-item label="档案ID"><el-input v-model.trim="borrowForm.archiveId" style="width: 90px" /></el-form-item>
             <el-form-item label="用途"><el-input v-model="borrowForm.purpose" style="width: 200px" /></el-form-item>
@@ -37,27 +41,26 @@
               <span v-else class="pl-empty-val">—</span>
             </template>
           </pt-table>
-        </el-card>
+        </div>
       </el-tab-pane>
 
       <el-tab-pane label="销毁移交" name="destroy">
-        <el-card shadow="never">
-          <div slot="header"><b>销毁（鉴定意见必填 ARC-NO-APPRAISAL）</b></div>
+        <!-- R44：一个 pane 两段内容（销毁 / 移交），共用一张卡，段间用 .pl-tab-title 分隔 -->
+        <div class="pl-tab-body">
+          <div class="pl-tab-title">销毁（鉴定意见必填 ARC-NO-APPRAISAL）</div>
           <el-form inline size="small">
             <el-form-item label="档案ID"><el-input v-model.trim="destroyForm.archiveIds" style="width: 120px" /></el-form-item>
             <el-form-item label="原因"><el-input v-model="destroyForm.reason" style="width: 160px" /></el-form-item>
             <el-form-item label="鉴定意见"><el-input v-model="destroyForm.appraisalOpinion" style="width: 220px" /></el-form-item>
             <el-form-item><el-button v-permission="'arc:manage'" size="small" type="danger" @click="destroy">销毁</el-button></el-form-item>
           </el-form>
-        </el-card>
-        <el-card shadow="never" style="margin-top: 12px">
-          <div slot="header"><b>移交（YJ 编号，确认后归入接收部门）</b></div>
+          <div class="pl-tab-title">移交（YJ 编号，确认后归入接收部门）</div>
           <el-form inline size="small">
             <el-form-item label="档案ID"><el-input v-model.trim="transferForm.archiveIds" style="width: 120px" /></el-form-item>
             <el-form-item label="转入部门"><el-input v-model.trim="transferForm.toDept" style="width: 100px" /></el-form-item>
             <el-form-item><el-button v-permission="'arc:manage'" size="small" type="primary" @click="transfer">发起移交</el-button></el-form-item>
           </el-form>
-        </el-card>
+        </div>
       </el-tab-pane>
     </el-tabs>
 

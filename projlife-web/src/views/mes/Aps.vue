@@ -1,10 +1,11 @@
 <template>
   <div class="pl-page">
-    <el-tabs v-model="tab" type="card">
+    <el-tabs v-model="tab">
       <!-- 产能 -->
       <el-tab-pane label="产能台账" name="capacity">
-        <el-card shadow="never">
-          <div slot="header"><b>资源产能（日产能=工时，A-33 口径）</b></div>
+        <!-- R44：页签内容区即一张卡（.pl-tab-body + .pl-tab-title，规则在 protech-console.css §7） -->
+        <div class="pl-tab-body">
+          <div class="pl-tab-title">资源产能（日产能=工时，A-33 口径）</div>
           <el-form inline size="small">
             <el-form-item label="资源ID"><el-input v-model.trim="capForm.resourceId" style="width: 90px" /></el-form-item>
             <el-form-item label="类型">
@@ -15,14 +16,15 @@
             <el-form-item label="日产能(h)"><el-input v-model.trim="capForm.capacityPerDay" style="width: 80px" /></el-form-item>
             <el-form-item><el-button v-permission="'aps:schedule'" size="small" type="primary" @click="addCapacity">登记</el-button></el-form-item>
           </el-form>
-        </el-card>
+        </div>
       </el-tab-pane>
 
       <!-- L1 排产 -->
       <el-tab-pane label="L1 顺排" name="l1">
-        <el-card shadow="never">
+        <!-- R44：页签内容区即一张卡（.pl-tab-body，规则在 protech-console.css §7） -->
+        <div class="pl-tab-body">
+          <div class="pl-tab-title">L1 粗排</div>
           <!-- FR-APS：L1 粗排 优先级→订单→工序序顺排，最小负载选资源 -->
-          <div slot="header"><b>L1 粗排</b></div>
           <el-form inline size="small">
             <el-form-item label="订单ID（逗号分隔）"><el-input v-model.trim="l1Form.orderIds" style="width: 240px" placeholder="如 3,4" /></el-form-item>
             <el-form-item label="开始日"><el-date-picker v-model="l1Form.startDate" type="date" value-format="yyyy-MM-dd" style="width: 140px" /></el-form-item>
@@ -38,11 +40,13 @@
           </el-descriptions>
           <el-alert v-for="(c, i) in (l1Result ? l1Result.conflicts : [])" :key="i" style="margin-top: 8px"
                     :title="'冲突：' + c.type + ' — ' + c.message" type="warning" :closable="false" show-icon />
-        </el-card>
+        </div>
       </el-tab-pane>
 
       <!-- 明细与发布 -->
       <el-tab-pane label="明细与发布" name="detail">
+        <!-- R44：页签内容区即一张卡（.pl-tab-body，规则在 protech-console.css §7） -->
+        <div class="pl-tab-body">
         <div class="pl-toolbar">
           <span class="muted">{{ scheduleId ? '排产单 #' + scheduleId : '先执行 L1 排产' }}</span>
           <div class="spacer"></div>
@@ -54,6 +58,7 @@
           <el-button v-permission="'aps:schedule'" size="mini" type="text" @click.stop="adjust(row)">拖拽调整</el-button>
         </template>
       </pt-table>
+      </div>
       </el-tab-pane>
     </el-tabs>
 
@@ -77,7 +82,7 @@
 
 <script>
 import { fmtShort } from '@/utils/format'
-import { APS_STATUS } from '@/dicts/common'
+import { APS_STATUS, dictLabel } from '@/dicts/common'
 import http from '@/api/request'
 
 const GANTT_PX_PER_MIN = 0.4
@@ -89,6 +94,8 @@ export default {
   components: { PtTable, PtStatusTag },
   data() {
     return {
+      // Vue2 模板不解析模块导入：模板用到的字典常量/函数必须挂 data/methods（否则 L1 排产一出结果就渲染报错）
+      APS_STATUS,
 detailCols: [
         { prop: 'id', label: '明细', width: 70 },
         { prop: 'productionOrderId', label: '订单', width: 80 },
@@ -109,6 +116,7 @@ detailCols: [
     }
   },
   methods: {
+    dictLabel,
     timeToMinutes(iso) {
       if (!iso) return 0
       const t = new Date(String(iso).replace(' ', 'T')).getTime()

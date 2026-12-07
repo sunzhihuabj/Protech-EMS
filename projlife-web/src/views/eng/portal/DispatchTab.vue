@@ -64,6 +64,7 @@
 <script>
 import http from '@/api/request'
 import { WORKER_STATUS } from '@/dicts/eng'
+import { dictLabel } from '@/dicts/common'
 import { showError } from '@/api/request'
 import { PtTable, PtStatusTag } from '@/components/pt'
 
@@ -72,6 +73,8 @@ export default {
   components: { PtTable, PtStatusTag },
   data() {
     return {
+      // Vue2 模板不解析模块导入：模板用到的字典常量/函数必须挂 data/methods（否则弹窗一打开就渲染报错）
+      WORKER_STATUS,
       dispatchTotal: 0,
       dpCols: [
         { prop: 'dispatchNo', label: '派工单', width: 150 },
@@ -94,6 +97,7 @@ export default {
     this.loadCrews()
   },
   methods: {
+    dictLabel,
     nextActions(status) {
       // 对齐后端 E-32：TO_DISPATCH→DISPATCHED→DOING→TO_ACCEPT→DONE
       return {

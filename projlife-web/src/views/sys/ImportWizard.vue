@@ -1,9 +1,9 @@
 <template>
-  <!-- P9 导入向导（FR-SYS-11）：下载模板 → 上传 → 干跑报告 → 确认导入 → 批次结果 -->
+  <!-- P9 导入向导（FR-SYS-11）：下载模板 → 上传 → 干跑报告 → 确认导入 → 批次结果
+       R44：页面标题已由布局给出，卡头不再重复 -->
   <div class="pl-page">
     <el-card shadow="never" :body-style="{ padding: '16px' }">
       <!-- FR-SYS-11：干跑与正式导入两阶段分离 -->
-      <div slot="header"><b>导入向导</b></div>
       <el-steps :active="step" simple style="margin-bottom: 16px">
         <el-step title="下载模板" icon="el-icon-download" />
         <el-step title="上传文件" icon="el-icon-upload" />
@@ -12,9 +12,9 @@
       </el-steps>
 
       <!-- 步骤 1-2：上传 -->
-      <el-upload drag action="#" :auto-upload="false" :on-change="onFileChange" style="margin: 16px 0"
+      <el-upload drag action="#" :auto-upload="false" :on-change="onFileChange" class="iw-upload"
                  accept=".xlsx,.xls,.csv">
-        <i class="el-icon-upload" style="font-size:48px;color:var(--ink-4)"></i>
+        <pt-icon name="upload" :size="40" class="iw-upload-ico" />
         <div class="el-upload__text">拖拽文件或 <em>点击上传</em></div>
         <div class="el-upload__tip" slot="tip">支持 .xlsx / .xls / .csv，≤10MB；先下载模板确保列名一致</div>
       </el-upload>
@@ -70,3 +70,10 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+/* 上传区占满卡片宽（Element 默认 360 宽的方块在整行卡里偏在一角）；图标用主色线框，不用灰的大图标 */
+.iw-upload { display: block; margin: 16px 0; }
+.iw-upload ::v-deep .el-upload-dragger { width: 100%; }
+.iw-upload-ico { margin-bottom: 12px; color: var(--pri-400); }
+</style>

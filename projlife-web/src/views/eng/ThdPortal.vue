@@ -1,16 +1,19 @@
 <template>
   <div class="pl-page">
-    <el-tabs v-model="tab" type="card">
-      <!-- 送货单 -->
+    <el-tabs v-model="tab">
+      <!-- 送货单（R44：页签内容区即一张卡 .pl-tab-body，规则在 protech-console.css §7） -->
       <el-tab-pane label="送货单" name="notes">
-        <div class="pl-toolbar">
-          <el-button v-permission="'thd:portal'" size="small" type="primary" icon="el-icon-plus" @click="noteDialog = true">新建送货单（BR-06 无价格）</el-button>
+        <div class="pl-tab-body">
+          <div class="pl-toolbar">
+            <el-button v-permission="'thd:portal'" size="small" type="primary" icon="el-icon-plus" @click="noteDialog = true">新建送货单（BR-06 无价格）</el-button>
+          </div>
+          <el-empty description="送货单经 DN 编号登记后打印留痕（printed_at/by），字段不含价格" :image-size="70" />
         </div>
-        <el-empty description="送货单经 DN 编号登记后打印留痕（printed_at/by），字段不含价格" :image-size="70" />
       </el-tab-pane>
 
       <!-- 人员项目授权 -->
       <el-tab-pane label="人员项目授权" name="grants">
+        <div class="pl-tab-body">
         <!-- ① PtFilterBar 筛选（对齐 GET /api/v1/thd/worker-projects：Controller page 实参仅
              status(eq) 可选；keyword 后端不支持，按"不造假"裁决不加）；列表为全量 List，分页前端切片 -->
         <pt-filter-bar :fields="grantFields" :model.sync="grantQuery" collapsed @search="onGrantFilter" @reset="onGrantFilter" />
@@ -33,12 +36,14 @@
             <span v-else class="pl-empty-val">—</span>
           </template>
         </pt-table>
+        </div>
       </el-tab-pane>
 
       <!-- 考核评价 -->
       <el-tab-pane label="考核评价" name="eval">
-        <el-card shadow="never">
-          <div slot="header"><b>四维评价（均分定级 A≥90 / B≥75 / C≥60 / D）</b></div>
+        <!-- R44：页签内容区即一张卡（.pl-tab-body + .pl-tab-title，规则在 protech-console.css §7） -->
+        <div class="pl-tab-body">
+          <div class="pl-tab-title">四维评价（均分定级 A≥90 / B≥75 / C≥60 / D）</div>
           <el-form inline size="small">
             <el-form-item label="对象类型">
               <el-select v-model="evalForm.targetType" style="width: 120px">
@@ -60,13 +65,14 @@
             </el-descriptions-item>
             <el-descriptions-item label="口径">同期重复提交视为修正（UK 幂等）</el-descriptions-item>
           </el-descriptions>
-        </el-card>
+        </div>
       </el-tab-pane>
 
       <!-- 黑名单 -->
       <el-tab-pane label="黑名单" name="blacklist">
-        <el-card shadow="never">
-          <div slot="header"><b>黑名单管理（原因必填，生效即冻结在场授权）</b></div>
+        <!-- R44：页签内容区即一张卡（.pl-tab-body，规则在 protech-console.css §7） -->
+        <div class="pl-tab-body">
+          <div class="pl-tab-title">黑名单管理（原因必填，生效即冻结在场授权）</div>
           <el-form inline size="small">
             <el-form-item label="对象类型">
               <el-select v-model="blForm.targetType" style="width: 120px">
@@ -93,7 +99,7 @@
               <span v-else class="pl-empty-val">—</span>
             </template>
           </pt-table>
-        </el-card>
+        </div>
       </el-tab-pane>
     </el-tabs>
 

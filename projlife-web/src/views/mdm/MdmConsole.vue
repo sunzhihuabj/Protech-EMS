@@ -2,16 +2,19 @@
   <!-- R21 P1-3.3 上帝页拆分：主文件只保留 tab 框架，三个业务域各自异步子组件
        （keep-alive 保留切换前状态；customers-changed/projects-changed 事件驱动兄弟 tab 数据刷新） -->
   <div class="pl-page">
-    <el-tabs v-model="tab" type="card" @tab-click="onTab">
+    <el-tabs v-model="tab" @tab-click="onTab">
       <el-tab-pane label="客户主体" name="customers" />
       <el-tab-pane label="项目档案" name="projects" />
       <el-tab-pane label="物料主数据" name="materials" />
     </el-tabs>
-    <keep-alive>
-      <customers-tab v-if="tab === 'customers'" ref="customers" @customers-changed="onSharedChanged" />
-      <projects-tab v-else-if="tab === 'projects'" ref="projects" @projects-changed="onSharedChanged" />
-      <materials-tab v-else-if="tab === 'materials'" @materials-changed="onSharedChanged" />
-    </keep-alive>
+    <!-- R44：页签内容区即一张卡（.pl-tab-body，规则在 protech-console.css §7） -->
+    <div class="pl-tab-body">
+      <keep-alive>
+        <customers-tab v-if="tab === 'customers'" ref="customers" @customers-changed="onSharedChanged" />
+        <projects-tab v-else-if="tab === 'projects'" ref="projects" @projects-changed="onSharedChanged" />
+        <materials-tab v-else-if="tab === 'materials'" @materials-changed="onSharedChanged" />
+      </keep-alive>
+    </div>
   </div>
 </template>
 

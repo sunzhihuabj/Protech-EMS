@@ -176,6 +176,34 @@ code { padding: 1px 6px; border-radius: var(--r-1); background: var(--surface-3)
 .pl-page > .pt-table {
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-3);
 }
+/* 页签内容容器（页签页的「卡片」）：内容区即一张卡，与台账页的 el-card 同形——内边距 --card-pad、
+   发丝描边、直贴的 PtTable 左右下出血到容器边（规则同上面的卡片出血）。
+   两类页签页都用它：内容写在 el-tab-pane 里的（<el-tab-pane><div class="pl-tab-body">…）；
+   以及拆分式页签——页签条与内容组件是兄弟节点（Inventory / EngPortal / MdmConsole），在 keep-alive 外包一层，
+   所以表格可能隔着一层组件根节点（> div > .pt-table）。 */
+.pl-tab-body {
+  padding: var(--card-pad);
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-3);
+}
+.pl-tab-body > .pt-table, .pl-tab-body > .el-table,
+.pl-tab-body > div > .pt-table, .pl-tab-body > div > .el-table {
+  margin: 0 calc(-1 * var(--card-pad)) calc(-1 * var(--card-pad));
+  border-radius: 0 0 calc(var(--r-3) - var(--bw)) calc(var(--r-3) - var(--bw));
+}
+.pl-tab-body > .pt-table:first-child, .pl-tab-body > .el-table:first-child,
+.pl-tab-body > div > .pt-table:first-child, .pl-tab-body > div > .el-table:first-child {
+  margin-top: calc(-1 * var(--card-pad));
+  border-radius: calc(var(--r-3) - var(--bw));
+}
+/* 表格后面还有内容：补回上边距，不让后续内容贴到分页带上（弹窗 / 抽屉的占位节点是 fixed 定位、不占文档流，除外） */
+.pl-tab-body > .pt-table ~ :not(.el-dialog__wrapper):not(.el-drawer__wrapper),
+.pl-tab-body > .el-table ~ :not(.el-dialog__wrapper):not(.el-drawer__wrapper),
+.pl-tab-body > div > .pt-table ~ :not(.el-dialog__wrapper):not(.el-drawer__wrapper),
+.pl-tab-body > div > .el-table ~ :not(.el-dialog__wrapper):not(.el-drawer__wrapper) { margin-top: var(--card-pad); }
+/* 页签体内的分区标题：一个 pane 里有多段内容（如销毁 + 移交）或原卡头是口径说明时，
+   顶到内容首行做小节标题——字阶与卡片头一致，不带卡片描边（卡由 .pl-tab-body 承担） */
+.pl-tab-body .pl-tab-title { margin: 0 0 12px; font-size: var(--text-base); font-weight: var(--fw-semibold); line-height: 24px; color: var(--ink); }
+.pl-tab-body .pl-tab-title:not(:first-child) { margin-top: 4px; padding-top: 16px; border-top: 1px solid var(--line); }
 
 /* ===== 8. 标签 ===========================================================
    三档尺寸统一为 高 22 / 字 12（UID-01 红线口径；mini 的 10px 字在中文下不可读）。 */
@@ -265,8 +293,26 @@ code { padding: 1px 6px; border-radius: var(--r-1); background: var(--surface-3)
 .el-breadcrumb__separator { font-weight: var(--fw-regular); }
 .el-dropdown-menu__item, .el-select-dropdown__item { font-weight: var(--fw-regular); }
 .el-empty { padding: 28px 0; }
-.el-empty__description p { font-size: var(--text-sm); }
+/* 说明字：Element 写死的浅灰在亮面只有 2.8:1，抬到辅助文字档 ink-3 */
+.el-empty__description p { font-size: var(--text-sm); color: var(--ink-3); }
 .el-loading-spinner i { font-size: 24px; }
+
+/* 步骤条（简洁型）：整条是一块带描边的面板，标题回到字阶（Element 16px）。
+   未到达的步骤用辅助字色——Element 的浅灰标题只有 1.67:1；
+   「标题最多占一半宽并任意断字」是给长英文兜底的，中文标题照常按词换行。 */
+.el-steps--simple { padding: 10px 16px; border: 1px solid var(--line); border-radius: var(--r-3); background: var(--surface); }
+.el-step.is-simple .el-step__title { font-size: var(--text-sm); line-height: 24px; font-weight: var(--fw-medium); word-break: normal; }
+.el-step.is-simple:not(:last-of-type) .el-step__title { word-break: normal; }
+.el-step__title.is-wait { color: var(--ink-3); font-weight: var(--fw-regular); }
+.el-step.is-simple .el-step__arrow::after, .el-step.is-simple .el-step__arrow::before { background: var(--line-2); }
+
+/* 拖拽上传区：图标在上、文案在下，垂直居中；高度随内容（Element 固定 180） */
+.el-upload-dragger {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  height: auto; min-height: 180px; padding: 28px 20px; border-radius: var(--r-3);
+}
+.el-upload-dragger .el-icon-upload { margin: 0 0 12px; line-height: 1; }
+.el-upload-dragger .el-upload__text { font-size: var(--text-sm); line-height: 20px; }
 
 /* ===== 12. 页面模板 ======================================================= */
 /* 页面进入：整页 150ms 淡入（原「逐块 240ms 递进上浮」在生产工具里是装饰性动效，去掉）。
@@ -281,6 +327,22 @@ code { padding: 1px 6px; border-radius: var(--r-1); background: var(--surface-3)
 .pl-crumbs { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: var(--text-xs); line-height: 18px; color: var(--ink-3); }
 .pl-crumbs .pt-icon { color: var(--ink-4); }
 .pl-crumbs [aria-current="page"] { color: var(--ink-2); }
+/* 详情页自带头部（meta.headless）的通用件：面包屑首项「返回台账」/ 标题行（标题 + 状态）/ 编号行
+   （项目甘特详情、建档备案、会议纪要共用；合同详情是样板，同款规则先写在页面内） */
+.pl-page-back {
+  display: inline-flex; align-items: center; gap: 2px; padding: 0; border: none; background: none;
+  color: var(--ink-3); font: inherit; cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+.pl-page-back:hover { color: var(--pri-text); }
+.pl-page-back:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--r-1); }
+.pl-doc-titleline { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pl-doc-titleline .pl-page-title { min-width: 0; overflow-wrap: anywhere; }
+.pl-doc-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-variant-numeric: tabular-nums; }
+.pl-doc-meta .pl-doc-no { font-family: var(--mono); color: var(--ink-2); }
+/* 详情页卡组：卡间距统一 16 */
+.pl-doc-card { margin-bottom: 16px; }
+.pl-doc-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .pl-page-title {
   margin: 0; font-size: var(--text-xl); font-weight: var(--fw-semibold); line-height: 28px;
   letter-spacing: -.01em; color: var(--ink);
