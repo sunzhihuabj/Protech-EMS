@@ -34,15 +34,68 @@
       </div>
     </div>
 
-    <!-- 2 红灯区（弹性 0.55，最小 320；左 3px 竖条 + danger-bg 区底） -->
+    <!-- 2 红灯区（弹性 0.55，最小 320；左 3px 竖条 + danger-bg 区底）
+         R45：统计看板（PtRedStats）+ 维度/排序/密度偏好工具条 + 表格/卡片双视图 + 全链路详情抽屉；
+         会议模式仍走卡片 + 三问过堂（工具条与统计隐藏，聚焦过堂议程） -->
     <div class="kb-zone kb-zone-red" :style="{ flex: redFlex }">
-      <div class="kb-zone-head is-red">红灯（{{ redCards.length }}）</div>
-      <div class="kb-cards">
-        <pt-board-card v-for="(c, i) in redCards" :key="c.id" :card="c"
-                       :class="{ 'is-current': isMeeting && i === meetingIndex }" />
-        <div v-if="redCards.length === 0" class="kb-empty-small" aria-label="无数据">今日无红灯</div>
+      <div class="kb-zone-head is-red">红灯（{{ redTotal }}）</div>
 
-        <!-- 三问过堂（FR-KB-10 强制录入；卡在哪多行 min-h 88，另两问单行；三问纵向各占一行） -->
+      <pt-red-stats v-if="pref.showStats && !isMeeting" :stats="redStats" class="kb-redstats" />
+
+      <div v-if="!isMeeting && !isWall" class="kb-red-toolbar">
+        <el-select v-model="pref.boardId" size="mini" clearable placeholder="全部板" style="width: 150px" @change="savePrefAndReload">
+          <el-option v-for="b in boardsList" :key="b.id" :value="b.id" :label="b.boardName" />
+        </el-select>
+        <el-select v-model="pref.orderBy" size="mini" style="width: 130px" @change="savePrefAndReload">
+          <el-option value="severity" label="按严重度" /><el-option value="stale" label="按滞留天数" />
+          <el-option value="promise" label="按承诺日" /><el-option value="board" label="按板" />
+        </el-select>
+        <el-checkbox-group v-model="pref.levels" size="mini" class="kb-red-levels" @change="savePrefAndReload">
+          <el-checkbox label="CRITICAL">危急</el-checkbox>
+          <el-checkbox label="HIGH">高</el-checkbox>
+          <el-checkbox label="MEDIUM">关注</el-checkbox>
+        </el-checkbox-group>
+        <el-checkbox v-model="pref.mineOnly" size="mini" class="kb-red-mine" @change="savePrefAndReload">仅与我相关</el-checkbox>
+        <div class="spacer"></div>
+        <el-button size="mini" @click="pref.showStats = !pref.showStats; savePref()">{{ pref.showStats ? '收起统计' : '展开统计' }}</el-button>
+        <el-button size="mini" @click="pref.view = pref.view === 'table' ? 'cards' : 'table'; savePref()">
+          {{ pref.view === 'table' ? '卡片视图' : '表格视图' }}</el-button>
+        <el-select v-model="pref.density" size="mini" style="width: 90px" @change="savePrefAndReload">
+          <el-option value="standard" label="标准密度" /><el-option value="compact" label="紧凑密度" />
+        </el-select>
+      </div>
+
+      <div class="kb-cards" :class="{ 'is-compact': pref.density === 'compact' }">
+        <!-- 表格视图（非会议模式默认）：全链路字段直读；大屏模式强制卡片（只读） -->
+        <pt-table v-if="viewMode === 'table'" :columns="redColumns" :data="redLightRows"
+                  :loading="redLoading" :total="redTotal"
+                  :page.sync="redPage" @page-change="onRedPage" row-key="_key"
+                  aria-label="红灯预警列表" empty-type="no-data" empty-label="红灯预警">
+          <template slot="cell-severity" slot-scope="{ row }">
+            <el-tag size="mini" :type="severityTag(row.severity)">{{ severityLabel(row.severity) }}</el-tag>
+            <el-tag v-if="row.overdueDays > 0" size="mini" type="danger" class="kb-red-urgent">逾期 {{ row.overdueDays }}d</el-tag>
+          </template>
+          <template slot="cell-title" slot-scope="{ row }">
+            <div class="kb-red-title">{{ row.title }}</div>
+            <div class="kb-red-reason">{{ row.reason }}</div>
+          </template>
+          <template slot="cell-progress" slot-scope="{ row }">
+            <span v-if="row.lastAction">{{ row.lastAction }}<template v-if="row.lastRemark"> · {{ row.lastRemark }}</template></span>
+            <span v-else>—</span>
+          </template>
+          <template slot="actions" slot-scope="{ row }">
+            <el-button size="mini" type="text" @click.stop="openDetail(row)">详情/处理</el-button>
+          </template>
+        </pt-table>
+
+        <!-- 卡片视图（会议/大屏/手动切换） -->
+        <template v-else>
+          <pt-board-card v-for="(c, i) in redCards" :key="c.id + '-' + c.type" :card="c" :dense="pref.density === 'compact'"
+                         :class="{ 'is-current': isMeeting && i === meetingIndex }" @click.native="!isWall && openCard(c)" />
+          <div v-if="redCards.length === 0" class="kb-empty-small" aria-label="无数据">今日无红灯</div>
+        </template>
+
+        <!-- 三问过堂（FR-KB-10 强制录入；会议模式专用，数据源与红灯区一致） -->
         <div v-if="isMeeting && currentAgenda === '红灯过堂' && redCards.length" class="kb-three-q">
           <div class="kb-three-q-title">三问过堂 · 第 {{ meetingIndex + 1 }}/{{ redCards.length }} 张：{{ redCards[meetingIndex].title }}</div>
           <div class="kb-three-q-row">
@@ -85,14 +138,21 @@
         <pt-board-card v-for="c in closedCards" :key="c.id" :card="c" dense />
       </div>
     </div>
+
+    <!-- R45 红灯全链路详情抽屉（表格行/卡片点击打开） -->
+    <red-detail-drawer :row="drawerRow" :visible.sync="drawerVisible" @refresh="onDrawerRefresh" />
   </div>
 </template>
 
 <script>
-import { PtMetric, PtBoardCard } from '@/components/pt'
+import { PtMetric, PtBoardCard, PtTable } from '@/components/pt'
+import PtRedStats from '@/components/pt/PtRedStats.vue'
+import RedDetailDrawer from './RedDetailDrawer.vue'
 import http from '@/api/request'
 import { showError as showErrorDefault } from '@/api/request'
 import { fmtShort } from '@/utils/format'
+import { KB_RED_SEVERITY, KB_CARD_STATUS, dictLabel } from '@/dicts/common'
+import { loadRedPref, saveRedPref, SEVERITY_META } from './redlight-prefs'
 
 const AGENDA = [
   { name: '指标速览', range: '0—3', start: 0 },
@@ -103,11 +163,28 @@ const AGENDA = [
 
 export default {
   name: 'KbBoard',
-  components: { PtMetric, PtBoardCard },
+  components: { PtMetric, PtBoardCard, PtTable, PtRedStats, RedDetailDrawer },
   data() {
     return {
       boardCode: this.$route.params.boardCode || 'TOTAL',
-      metrics: [], redCards: [], doingCards: [], closedCards: [],
+      metrics: [], doingCards: [], closedCards: [],
+      // R45 红灯预警模块：聚合行（/kb/redlights，scope 自动过滤）+ 统计 + 界面偏好 + 详情抽屉
+      redLightRows: [], redStats: null, redTotal: 0, redLoading: false,
+      redPage: { pageNum: 1, pageSize: 50 },
+      boardsList: [],
+      pref: loadRedPref(),
+      drawerRow: null, drawerVisible: false,
+      KB_RED_SEVERITY, KB_CARD_STATUS,
+      redColumns: [
+        { prop: 'severity', label: '等级', width: 150, wrap: true },
+        { prop: 'title', label: '事项 / 触发原因', minWidth: 230, wrap: true },
+        { prop: 'boardName', label: '影响环节', width: 130 },
+        { prop: 'ownerName', label: '责任人', width: 92 },
+        { prop: 'bizNo', label: '关联单据', width: 130, wrap: true },
+        { prop: 'promiseDate', label: '预计闭环', width: 104 },
+        { prop: 'staleDays', label: '滞留', width: 72 },
+        { prop: 'lastAction', label: '处理进度', minWidth: 150, wrap: true }
+      ],
       dataAsOf: fmtShort(new Date()),
       closedOpen: false,
       meetingStartedAt: null,
@@ -151,6 +228,18 @@ export default {
       const remain = Math.max(0, segEnd - elapsed)
       const mm = Math.floor(remain / 60); const ss = String(remain % 60).padStart(2, '0')
       return `${mm}:${ss}`
+    },
+    /** 视图模式：大屏（wall）只读强制卡片，其余按偏好 */
+    viewMode() {
+      return this.isWall ? 'cards' : this.pref.view
+    },
+    /** 卡片视图（会议/大屏/三问过堂）数据源：仅卡片型行（指标红灯无单卡动作，不进过堂） */
+    redCards() {
+      return this.redLightRows.filter(r => r.type === 'CARD').map(c => ({
+        id: c.id, type: 'CARD', title: c.title, owner: c.ownerName || '—',
+        dueAt: c.promiseDate, status: c.status, light: c.status,
+        blockReason: c.reason, escalated: c.severity === 'CRITICAL', staleDays: c.staleDays
+      }))
     },
     redFlex() { return '0 0 55%' },
     doingFlex() { return '0 0 45%' }
@@ -282,25 +371,89 @@ export default {
           this.metrics = []
         }
       }).catch(() => {})
-      // 看板映射（boardCode→id，SPRINT-KB1）
+      // 看板映射（boardCode→id，SPRINT-KB1；R45 板清单同时供红灯筛选下拉）
       http.get('/kb/boards').then(body => {
         const map = {}
-        ;(body.data || []).forEach(b => { map[b.boardCode] = b.id })
+        this.boardsList = body.data || []
+        ;(this.boardsList).forEach(b => { map[b.boardCode] = b.id })
         this.boardsMap = map
       }).catch(() => {})
-      // 卡池：红灯/进行/闭环（BLOCKED 亦入红灯区并列可见）
+      this.loadRedlights()
+      this.loadStats()
+      // 卡池：进行/闭环区（红灯区已改走 /kb/redlights 聚合口径；闭环区修正为 DONE——
+      // 原 'CLOSED' 与后端 KbCardService.close 写入的 DONE 不一致导致闭环区恒空）
       http.get('/kb/cards', { params: { pageNum: 1, pageSize: 100 } }).then(body => {
         const rs = (body.data && body.data.records) || []
         const map = c => ({
           id: c.id, title: c.title, owner: c.ownerId ? 'E' + c.ownerId : '',
           dueAt: c.promiseDate, status: c.status, light: c.status,
-          blockReason: c.blockReason, escalated: c.status === 'ESCALATED'
-            || (c.blockedAt && Date.now() - new Date(c.blockedAt).getTime() > 3 * 86400000),
-          staleDays: c.blockedAt ? Math.floor((Date.now() - new Date(c.blockedAt).getTime()) / 86400000) : 0
+          blockReason: c.blockReason, escalated: c.status === 'ESCALATED', staleDays: 0
         })
-        this.redCards = rs.filter(c => c.status === 'RED' || c.status === 'BLOCKED' || c.status === 'ESCALATED').map(map)
-        this.doingCards = rs.filter(c => ['TODO', 'DOING', 'GREEN', 'YELLOW'].indexOf(c.status) !== -1).map(map)
-        this.closedCards = rs.filter(c => c.status === 'CLOSED').map(map)
+        this.doingCards = rs.filter(c => ['TODO', 'DOING'].indexOf(c.status) !== -1).map(map)
+        this.closedCards = rs.filter(c => c.status === 'DONE').map(map)
+      }).catch(() => {})
+    },
+    /** R45：红灯聚合列表（scope 服务端自动过滤；levels/mineOnly/orderBy/boardId 由偏好驱动） */
+    loadRedlights() {
+      this.redLoading = true
+      http.get('/kb/redlights', { params: {
+        pageNum: this.redPage.pageNum, pageSize: this.redPage.pageSize,
+        boardId: this.pref.boardId || undefined,
+        mineOnly: this.pref.mineOnly,
+        levels: (this.pref.levels || []).join(','),
+        orderBy: this.pref.orderBy
+      } }).then(body => {
+        this.redLightRows = ((body.data && body.data.records) || []).map((r, i) => Object.assign({}, r, { _key: (r.type || 'CARD') + '-' + (r.id == null ? 'x' : r.id) + '-' + i }))
+        this.redTotal = Number(body.data.total) || 0
+        // 会议模式下若过堂指针越界（数据刷新后），回正到最后一张
+        if (this.meetingIndex > Math.max(0, this.redCards.length - 1)) {
+          this.meetingIndex = Math.max(0, this.redCards.length - 1)
+        }
+      }).catch(showErrorDefault).finally(() => { this.redLoading = false })
+    },
+    onRedPage(p) {
+      this.redPage = { pageNum: p.pageNum, pageSize: p.pageSize }
+      this.loadRedlights()
+    },
+    loadStats() {
+      http.get('/kb/redlights/stats').then(body => { this.redStats = body.data }).catch(() => {})
+    },
+    savePref() {
+      saveRedPref(this.pref)
+    },
+    savePrefAndReload() {
+      this.savePref()
+      this.loadRedlights()
+    },
+    severityTag(sev) {
+      return (SEVERITY_META[sev] || {}).tag || 'info'
+    },
+    severityLabel(sev) {
+      return dictLabel(KB_RED_SEVERITY, sev)
+    },
+    openDetail(row) {
+      this.drawerRow = row
+      this.drawerVisible = true
+    },
+    /** 卡片视图点击 → 找到对应聚合行开抽屉 */
+    openCard(card) {
+      const row = this.redLightRows.find(r => r.type === 'CARD' && r.id === card.id)
+      if (row) this.openDetail(row)
+    },
+    /** 抽屉内任一写操作成功 → 刷新列表与统计（闭环/红灯流转会改变聚合口径） */
+    onDrawerRefresh() {
+      this.loadRedlights()
+      this.loadStats()
+      // 红灯闭环后，进行/闭环区也可能变化，一并刷新
+      http.get('/kb/cards', { params: { pageNum: 1, pageSize: 100 } }).then(body => {
+        const rs = (body.data && body.data.records) || []
+        const map = c => ({
+          id: c.id, title: c.title, owner: c.ownerId ? 'E' + c.ownerId : '',
+          dueAt: c.promiseDate, status: c.status, light: c.status,
+          blockReason: c.blockReason, escalated: c.status === 'ESCALATED', staleDays: 0
+        })
+        this.doingCards = rs.filter(c => ['TODO', 'DOING'].indexOf(c.status) !== -1).map(map)
+        this.closedCards = rs.filter(c => c.status === 'DONE').map(map)
       }).catch(() => {})
     },
     drill(m) {
@@ -345,6 +498,18 @@ export default {
 .kb-metrics .pt-metric { flex: 1; }
 .kb-cards { flex: 1; overflow-y: auto; padding: 8px 16px 16px; }
 .kb-empty-small { text-align: center; color: var(--ink-3); font-size: 13px; padding: 24px 0; }
+/* R45 红灯预警模块：统计条与偏好工具条 */
+.kb-redstats { margin: 0 16px 8px; }
+.kb-red-toolbar { display: flex; align-items: center; gap: 10px; padding: 0 16px 8px; flex-wrap: wrap; }
+.kb-red-levels { margin: 0 4px; }
+.kb-red-levels .el-checkbox { margin-right: 10px; }
+.kb-red-mine { margin-right: 4px; }
+.kb-red-title { font-size: var(--text-sm); line-height: 20px; color: var(--ink); }
+.kb-red-reason { font-size: var(--text-xs); line-height: 18px; color: var(--ink-3); }
+.kb-red-urgent { margin-left: 4px; }
+/* 紧凑密度：卡片视图行距收紧 */
+.kb-cards.is-compact { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; }
+.kb-cards.is-compact .kb-three-q { grid-column: 1 / -1; }
 .pt-board-card.is-current { box-shadow: inset 3px 0 0 var(--pt-accent-graphic, var(--pri-500)), var(--elev-2); }
 .kb-three-q { margin-top: 8px; padding: 12px 16px; border: 1px solid var(--line-2); border-radius: var(--r-3, 6px); background: var(--surface); }
 .kb-three-q-title { font-size: 14px; font-weight: 600; color: var(--ink); margin-bottom: 8px; }

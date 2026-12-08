@@ -35,8 +35,15 @@ export const CLUSTER_STATUS = 'NEW:待确认,CONFIRMED:已确认,REJECTED:已驳
 /** 看板灯色（Kanban 灯色列——值即后端 kb_card 灯色口径） */
 export const KB_LIGHT = 'GREEN:绿灯,YELLOW:黄灯,RED:红灯'
 
-/** 看板卡片状态（KbMy 卡片 tag，KbCardService 状态机） */
-export const KB_CARD_STATUS = 'TODO:待办,BLOCKED:阻塞,ESCALATED:已升级,DONE:已闭环'
+/** 看板卡片状态（KbMy 卡片 tag，KbCardService 状态机；R45 补 DOING——后端状态机含 DOING） */
+export const KB_CARD_STATUS = 'TODO:待办,DOING:进行中,BLOCKED:阻塞,ESCALATED:已升级,DONE:已闭环'
+
+/** R45 红灯预警分级（docs/KB-REDLIGHT-ROLES.md §三）：severity 由后端按升级/红灯/指标黄灯判定 */
+export const KB_RED_SEVERITY = 'CRITICAL:危急,HIGH:高,MEDIUM:关注'
+
+/** R45 跨部门协同申请（kb_cooperation 状态机与类型） */
+export const KB_COOP_STATUS = 'PENDING:待响应,ACCEPTED:已受理,REJECTED:已婉拒'
+export const KB_COOP_TYPE = 'SUPPORT:协助,RESOURCE:资源协调,DECISION:决策上报'
 
 /** 主数据项目档案状态（MdProjectService 状态机） */
 export const MDM_PROJECT_STATUS = 'SIGNED_PENDING:签约待启动,IN_PROGRESS:进行中,CLOSED:已关闭'

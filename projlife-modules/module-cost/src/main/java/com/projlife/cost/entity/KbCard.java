@@ -40,6 +40,15 @@ public class KbCard extends VersionedEntity {
     /** 创建人 */
     private String createdBy;
 
+    /** 关联单据类型（R45：CONTRACT/PO/MO/…，红灯详情全链路字段，可后补） */
+    private String bizType;
+
+    /** 关联单据编号（R45） */
+    private String bizNo;
+
+    /** 下次跟进提醒时间（R45：job 到期提醒一次后清空） */
+    private LocalDateTime nextFollowupAt;
+
     public String getCardNo() {
         return cardNo;
     }
@@ -110,6 +119,30 @@ public class KbCard extends VersionedEntity {
 
     public void setCreatedBy(String createdBy) {
         this.createdBy = createdBy;
+    }
+
+    public String getBizType() {
+        return bizType;
+    }
+
+    public void setBizType(String bizType) {
+        this.bizType = bizType;
+    }
+
+    public String getBizNo() {
+        return bizNo;
+    }
+
+    public void setBizNo(String bizNo) {
+        this.bizNo = bizNo;
+    }
+
+    public LocalDateTime getNextFollowupAt() {
+        return nextFollowupAt;
+    }
+
+    public void setNextFollowupAt(LocalDateTime nextFollowupAt) {
+        this.nextFollowupAt = nextFollowupAt;
     }
 
 }

@@ -128,6 +128,8 @@ REGISTERED = {
     # T-KB 7
     'kb_board', 'kb_metric_def', 'kb_metric_snapshot', 'kb_card', 'kb_card_log',
     'kb_escalation', 'kb_meeting',
+    # R45 红灯预警升级：跨部门协同申请（V42 建，docs/KB-REDLIGHT-ROLES.md）
+    'kb_cooperation',
     # T-ARC 4
     'arc_archive', 'arc_borrow', 'arc_destroy', 'arc_transfer',
     # T-AI 3

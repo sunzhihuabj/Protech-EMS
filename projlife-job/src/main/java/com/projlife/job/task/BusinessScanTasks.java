@@ -17,6 +17,7 @@ import org.springframework.stereotype.Component;
  *   <li>03:00 第三方人员授权到期扫描（EXPIRED，V4-05 M11）</li>
    *   <li>03:30 库龄自动跑批识别呆滞（CANDIDATE，S12 遗留 → R5 落地）</li>
  *   <li>每 10 分钟 Andon 分级升级（工位→班长→主任，FR-MES-30）</li>
+ *   <li>08:30 红灯跟进提醒扫描（R45：到期 next_followup_at 一次性通知责任人）</li>
  * </ul>
  */
 @Component
@@ -88,6 +89,16 @@ public class BusinessScanTasks {
         int n = invoker.post("/api/internal/jobs/kb/metric-fetch");
         if (enabled) {
             log.info("指标自动取数完成：{} 项快照", n);
+        }
+    }
+
+    /** R45 红灯跟进提醒：到期 next_followup_at 一次性通知责任人（job 入口走内部密钥门） */
+    @Scheduled(cron = "0 30 8 * * ?")
+    @SchedulerLock(name = "kb-followup-remind", lockAtMostFor = "PT5M", lockAtLeastFor = "PT1M")
+    public void kbFollowupRemind() {
+        int n = invoker.post("/api/internal/jobs/kb/followup-remind");
+        if (enabled) {
+            log.info("红灯跟进提醒完成：{} 张", n);
         }
     }
 
